@@ -71,13 +71,15 @@ function createWriteQueue(
     }
     running = null;
   };
+  const idle = () => running ?? Promise.resolve();
   return {
     waiting,
+    // With nothing to write it would end before `running` is set, and stay "running" forever
     run: () => {
-      running ??= writeAll();
-      return running;
+      running ??= waiting.size > 0 ? writeAll() : null;
+      return idle();
     },
-    idle: () => running ?? Promise.resolve(),
+    idle,
     /** Milliseconds until the next throttled write is allowed. */
     wait: () => Math.max(0, lastAt + THROTTLE_MS - now()),
   };

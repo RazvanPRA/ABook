@@ -42,6 +42,7 @@ object PlaybackNotification {
         .setOngoing(info.playing)
         .setOnlyAlertOnce(true)
         .setSilent(true)
+        .setShowWhen(false)
         .addAction(action(context, info))
         .build()
   }

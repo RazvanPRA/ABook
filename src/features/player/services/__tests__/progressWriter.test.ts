@@ -129,6 +129,20 @@ it('flush writes what waits', async () => {
   ]);
 });
 
+it('still writes after a flush that found nothing to write', async () => {
+  const { writer, saved } = setup();
+  await writer.flush();
+  writer.report(A, at(0), 'now');
+  await writer.flush();
+  await writer.flush();
+  writer.report(A, at(1), 'now');
+  await tick();
+  expect(saved).toEqual([
+    [A, 0],
+    [A, 1],
+  ]);
+});
+
 it('drain forgets what waits and waits for the write in flight', async () => {
   const { writer, save, saved } = setup();
   let release = () => {};

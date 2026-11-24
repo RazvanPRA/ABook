@@ -161,6 +161,19 @@ describe('progress', () => {
     expect(await app.stored()).toMatchObject({ chapter: 0, sentence: 2 });
   });
 
+  it('goes on being stored after the app was in background', async () => {
+    const app = await playing();
+    app.notifier.send('pause');
+    await settle();
+    await app.store.dispatch(playerBackgrounded());
+    app.notifier.send('play');
+    await settle();
+    app.tts.complete();
+    app.notifier.send('pause');
+    await settle();
+    expect(await app.stored()).toMatchObject({ sentence: 1 });
+  });
+
   it('a failed write is tried again at the next sentence', async () => {
     const app = await playerApp({});
     app.kv.failNext('setMany');
