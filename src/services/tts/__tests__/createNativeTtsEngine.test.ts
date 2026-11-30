@@ -64,6 +64,17 @@ describe('speaking', () => {
     expect(second.id).not.toBe(first.id);
   });
 
+  it('hands the sentences to prepare to the native side', () => {
+    const { native, engine } = setup();
+    const texts = ['Doi.', 'Trei.'];
+    engine.prefetch({ voiceId: 'neural:piper:lessac', texts });
+    expect(native.prefetch).toHaveBeenCalledWith({
+      voiceId: 'neural:piper:lessac',
+      texts,
+    });
+    expect(native.prefetch.mock.calls[0]?.[0].texts).not.toBe(texts);
+  });
+
   it('routes start and done to the current utterance', () => {
     const { speak, emit } = setup();
     const calls = speak('Unu.');

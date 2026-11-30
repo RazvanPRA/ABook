@@ -9,4 +9,10 @@ export type {
   PlaybackNotifier,
 } from './playbackNotifier';
 export { TtsError } from './types';
-export type { SpeakOptions, TtsEngine, TtsErrorCode, Voice } from './types';
+export type {
+  PrefetchRequest,
+  SpeakOptions,
+  TtsEngine,
+  TtsErrorCode,
+  Voice,
+} from './types';

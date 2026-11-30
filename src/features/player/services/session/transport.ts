@@ -21,6 +21,8 @@ export function close(core: SessionCore): void {
     return;
   }
   silence(core);
+  // A neural voice drops what it prepared of this book
+  core.ports.engine.prefetch({ voiceId: null, texts: [] });
   if (core.snapshot.status === 'playing') {
     report(core, 'now');
   }

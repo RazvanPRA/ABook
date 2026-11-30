@@ -1,6 +1,7 @@
 import { pickVoice, type TtsError } from '@/services/tts';
 import type { ChapterChunk } from '@/shared/domain';
 import { nextChapter } from '../position';
+import { sentencesAhead } from '../sentencesAhead';
 import { currentChunk, newToken, report, silence, update } from './core';
 import type { SessionCore, SessionError } from './types';
 
@@ -57,6 +58,23 @@ function prefetchNext(core: SessionCore, chunk: ChapterChunk): void {
   if (next !== null) {
     core.cache?.prefetch(next.index);
   }
+}
+
+/** Lets a neural voice prepare the next sentences while this one plays; replaces the last window. */
+function prepareAhead(core: SessionCore): void {
+  const { position } = core.snapshot;
+  const { book, cache } = core;
+  if (position === null || book === null || cache === null) {
+    return;
+  }
+  core.ports.engine.prefetch({
+    voiceId: core.voiceId ?? null,
+    texts: sentencesAhead({
+      toc: book.toc,
+      from: position,
+      peek: chapter => cache.peek(chapter),
+    }),
+  });
 }
 
 /** Speaks one sentence; a failure is tried once more before it is reported. */
@@ -127,4 +145,5 @@ export async function startSpeaking(
   report(core, 'soon');
   prefetchNext(core, chunk);
   speakSentence(core, text, { token, first: true, onDone });
+  prepareAhead(core);
 }

@@ -162,6 +162,14 @@ Pixel 8 Pro (Tensor G3, Android 17), 20 sentences of 14–397 characters from *M
 - `TtsEngine.prefetch`; `FakeTtsEngine` records the windows; the session sends them.
 - **Tests:** the window after each sentence; at a chapter's end (only chapters in the cache); ten quick taps (the last window wins, nothing skipped or doubled); pause; voice change.
 
+**Done** (2026-11-30, after step 5). Findings:
+- `TtsEngine.prefetch({ voiceId, texts })` (`PrefetchRequest`); `createNativeTtsEngine` passes a copy of the texts to `native.prefetch`; `FakeTtsEngine` records `windows` and shows the last as `window`; the `jest.setup.js` mock got `prefetch`.
+- `sentencesAhead` (player service, pure): the `SENTENCES_AHEAD` = 3 texts after the position, across chapters, stopping at the first chapter not in memory (`cache.peek`, which reads nothing). `startSpeaking` sends it right after `speak`, with the voice that reads, so a seek, a restart for new settings and a voice change each replace the window; the system voice clears it natively.
+- **A pause keeps the window** (unlike the first plan): stop doesn't touch it natively, so play starts at once; closing or discarding the book sends an empty window, so no PCM of a closed book stays in memory.
+- **Chapter edges:** the next chapter is read at 80% of the current one, so on real chapters it is in memory long before the last three sentences. A chapter shorter than ~5 sentences is past 80% from its first sentence, and the first sentence after it may wait for its synthesis (test "at a chapter end").
+- **Pixel 8 Pro**, *Microservices Patterns* with Piper (a temporary log of `waitedMs`): first sentence 3.4 s (model load + 359 characters), then 12–19 ms for each next sentence (before: the sentence's whole synthesis, ~0.4 s and more). Loading the model when the voice is chosen, before Play, is left for step 8b.
+- Dev only: after a Fast Refresh of `speech.ts`, the player stayed on "Se încarcă textul" until a cold start; cause not looked into (dev only, the release build has no Fast Refresh).
+
 #### 5. Speed and pitch
 - `PlaybackParams`, kept across sentences. Audio focus, the service, the notification and the wake lock checked unchanged with the neural voice.
 - **Device:** 0.75 / 1.0 / 1.5 / 2.0 by ear; pitch 0.8–1.2.
