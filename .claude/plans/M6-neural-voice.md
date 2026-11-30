@@ -166,6 +166,13 @@ Pixel 8 Pro (Tensor G3, Android 17), 20 sentences of 14–397 characters from *M
 - `PlaybackParams`, kept across sentences. Audio focus, the service, the notification and the wake lock checked unchanged with the neural voice.
 - **Device:** 0.75 / 1.0 / 1.5 / 2.0 by ear; pitch 0.8–1.2.
 
+**Done** (2026-11-30, pulled before step 4 by the owner). Findings:
+- **No engine change was needed:** step 3 already sets `PlaybackParams` on every sentence's track from the utterance's rate and pitch (synthesis at 1.0), and focus, the service and the wake lock live in `AbookTtsModule`, in front of both speakers.
+- **`abook://dev/tts?run=<any>&voice=<id>&rate=<r>&pitch=<p>`** (`useTtsLink`) speaks the sample without tapping, and the log now shows how long it played (start → done).
+- **Pixel 8 Pro, measured** (the same sentence): Piper 2.69 s at 1×, 3.60 s at 0.75× (expected 3.59), 1.78 s at 1.5× (1.79), 1.38 s at 2× (1.35); Kokoro 2.63 / 3.44 (0.75×) / 1.32 (2×). Done arrives at every speed (marker reached, not the watchdog late). Pitch 0.5–1.5 leaves the length unchanged (2.67–2.71 s): pitch and speed are independent. A new speed or pitch replays the kept PCM (start after ~80 ms, Kokoro included), so it never synthesizes again (decision 4).
+- **A book with Piper** (Settings → Voce → Piper · Lessac, Play in *Microservices Patterns*): focus held by `com.abook`, `abook:playback` wake lock held, the foreground notification posted; after Pause the wake lock is released and the focus abandoned. Focus loss to another player goes through the same `SpeechFocus` → `interruption` → `stop` as in M5, and stop with the neural voice was checked in step 3.
+- **By ear (owner):** speeds 0.75–2× and the pitch slider around "Normal" sound good with Piper.
+
 #### 6. Fallback
 - `lagMonitor` (Piper), `voiceFallback` in the snapshot and in `playerView`, the `Snackbar`, `ro.json` keys. A Kokoro voice never falls back for being slow: it waits for preparation (step 7); it falls back only on a `model` error.
 - **Tests:** model error on the first sentence; "behind" after N sentences; the first sentence after a seek not counted; no system voice → `voice` error; a fallback mid-chapter repeats no sentence.
