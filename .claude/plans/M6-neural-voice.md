@@ -170,7 +170,22 @@ Pixel 8 Pro (Tensor G3, Android 17), 20 sentences of 14–397 characters from *M
 - **Tests:** lead and wait (pure); queueing the next chapter; eviction; `BookRelease` removes the audio; an underrun pauses without skipping a sentence.
 - **Device:** prepare a chapter of *The Clean Coder* with Kokoro and play it through; unplugging stops "toată cartea".
 
-#### 8. Voice settings (engine, voice, speed, pitch) *(decision 18, pulled forward from M7)*
+#### 8a. Settings screen, system voice *(owner, 2026-11-30: done right after step 2, before step 3)*
+The Settings tab was still M0's placeholder; the owner needs to set the voice now. With what already works (the system voice), following `05-setari.png`:
+- "Voce" card: voice `Select` ("Automată" + the device's `en-US` voices), "Viteză implicită" slider over the player's speed steps, "Ton" slider; "Ascultă o mostră".
+- "Citire" card: "Evidențiază fraza citită" and "Redare în fundal" switches (both already used by the player). "Sari peste antete…" waits until the import reads the setting; the storage section stays in M7.
+- The sample is spoken by the player, the voice's only owner (M5): Settings dispatches `voiceSampleRequested` from `shared/domain` (like `playbackRequested`); the player pauses the book and speaks one English sentence with the chosen voice, speed and pitch. Settings can't import the player (the player imports Settings).
+- `RATES` and `formatRate` move from the player to `shared`, used by both.
+- **Tests:** voice options and labels (pure); the pitch label; the screen (select, sliders, switches change the settings; the sample dispatches the action); the player's sample listener (pauses, speaks with the settings, nothing without a voice).
+
+**Done** (2026-11-30). Findings:
+- The settings model already had everything (`voiceId`, `defaultRate`, `pitch`, `highlightSentence`, `backgroundPlayback`) and the player already restarts the sentence on a voice, speed or pitch change, so the screen only writes settings. `skipHeadersFooters` is stored but nothing reads it (the import always strips running headers), so its switch is left out until it does.
+- Settings lists voices through its own `VoiceListDependencies` (`listVoices` only) and `loadVoices`; it never speaks.
+- The overline section was written a third time, so `BookSection` became the shared `Section` primitive. `ScreenPlaceholder` lost its last user and was removed.
+- Voice labels come from Android's ids: `en-us-x-iol-local` → "Engleză (SUA) · iol", `en-US-language` → "· standard". On the Pixel 8 Pro: "Automată" + 10 American voices.
+- A FlashList act() warning shows up now and then in `LibraryScreen.test.tsx` under load (untouched here); the test passes.
+
+#### 8b. Voice settings, neural engines (engine, voice, speed, pitch) *(decision 18, pulled forward from M7; after step 3)*
 - `features/settings`: "Motor" (Piper · direct, Kokoro · pregătit, Vocea sistemului), the voice of that engine (Kokoro's American speakers, the system's `en-US` voices), speed and pitch sliders with a 500 ms debounce, "Ascultă o mostră" with the chosen engine.
 - Player: speed as now, and a voice sheet that changes the same settings (no per-book voice); a change restarts the current sentence (M5).
 - `Voice.kind` groups the list ("Voce naturală", "Voci de sistem"); a saved voice that is missing falls back as in M5.

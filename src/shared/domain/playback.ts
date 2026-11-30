@@ -14,3 +14,11 @@ export interface PlaybackRequest {
  */
 export const playbackRequested =
   createAction<PlaybackRequest>('playback/requested');
+
+/**
+ * Settings wants to hear the chosen voice. The player, the voice's only owner, pauses the book and
+ * speaks a sample with the current settings; Settings doesn't know the player.
+ */
+export const voiceSampleRequested = createAction(
+  'playback/voiceSampleRequested',
+);
