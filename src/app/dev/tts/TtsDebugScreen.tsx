@@ -4,12 +4,17 @@ import { useNavigation } from '@react-navigation/native';
 import { AppText, Button, ScreenHeader } from '@/shared/ui';
 import { CatalogSection } from '../CatalogSection';
 import { styles } from '../catalog.styles';
+import { useTtsLink } from './useTtsLink';
 import { useTtsProbe } from './useTtsProbe';
 
-/** Dev-only voice check (abook://dev/tts): what the device can speak, and how it reports it. */
+/**
+ * Dev-only voice check (abook://dev/tts): what the device can speak, and how it reports it.
+ * `?run=<any>&voice=<id>&rate=<r>&pitch=<p>` speaks without tapping (see `useTtsLink`).
+ */
 export function TtsDebugScreen() {
   const navigation = useNavigation();
   const probe = useTtsProbe();
+  useTtsLink(probe.speak);
   return (
     <View style={styles.screen} testID="screen-dev-tts">
       <ScreenHeader
@@ -43,14 +48,19 @@ function ActionsSection({ probe }: { probe: ReturnType<typeof useTtsProbe> }) {
   return (
     <CatalogSection title="Fraze">
       <Button label="Engleză" onPress={() => probe.speak('en-US')} />
-      <Button label="Engleză 2×" onPress={() => probe.speak('en-US', 2)} />
+      <Button
+        label="Engleză 2×"
+        onPress={() => probe.speak('en-US', { rate: 2 })}
+      />
       <Button
         label="Piper"
-        onPress={() => probe.speak('en-US', 1, 'neural:piper:lessac')}
+        onPress={() => probe.speak('en-US', { voiceId: 'neural:piper:lessac' })}
       />
       <Button
         label="Kokoro"
-        onPress={() => probe.speak('en-US', 1, 'neural:kokoro:af_heart')}
+        onPress={() =>
+          probe.speak('en-US', { voiceId: 'neural:kokoro:af_heart' })
+        }
       />
       <Button label="Stop" variant="secondary" onPress={probe.stop} />
       <Button label="Setări" variant="ghost" onPress={probe.openSettings} />
