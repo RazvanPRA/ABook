@@ -38,6 +38,8 @@ async function setupKokoro(chapters = [ones(4), ones(3)]) {
       total: request?.texts.length ?? 0,
       rtf: 1.2,
       error: null,
+      whole: false,
+      charging: false,
       ...extra,
     });
     await settle();

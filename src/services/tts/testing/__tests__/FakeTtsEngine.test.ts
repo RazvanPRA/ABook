@@ -80,6 +80,8 @@ it('records preparations, tells progress and removals', async () => {
     total: 1,
     rtf: 1,
     error: null,
+    whole: false,
+    charging: false,
   };
   engine.progress(progress);
   leave();

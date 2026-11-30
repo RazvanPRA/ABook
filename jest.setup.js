@@ -155,6 +155,7 @@ jest.mock('./specs/NativeAbookTts', () => ({
     speak: jest.fn(),
     prefetch: jest.fn(),
     prepare: jest.fn(),
+    cancelWholeBook: jest.fn(),
     removePrepared: jest.fn(async () => {}),
     stop: jest.fn(async () => {}),
     isSpeaking: jest.fn(async () => false),

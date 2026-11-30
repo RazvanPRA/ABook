@@ -15,13 +15,14 @@ export type VoiceKind = 'system' | 'neural';
 /**
  * `engine`: there is no speech engine, or it stopped answering. `language`: it can't speak the
  * book's language. `synthesis`: this sentence failed. `model`: a neural model is missing or didn't
- * load.
+ * load. `storage`: preparing to disk would go over the size cap.
  */
 export const TTS_ERROR_CODES = [
   'engine',
   'language',
   'synthesis',
   'model',
+  'storage',
 ] as const;
 export type TtsErrorCode = (typeof TTS_ERROR_CODES)[number];
 
@@ -59,6 +60,18 @@ export interface PrepareRequest {
   /** `null` or a system voice: stop preparing. */
   readonly voiceId: string | null;
   readonly texts: readonly string[];
+  /** The whole book, only while charging, with its notification's texts; missing: what the play needs. */
+  readonly wholeBook?: WholeBookNotice | null;
+}
+
+/** The notification of a whole book being prepared; every text translated. */
+export interface WholeBookNotice {
+  readonly title: string;
+  /** While charging; the percentage follows. */
+  readonly working: string;
+  /** While unplugged. */
+  readonly waiting: string;
+  readonly channelName: string;
 }
 
 /** How far the last `prepare` is. */
@@ -74,6 +87,10 @@ export interface PrepareProgress {
   readonly rtf: number;
   /** Why the first sentence not ready couldn't be prepared; `null` while it may still be. */
   readonly error: TtsErrorCode | null;
+  /** The whole book's job: `ready` counts every sentence on disk, not only those in a row. */
+  readonly whole: boolean;
+  /** For the whole book: being prepared now (charging). */
+  readonly charging: boolean;
 }
 
 /**
@@ -89,6 +106,8 @@ export interface TtsEngine {
   /** Replaces what a neural voice prepares to disk; progress comes through `onPrepare`. */
   prepare(request: PrepareRequest): void;
   onPrepare(listener: (progress: PrepareProgress) => void): () => void;
+  /** Stops preparing the whole book. */
+  cancelWholeBook(): void;
   /** Removes everything prepared for a book. */
   removePrepared(bookId: string): Promise<void>;
   stop(): Promise<void>;

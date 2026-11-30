@@ -9,7 +9,10 @@ import com.abook.tts.SpeechError
 import com.abook.tts.SpeechListener
 import com.abook.tts.Utterance
 
-/** How far a book's preparation is: `ready` sentences on disk in a row from the first. */
+/**
+ * How far a book's preparation is: `ready` sentences on disk in a row from the first, or for the
+ * whole book, on disk at all.
+ */
 class PrepareProgress(
     val bookId: String,
     val voiceId: String,
@@ -19,6 +22,8 @@ class PrepareProgress(
     val rtf: Double,
     /** Why the first sentence not ready couldn't be prepared; `null` while it may still be. */
     val error: SpeechError?,
+    val whole: Boolean,
+    val charging: Boolean,
 )
 
 /**
@@ -42,8 +47,9 @@ class NeuralEngine(
           context,
           cache,
           deliver = { key, result -> handler.post { onSynth(key, result) } },
-          prepared = { job -> onPrepare(progressOf(job)) },
+          prepared = { job -> reportProgress(job) },
       )
+  private val books = BookPreparation(context, queue) { job -> reportProgress(job) }
   private val disk = DiskReader(cache, handler)
   private var current: Pending? = null
   /** The book of the last sentence asked for, whose prepared audio may play. */
@@ -107,21 +113,32 @@ class NeuralEngine(
    * Replaces what is prepared to disk: `texts` of `bookId`, in reading order; an unknown or system
    * voice stops preparing. Reports at once, then after each sentence.
    */
-  fun prepare(bookId: String, voiceId: String?, texts: List<String>) {
+  fun prepare(bookId: String, voiceId: String?, texts: List<String>, notice: PrepareNotice?) {
     handler.post {
       val voice = NeuralModel.parse(voiceId)
-      if (voice == null || voiceId == null) {
-        queue.prepare(null)
-        return@post
+      val whole = notice != null
+      val job =
+          if (voice == null || voiceId == null) null
+          else
+              PrepareJob(
+                  bookId, voiceId, texts.map { SynthKey(voice.first, voice.second, it) }, whole)
+      if (whole) {
+        books.start(job, notice)
+      } else {
+        queue.prepare(job, whole = false)
+        job?.let { onPrepare(progressOf(it)) }
       }
-      val job = PrepareJob(bookId, voiceId, texts.map { SynthKey(voice.first, voice.second, it) })
-      queue.prepare(job)
-      onPrepare(progressOf(job))
     }
+  }
+
+  /** Stops preparing the whole book. */
+  fun cancelWholeBook() {
+    handler.post { books.start(null, null) }
   }
 
   /** Removes everything prepared for the book; `done` once it is gone. */
   fun removePrepared(bookId: String, done: () -> Unit) {
+    handler.post { if (books.isPreparing(bookId)) books.start(null, null) }
     queue.afterCurrent {
       cache.removeBook(bookId)
       done()
@@ -154,22 +171,46 @@ class NeuralEngine(
     handler.post {
       current = null
       player.stop()
+      books.shutdown()
       queue.shutdown()
       disk.shutdown()
       thread.quitSafely()
     }
   }
 
+  private fun reportProgress(job: PrepareJob) {
+    val progress = progressOf(job)
+    if (job.whole) handler.post { books.progressed(progress, queue.hasWork(job)) }
+    onPrepare(progress)
+  }
+
   private fun progressOf(job: PrepareJob): PrepareProgress {
     var ready = 0
     var readyMs = 0L
+    var firstMissing: SynthKey? = null
     for (key in job.keys) {
-      val ms = cache.lengthMs(job.bookId, key) ?: break
-      ready += 1
-      readyMs += ms
+      val ms = cache.lengthMs(job.bookId, key)
+      if (ms == null) {
+        firstMissing = firstMissing ?: key
+        // The play needs them in a row; the whole book counts them all
+        if (!job.whole) break
+      } else {
+        ready += 1
+        readyMs += ms
+      }
     }
-    val error = job.keys.getOrNull(ready)?.let(queue::skippedError)
-    return PrepareProgress(job.bookId, job.voiceId, ready, readyMs, job.keys.size, queue.rtf, error)
+    val error = firstMissing?.let { queue.skippedError(job, it) }
+    return PrepareProgress(
+        job.bookId,
+        job.voiceId,
+        ready,
+        readyMs,
+        job.keys.size,
+        queue.rtf,
+        error,
+        job.whole,
+        job.whole && books.charging,
+    )
   }
 
   private fun onSynth(key: SynthKey, result: SynthResult) {

@@ -400,6 +400,8 @@ describe('states', () => {
         total: asked?.texts.length ?? 0,
         rtf: 1.2,
         error: null,
+        whole: false,
+        charging: false,
       }),
     );
     expect(screen.queryByText(/Se pregătește vocea/)).toBeNull();
@@ -420,6 +422,8 @@ describe('states', () => {
     const app = await setup();
     await app.run(() => app.store.dispatch(deleteBook(A)));
     await app.run(settle);
+    // Its prepared audio goes with it
+    expect(app.tts.removed).toEqual([A]);
     expect(
       screen.getByRole('header', { name: 'Nicio carte aleasă' }),
     ).toBeOnTheScreen();

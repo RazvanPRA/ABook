@@ -88,6 +88,10 @@ RCT_EXPORT_MODULE(AbookTts)
 {
 }
 
+- (void)cancelWholeBook
+{
+}
+
 - (void)removePrepared:(NSString *)bookId
                resolve:(RCTPromiseResolveBlock)resolve
                 reject:(RCTPromiseRejectBlock)reject

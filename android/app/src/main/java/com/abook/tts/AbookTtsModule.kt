@@ -7,6 +7,7 @@ import com.abook.specs.NativeAbookTtsSpec
 import com.abook.tts.neural.NeuralEngine
 import com.abook.tts.neural.NeuralModel
 import com.abook.tts.neural.NeuralVoices
+import com.abook.tts.neural.PrepareNotice
 import com.abook.tts.neural.PrepareProgress
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -72,8 +73,23 @@ class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec
   override fun prepare(request: ReadableMap) {
     val voiceId = if (request.isNull("voiceId")) null else request.getString("voiceId")
     val texts = request.getArray("texts")?.toArrayList()?.filterIsInstance<String>().orEmpty()
-    neural.prepare(request.getString("bookId").orEmpty(), voiceId, texts)
+    val bookId = request.getString("bookId").orEmpty()
+    val notice =
+        if (request.isNull("wholeBook")) null
+        else
+            request.getMap("wholeBook")?.let {
+              PrepareNotice(
+                  bookId = bookId,
+                  title = it.getString("title").orEmpty(),
+                  working = it.getString("working").orEmpty(),
+                  waiting = it.getString("waiting").orEmpty(),
+                  channelName = it.getString("channelName").orEmpty(),
+              )
+            }
+    neural.prepare(bookId, voiceId, texts, notice)
   }
+
+  override fun cancelWholeBook() = neural.cancelWholeBook()
 
   override fun removePrepared(bookId: String, promise: Promise) =
       neural.removePrepared(bookId) { promise.resolve(null) }
@@ -142,6 +158,8 @@ class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec
           putInt("total", progress.total)
           putDouble("rtf", progress.rtf)
           putString("error", progress.error?.code.orEmpty())
+          putBoolean("whole", progress.whole)
+          putBoolean("charging", progress.charging)
         })
   }
 

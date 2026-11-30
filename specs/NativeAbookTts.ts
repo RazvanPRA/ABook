@@ -36,12 +36,27 @@ export interface PrefetchRequest {
   texts: Array<string>;
 }
 
+/** The notification of a whole book being prepared; every text translated. */
+export interface WholeBookNotice {
+  title: string;
+  /** While charging; the percentage follows. */
+  working: string;
+  /** While unplugged. */
+  waiting: string;
+  channelName: string;
+}
+
 /** Sentences of a book to have on disk for a neural voice, in reading order (M6 step 7). */
 export interface PrepareRequest {
   bookId: string;
   /** `null` or a system voice: stop preparing. */
   voiceId: string | null;
   texts: Array<string>;
+  /**
+   * The whole book, only while charging, with its notification; `null`: what the play needs next.
+   * The two are kept apart, so the play never replaces the whole book's job.
+   */
+  wholeBook: WholeBookNotice | null;
 }
 
 /** How far the last `prepare` is; sent at once, then after each sentence. */
@@ -55,8 +70,12 @@ export interface PrepareEvent {
   total: number;
   /** Synthesis time over audio length, averaged over the prepared sentences; 0 before the first. */
   rtf: number;
-  /** Why the first sentence not ready couldn't be prepared (`model` | `synthesis`); empty while it may be. */
+  /** Why the first sentence not ready couldn't be prepared (`model` | `synthesis` | `storage`); empty while it may be. */
   error: string;
+  /** For the whole book: `ready` counts every sentence on disk, not only those in a row. */
+  whole: boolean;
+  /** For the whole book: it is being prepared now (the phone is charging). */
+  charging: boolean;
 }
 
 export interface UtteranceEvent {
@@ -97,6 +116,8 @@ export interface Spec extends TurboModule {
   prefetch(request: PrefetchRequest): void;
   /** Replaces what is being prepared; progress comes through `onPrepare`. iOS: nothing. */
   prepare(request: PrepareRequest): void;
+  /** Stops preparing the whole book. */
+  cancelWholeBook(): void;
   /** Removes everything prepared for a book. */
   removePrepared(bookId: string): Promise<void>;
   stop(): Promise<void>;

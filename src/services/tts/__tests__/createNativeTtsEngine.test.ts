@@ -17,6 +17,7 @@ function setup() {
     speak: jest.fn<void, Parameters<Spec['speak']>>(),
     prefetch: jest.fn<void, Parameters<Spec['prefetch']>>(),
     prepare: jest.fn<void, Parameters<Spec['prepare']>>(),
+    cancelWholeBook: jest.fn(),
     removePrepared: jest.fn(async (_bookId: string) => {}),
     onPrepare: ((handler: (event: PrepareEvent) => void) => {
       emitPrepare = handler;
@@ -224,6 +225,8 @@ describe('preparing to disk', () => {
     total: 5,
     rtf: 1.2,
     error: '',
+    whole: false,
+    charging: false,
   };
 
   it('passes the book of a sentence, so its prepared audio can play', () => {
@@ -249,6 +252,7 @@ describe('preparing to disk', () => {
       bookId: 'b1',
       voiceId: PROGRESS.voiceId,
       texts,
+      wholeBook: null,
     });
     expect(native.prepare.mock.calls[0]?.[0].texts).not.toBe(texts);
   });
@@ -263,6 +267,25 @@ describe('preparing to disk', () => {
     expect(listener).toHaveBeenLastCalledWith({ ...PROGRESS, error: 'model' });
     leave();
     expect(removeSubscription).toHaveBeenCalled();
+  });
+
+  it('prepares a whole book with its notification, and cancels it', () => {
+    const { native, engine } = setup();
+    const wholeBook = {
+      title: 'Carte',
+      working: 'Se pregătește',
+      waiting: 'Așteaptă',
+      channelName: 'Voce',
+    };
+    engine.prepare({
+      bookId: 'b1',
+      voiceId: PROGRESS.voiceId,
+      texts: [],
+      wholeBook,
+    });
+    expect(native.prepare.mock.lastCall?.[0].wholeBook).toEqual(wholeBook);
+    engine.cancelWholeBook();
+    expect(native.cancelWholeBook).toHaveBeenCalled();
   });
 
   it('removes what was prepared for a book', async () => {

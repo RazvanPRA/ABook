@@ -16,6 +16,7 @@ import { SOURCE_SIZE, SOURCE_URI } from '@/repositories/__fixtures__/books';
 import {
   bookmarksSchema,
   tocSchema,
+  toPageNumber,
   type BookId,
   type BookMeta,
   type Progress,
@@ -446,5 +447,93 @@ describe('BookScreen: delete', () => {
     finish();
     await flush();
     expect(onLibrary).not.toHaveBeenCalled();
+  });
+});
+
+describe('the whole book for a voice prepared ahead', () => {
+  const KOKORO = 'neural:kokoro:af_heart';
+  const section = () => screen.queryByTestId('book-voice-preparation');
+
+  async function withVoice(voiceId: string | null) {
+    const all = await setup();
+    for (const chapter of TOC) {
+      await all.services.bookRepository.saveChapter(A, chapter.index, {
+        sentences: [`Fraza ${chapter.index}.0.`, `Fraza ${chapter.index}.1.`],
+        sentencePages: [chapter.startPage, chapter.startPage].map(toPageNumber),
+      });
+    }
+    all.store.dispatch({
+      type: 'settings/settingsChanged',
+      payload: { voiceId },
+    });
+    await render(all.element());
+    await screen.findByRole('header', { name: 'Cuprins' });
+    return all;
+  }
+
+  const progress = (ready: number, extra = {}) => ({
+    bookId: A,
+    voiceId: KOKORO,
+    ready,
+    readyMs: ready * 1000,
+    total: 6,
+    rtf: 1.2,
+    error: null,
+    whole: true,
+    charging: true,
+    ...extra,
+  });
+
+  it('is not offered for a live voice', async () => {
+    await withVoice(null);
+    expect(section()).toBeNull();
+  });
+
+  it('prepares every sentence in order, with the notification texts', async () => {
+    const { tts } = await withVoice(KOKORO);
+    expect(section()).not.toBeNull();
+    await press('Pregătește toată cartea');
+    await flush();
+    expect(tts.prepares.at(-1)).toEqual({
+      bookId: A,
+      voiceId: KOKORO,
+      texts: TOC.flatMap(({ index }) => [
+        `Fraza ${index}.0.`,
+        `Fraza ${index}.1.`,
+      ]),
+      wholeBook: {
+        title: makeMeta(A).title,
+        working: 'Se pregătește vocea',
+        waiting: 'Continuă când pui telefonul la încărcat',
+        channelName: 'Pregătirea vocii',
+      },
+    });
+  });
+
+  it('shows how far it is, waiting for the charger, done, or full', async () => {
+    const { tts } = await withVoice(KOKORO);
+    await act(async () => tts.progress(progress(3)));
+    expect(screen.getByText(/toată cartea · 50%/)).toBeOnTheScreen();
+    await act(async () => tts.progress(progress(3, { charging: false })));
+    expect(screen.getByText(/50% pregătit · continuă/)).toBeOnTheScreen();
+    await act(async () => tts.progress(progress(6)));
+    expect(screen.getByText(/Toată cartea e pregătită/)).toBeOnTheScreen();
+    await act(async () => tts.progress(progress(2, { error: 'storage' })));
+    expect(screen.getByText(/Nu mai e loc/)).toBeOnTheScreen();
+  });
+
+  it('ignores the play’s progress and other books', async () => {
+    const { tts } = await withVoice(KOKORO);
+    await act(async () => tts.progress(progress(3, { whole: false })));
+    await act(async () => tts.progress(progress(3, { bookId: B })));
+    expect(button('Pregătește toată cartea')).toBeOnTheScreen();
+  });
+
+  it('can be stopped', async () => {
+    const { tts } = await withVoice(KOKORO);
+    await act(async () => tts.progress(progress(3)));
+    await press('Oprește pregătirea');
+    expect(tts.wholeCancels).toBe(1);
+    expect(button('Pregătește toată cartea')).toBeOnTheScreen();
   });
 });

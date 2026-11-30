@@ -14,6 +14,8 @@ data class Utterance(
 
 /** Why an utterance failed; the codes cross the bridge. */
 enum class SpeechError(val code: String) {
+  /** Preparing to disk would go over the size cap (M6 step 7). */
+  STORAGE("storage"),
   ENGINE("engine"),
   LANGUAGE("language"),
   SYNTHESIS("synthesis"),

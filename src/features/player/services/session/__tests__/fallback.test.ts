@@ -44,6 +44,8 @@ async function setupWith(voices: Voice[], length = 10) {
       total: asked?.texts.length ?? 0,
       rtf: 1.2,
       error,
+      whole: false,
+      charging: false,
     });
   };
   return { ...setup, voiceOf, finish, preparedAll };

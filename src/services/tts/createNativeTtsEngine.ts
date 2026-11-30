@@ -110,8 +110,9 @@ export function createNativeTtsEngine(
     },
     prefetch: ({ voiceId, texts }) =>
       native.prefetch({ voiceId, texts: [...texts] }),
-    prepare: ({ bookId, voiceId, texts }) =>
-      native.prepare({ bookId, voiceId, texts: [...texts] }),
+    prepare: ({ bookId, voiceId, texts, wholeBook = null }) =>
+      native.prepare({ bookId, voiceId, texts: [...texts], wholeBook }),
+    cancelWholeBook: () => native.cancelWholeBook(),
     onPrepare(listener) {
       const subscription = native.onPrepare(({ error, ...progress }) =>
         listener({ ...progress, error: error ? toErrorCode(error) : null }),
