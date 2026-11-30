@@ -1,9 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Chapter, ChapterIndex, Progress } from '@/shared/domain';
-import { AppText } from '@/shared/ui';
+import { AppText, Section } from '@/shared/ui';
 import { deriveChapterStatus } from '../../services/deriveChapterStatus';
-import { BookSection } from '../BookSection';
 import { ChapterRow } from './ChapterRow';
 
 interface ChapterListProps {
@@ -16,7 +15,7 @@ interface ChapterListProps {
 export function ChapterList({ toc, progress, onPlay }: ChapterListProps) {
   const { t } = useTranslation();
   return (
-    <BookSection title={t('book.chapters.title')}>
+    <Section title={t('book.chapters.title')}>
       {toc.length === 0 ? (
         <AppText color="textMuted">{t('book.chapters.empty')}</AppText>
       ) : null}
@@ -28,6 +27,6 @@ export function ChapterList({ toc, progress, onPlay }: ChapterListProps) {
           onPlay={onPlay}
         />
       ))}
-    </BookSection>
+    </Section>
   );
 }

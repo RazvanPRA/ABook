@@ -143,7 +143,38 @@
     }
   },
   "settings": {
-    "title": "Setări"
+    "title": "Setări",
+    "close": "Închide",
+    "voice": {
+      "title": "Voce",
+      "label": "Voce sistem",
+      "auto": "Automată",
+      "named": "{{language}} · {{code}}",
+      "standard": "standard",
+      "languages": {
+        "US": "Engleză (SUA)",
+        "GB": "Engleză (Marea Britanie)",
+        "AU": "Engleză (Australia)",
+        "IN": "Engleză (India)",
+        "other": "Engleză ({{region}})"
+      },
+      "none": "Nicio voce engleză pe telefon. Instalează una din setările de voce ale sistemului."
+    },
+    "rate": "Viteză implicită",
+    "pitch": {
+      "label": "Ton",
+      "lower": "Mai grav",
+      "normal": "Normal",
+      "higher": "Mai înalt"
+    },
+    "sample": "Ascultă o mostră",
+    "reading": {
+      "title": "Citire",
+      "highlight": "Evidențiază fraza citită",
+      "highlightDetail": "Urmărești textul în timp ce asculți",
+      "background": "Redare în fundal",
+      "backgroundDetail": "Continuă cu ecranul blocat"
+    }
   },
   "import": {
     "title": "Importă PDF",

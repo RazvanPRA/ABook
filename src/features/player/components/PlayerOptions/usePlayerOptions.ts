@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { selectSettings } from '@/features/settings';
-import { FONT_SCALES } from '@/shared/domain';
+import { FONT_SCALES, RATES } from '@/shared/domain';
 import type { MenuItem } from '@/shared/ui';
 import { usePlayerDispatch } from '../../hooks/usePlayerDispatch';
 import { useSleepTimer } from '../../hooks/useSleepTimer';
-import { formatRate, RATES } from '../../services/formatRate';
+import { formatRate } from '@/shared/utils';
 import { setFontScale, setRate, setSleep } from '../../state/thunks';
 
 type OptionName = 'rate' | 'sleep' | 'font';

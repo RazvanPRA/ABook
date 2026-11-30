@@ -10,6 +10,7 @@ import { changeSettings } from '@/features/settings';
 import { EN_VOICE } from '@/services/tts/testing';
 import {
   playbackRequested,
+  voiceSampleRequested,
   toChapterIndex,
   toSentenceIndex,
 } from '@/shared/domain';
@@ -411,4 +412,36 @@ it('progress changed elsewhere does not move what plays', async () => {
   const app = await playing();
   app.store.dispatch(progressChanged({ bookId: A, progress: AT_1_2 }));
   expect(app.session().position).toEqual({ chapter: 0, sentence: 0 });
+});
+
+describe('voiceSampleRequested (Settings)', () => {
+  const SAMPLE =
+    'This is how your books will sound with this voice and these settings.';
+
+  it('pauses the book, then speaks the sample with the settings', async () => {
+    const app = await playing();
+    app.store.dispatch(changeSettings({ defaultRate: 1.5, pitch: 0.9 }));
+    await settle();
+    app.store.dispatch(voiceSampleRequested());
+    await settle();
+    expect(app.session().status).toBe('paused');
+    expect(app.tts.speaking).toBe(SAMPLE);
+    expect(app.tts.last?.options).toMatchObject({
+      voiceId: EN_VOICE.id,
+      rate: 1.5,
+      pitch: 0.9,
+    });
+  });
+
+  it('speaks with no book open, and says nothing without an English voice', async () => {
+    const app = await playerApp({});
+    app.store.dispatch(voiceSampleRequested());
+    await settle();
+    expect(app.tts.speaking).toBe(SAMPLE);
+    await app.tts.stop();
+    app.tts.voices = [];
+    app.store.dispatch(voiceSampleRequested());
+    await settle();
+    expect(app.tts.speaking).toBeNull();
+  });
 });
