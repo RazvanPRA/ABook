@@ -30,7 +30,7 @@ describe('isPlayOn', () => {
       isPlayOn({
         ...off,
         status: 'loading',
-        preparing: { readyMs: 0, neededMs: 1 },
+        preparing: { readyMs: 0, neededMs: 1, bridged: false },
       }),
     ).toBe(true);
   });

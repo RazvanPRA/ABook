@@ -1,4 +1,5 @@
-import { neuralModelOf, preparedAhead } from '../preparedAhead';
+import { bridgeVoiceOf, neuralModelOf, preparedAhead } from '../preparedAhead';
+import type { Voice } from '../types';
 
 describe('preparedAhead', () => {
   it.each([
@@ -22,5 +23,34 @@ describe('neuralModelOf', () => {
     [null, null],
   ])('%s → %s', (voiceId, expected) => {
     expect(neuralModelOf(voiceId)).toBe(expected);
+  });
+});
+
+describe('bridgeVoiceOf', () => {
+  const voice = (id: string, kind: Voice['kind'], quality: number): Voice => ({
+    id,
+    name: id,
+    language: 'en-US',
+    quality,
+    kind,
+  });
+
+  it('is the best neural voice read live', () => {
+    expect(
+      bridgeVoiceOf([
+        voice('neural:kokoro:af_heart', 'neural', 900),
+        voice('en-us-x-tpc-local', 'system', 400),
+        voice('neural:piper:lessac', 'neural', 1000),
+      ]),
+    ).toBe('neural:piper:lessac');
+  });
+
+  it('is none without one: Kokoro and the system voices never bridge', () => {
+    expect(
+      bridgeVoiceOf([
+        voice('neural:kokoro:af_heart', 'neural', 900),
+        voice('en-us-x-tpc-local', 'system', 400),
+      ]),
+    ).toBeNull();
   });
 });

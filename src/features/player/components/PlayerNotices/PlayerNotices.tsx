@@ -18,7 +18,7 @@ const VOICE_MESSAGES = {
 interface PlayerNoticesProps {
   bookmark: BookmarkNotice | null;
   voice: VoiceNotice | null;
-  /** Stays while a voice prepared ahead waits for its lead. */
+  /** Stays while a voice prepared ahead waits for its lead, or the bridge voice reads meanwhile. */
   preparing: Preparing | null;
   onVoiceShown: () => void;
 }
@@ -43,7 +43,12 @@ export function PlayerNotices({
   }
   if (preparing !== null) {
     return (
-      <Snackbar message={t('player.preparing', preparingMinutes(preparing))} />
+      <Snackbar
+        message={t(
+          preparing.bridged ? 'player.bridging' : 'player.preparing',
+          preparingMinutes(preparing),
+        )}
+      />
     );
   }
   return voice === null ? null : (

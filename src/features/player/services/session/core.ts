@@ -17,6 +17,8 @@ export const createCore = (ports: SessionPorts): SessionCore => ({
   token: 0,
   wantsPlay: false,
   voiceId: undefined,
+  bridgeVoiceId: null,
+  bridgedChapter: null,
   pickedFor: null,
   fallback: null,
   lagStreak: 0,

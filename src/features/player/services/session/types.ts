@@ -37,6 +37,8 @@ export interface Preparing {
   /** Ms of listening at the current speed. */
   readonly readyMs: number;
   readonly neededMs: number;
+  /** A live neural voice (Piper) reads meanwhile, instead of waiting (M6 step 10). */
+  readonly bridged: boolean;
 }
 
 /** What this play asked to prepare: from the current sentence, the chapter's first. */
@@ -123,6 +125,10 @@ export interface SessionCore {
   wantsPlay: boolean;
   /** The voice of this play; `undefined` until picked. */
   voiceId: string | undefined;
+  /** The live neural voice that reads while `voiceId` isn't prepared far enough; `null`: none. */
+  bridgeVoiceId: string | null;
+  /** The chapter `bridgeVoiceId` reads to its end, while the next one is prepared; `null`: none. */
+  bridgedChapter: ChapterIndex | null;
   /** The saved voice it was picked for. */
   pickedFor: string | null;
   /** Only system voices are picked, for this reason, until the book closes or the voice changes. */

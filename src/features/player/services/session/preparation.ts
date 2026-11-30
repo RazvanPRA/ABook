@@ -3,7 +3,7 @@ import type { ChapterChunk } from '@/shared/domain';
 import { nextChapter } from '../position';
 import { leadNeededMs, mayPlay, type PreparedState } from '../preparationLead';
 import { update } from './core';
-import type { PreparationJob, SessionCore } from './types';
+import type { PreparationJob, Preparing, SessionCore } from './types';
 
 const charsOf = (texts: readonly string[]) =>
   texts.reduce((sum, text) => sum + text.length, 0);
@@ -40,23 +40,35 @@ function shifted(
   };
 }
 
-/** Prepares from the current sentence to the chapter's end, then the next chapter if in memory. */
+/** The sentences of the chapter after the current one, if it is in memory. */
+function nextChapterText(core: SessionCore): readonly string[] {
+  const { book, cache } = core;
+  const { position } = core.snapshot;
+  const next =
+    book && position ? nextChapter(book.toc, position.chapter) : null;
+  return next ? (cache?.peek(next.index)?.sentences ?? []) : [];
+}
+
+/**
+ * Prepares from the current sentence to the chapter's end, then the next chapter if in memory;
+ * with `nextOnly`, the next chapter alone, while the bridge voice reads this one.
+ */
 export function requestPreparation(
   core: SessionCore,
   chunk: ChapterChunk,
+  nextOnly = false,
 ): void {
-  const { book, cache } = core;
+  const { book } = core;
   const { position } = core.snapshot;
   if (book === null || position === null) {
     return;
   }
-  const rest = chunk.sentences.slice(position.sentence);
-  const next = nextChapter(book.toc, position.chapter);
-  const following = next ? (cache?.peek(next.index)?.sentences ?? []) : [];
+  const rest = nextOnly ? [] : chunk.sentences.slice(position.sentence);
+  const following = nextChapterText(core);
   const texts = [...rest, ...following];
   core.preparation = {
     texts,
-    inChapter: rest.length,
+    inChapter: nextOnly ? following.length : rest.length,
     progress: shifted(core.preparation, texts),
   };
   core.ports.engine.prepare({
@@ -71,6 +83,7 @@ export function stopPreparation(core: SessionCore): void {
   const { book, preparation } = core;
   core.preparation = null;
   core.awaitingPreparation = false;
+  core.bridgedChapter = null;
   if (book !== null && preparation !== null) {
     core.ports.engine.prepare({ bookId: book.id, voiceId: null, texts: [] });
   }
@@ -92,31 +105,43 @@ function stateOf({
 }
 
 /**
- * Whether the current sentence may be spoken now. If not, the session waits in `loading` and
- * tells how much is prepared of what is needed, in minutes of listening at the current speed.
- * A sentence that can't be prepared is let through: speaking it tells what is wrong.
+ * The current sentence may be spoken by the play's voice. A sentence that can't be prepared is let
+ * through: speaking it tells what is wrong.
  */
-export function readyToSpeak(core: SessionCore, chained: boolean): boolean {
+export function mayGoOn(core: SessionCore, chained: boolean): boolean {
   const job = core.preparation;
   if (job === null || job.progress?.error) {
     return true;
   }
+  return mayPlay(stateOf(job), { rate: core.ports.settings().rate, chained });
+}
+
+/** How much is prepared of what is needed, in listening minutes at the current speed. */
+export function preparingOf(core: SessionCore): Preparing | null {
+  const job = core.preparation;
+  if (job === null || job.texts.length === 0) {
+    return null;
+  }
   const state = stateOf(job);
   const { rate } = core.ports.settings();
-  if (mayPlay(state, { rate, chained })) {
-    core.awaitingPreparation = false;
-    return true;
-  }
+  return {
+    readyMs: state.readyMs / rate,
+    neededMs: Math.max(leadNeededMs(state, rate), 1) / rate,
+    bridged: core.bridgedChapter !== null,
+  };
+}
+
+/** The session waits in `loading` and tells how much is prepared; always `false`. */
+export function waitForPreparation(core: SessionCore): false {
   core.awaitingPreparation = true;
-  update(core, {
-    status: 'loading',
-    preparing: {
-      readyMs: state.readyMs / rate,
-      neededMs: Math.max(leadNeededMs(state, rate), 1) / rate,
-    },
-  });
+  update(core, { status: 'loading', preparing: preparingOf(core) });
   return false;
 }
+
+const isOfThisPlay = (core: SessionCore, progress: PrepareProgress) =>
+  !progress.whole &&
+  progress.bookId === core.book?.id &&
+  progress.voiceId === core.voiceId;
 
 /** A progress of this play's preparation; `true` when a waiting play may go on. */
 export function noteProgress(
@@ -124,35 +149,21 @@ export function noteProgress(
   progress: PrepareProgress,
 ): boolean {
   const job = core.preparation;
-  if (
-    job === null ||
-    progress.whole ||
-    progress.bookId !== core.book?.id ||
-    progress.voiceId !== core.voiceId
-  ) {
+  if (job === null || !isOfThisPlay(core, progress)) {
     return false;
   }
   job.progress = progress;
-  return (
-    core.awaitingPreparation && core.wantsPlay && readyToSpeak(core, false)
-  );
-}
-
-/**
- * Before each sentence: a voice prepared ahead asks for what follows and may have to wait
- * (`false`); any other voice stops a preparation this play started.
- */
-export function preparedToSpeak(
-  core: SessionCore,
-  chunk: ChapterChunk,
-  chained: boolean,
-): boolean {
-  if (!preparesAhead(core)) {
-    if (core.preparation !== null) {
-      stopPreparation(core);
-    }
+  if (core.bridgedChapter !== null) {
+    update(core, { preparing: preparingOf(core) });
+    return false;
+  }
+  if (!core.awaitingPreparation || !core.wantsPlay) {
+    return false;
+  }
+  // With a bridge voice the play only waited for this first progress
+  if (mayGoOn(core, false) || core.bridgeVoiceId !== null) {
+    core.awaitingPreparation = false;
     return true;
   }
-  requestPreparation(core, chunk);
-  return readyToSpeak(core, chained);
+  return waitForPreparation(core);
 }

@@ -408,6 +408,37 @@ describe('states', () => {
     expect(app.tts.speaking).toBe(sentence(0, 0));
   });
 
+  it('Piper reads while the chosen Kokoro voice is prepared, and says so', async () => {
+    const kokoro = { ...PIPER, id: 'neural:kokoro:af_heart', quality: 900 };
+    const app = await setup({ chapters: 2 }, ({ tts, store }) => {
+      tts.voices = [kokoro, PIPER, EN_VOICE];
+      store.dispatch({
+        type: 'settings/settingsChanged',
+        payload: { voiceId: kokoro.id },
+      });
+    });
+    const asked = app.tts.prepares.at(-1);
+    await app.run(() =>
+      app.tts.progress({
+        bookId: asked?.bookId ?? '',
+        voiceId: kokoro.id,
+        ready: 0,
+        readyMs: 0,
+        total: asked?.texts.length ?? 0,
+        rtf: 1.2,
+        error: null,
+        whole: false,
+        charging: false,
+      }),
+    );
+    expect(app.tts.speaking).toBe(sentence(0, 0));
+    expect(app.tts.last?.options.voiceId).toBe(PIPER.id);
+    expect(
+      screen.getByText(/Citește Piper până e gata vocea aleasă/),
+    ).toBeOnTheScreen();
+    expect(app.button('Pauză')).toBeOnTheScreen();
+  });
+
   it('waiting for a voice prepared ahead can be paused', async () => {
     const kokoro = { ...PIPER, id: 'neural:kokoro:af_heart', quality: 900 };
     const app = await setup({}, ({ tts }) => {
