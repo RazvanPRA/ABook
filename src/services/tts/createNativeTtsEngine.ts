@@ -113,7 +113,9 @@ export function createNativeTtsEngine(
     prepare: ({ bookId, voiceId, texts }) =>
       native.prepare({ bookId, voiceId, texts: [...texts] }),
     onPrepare(listener) {
-      const subscription = native.onPrepare(progress => listener(progress));
+      const subscription = native.onPrepare(({ error, ...progress }) =>
+        listener({ ...progress, error: error ? toErrorCode(error) : null }),
+      );
       return () => subscription.remove();
     },
     removePrepared: bookId => native.removePrepared(bookId),

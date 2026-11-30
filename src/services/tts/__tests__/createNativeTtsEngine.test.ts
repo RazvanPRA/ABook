@@ -223,6 +223,7 @@ describe('preparing to disk', () => {
     readyMs: 9000,
     total: 5,
     rtf: 1.2,
+    error: '',
   };
 
   it('passes the book of a sentence, so its prepared audio can play', () => {
@@ -257,7 +258,9 @@ describe('preparing to disk', () => {
     const listener = jest.fn();
     const leave = engine.onPrepare(listener);
     prepared(PROGRESS);
-    expect(listener).toHaveBeenCalledWith(PROGRESS);
+    expect(listener).toHaveBeenCalledWith({ ...PROGRESS, error: null });
+    prepared({ ...PROGRESS, error: 'model' });
+    expect(listener).toHaveBeenLastCalledWith({ ...PROGRESS, error: 'model' });
     leave();
     expect(removeSubscription).toHaveBeenCalled();
   });

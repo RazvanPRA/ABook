@@ -7,6 +7,7 @@ import {
 } from '@/shared/domain';
 import type { PlayerStoreApi, PlayerThunk } from '../model/dependencies';
 import type { Position } from '../model/types';
+import { isPlayOn } from '../services/playerView';
 import type { PlaybackSession } from '../services/session';
 import type { SleepOption } from '../services/sleepTimer';
 import { openBook } from './openBook';
@@ -40,7 +41,7 @@ export const readRemainingSeconds = () =>
 
 export const togglePlayback = () =>
   withSession(session => {
-    if (session.snapshot().status === 'playing') {
+    if (isPlayOn(session.snapshot())) {
       session.pause();
     } else {
       session.play();

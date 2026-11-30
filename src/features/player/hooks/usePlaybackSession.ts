@@ -5,6 +5,7 @@ import type { PlayerRootState } from '../state/playerSlice';
 import { playerView } from '../services/playerView';
 import {
   selectIsOpening,
+  selectPreparing,
   selectSession,
   selectVoiceNotice,
 } from '../state/selectors';
@@ -27,6 +28,7 @@ export function usePlaybackSession() {
   );
   const bookId = useSelector(selectSession).bookId;
   const voiceNotice = useSelector(selectVoiceNotice);
+  const preparing = useSelector(selectPreparing);
   const actions = useMemo(
     () => ({
       read: (chapter: number, sentence: number) =>
@@ -44,7 +46,7 @@ export function usePlaybackSession() {
     }),
     [dispatch],
   );
-  return { view, bookId, voiceNotice, actions };
+  return { view, bookId, voiceNotice, preparing, actions };
 }
 
 export type PlayerActions = ReturnType<typeof usePlaybackSession>['actions'];

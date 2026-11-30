@@ -8,6 +8,7 @@ import {
   previousPosition,
 } from '../position';
 import { report, silence, update } from './core';
+import { stopPreparation } from './preparation';
 import { enter, following, reachEnd } from './navigation';
 import { fail } from './speech';
 import { IDLE, type SessionBook, type SessionCore } from './types';
@@ -20,6 +21,7 @@ export function close(core: SessionCore): void {
   if (core.book === null) {
     return;
   }
+  stopPreparation(core);
   silence(core);
   // A neural voice drops what it prepared of this book
   core.ports.engine.prefetch({ voiceId: null, texts: [] });
@@ -75,10 +77,11 @@ export function open(core: SessionCore, book: SessionBook, options: OpenAt) {
 export function pause(core: SessionCore): void {
   const { status, waiting } = core.snapshot;
   core.wantsPlay = false;
-  if (status === 'playing' || waiting) {
+  if (status === 'playing' || waiting || core.awaitingPreparation) {
+    core.awaitingPreparation = false;
     silence(core);
     core.pausedAt = core.ports.now();
-    update(core, { status: 'paused', waiting: false });
+    update(core, { status: 'paused', waiting: false, preparing: null });
     report(core, 'now');
   }
 }

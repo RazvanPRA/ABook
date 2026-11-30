@@ -2,6 +2,8 @@ import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Snackbar } from '@/shared/ui';
 import type { BookmarkNotice } from '../../hooks/usePlayerBookmarks';
+import { preparingMinutes } from '../../services/preparingMinutes';
+import type { Preparing } from '../../services/session';
 import type { VoiceNotice } from '../../state/selectors';
 
 /** Long enough to read it. */
@@ -16,13 +18,16 @@ const VOICE_MESSAGES = {
 interface PlayerNoticesProps {
   bookmark: BookmarkNotice | null;
   voice: VoiceNotice | null;
+  /** Stays while a voice prepared ahead waits for its lead. */
+  preparing: Preparing | null;
   onVoiceShown: () => void;
 }
 
-/** Short messages over the bottom of the text; the bookmark's goes over the voice's. */
+/** Short messages over the bottom of the text: the bookmark's first, then the preparation's, then the voice's. */
 export function PlayerNotices({
   bookmark,
   voice,
+  preparing,
   onVoiceShown,
 }: PlayerNoticesProps) {
   const { t } = useTranslation();
@@ -35,6 +40,11 @@ export function PlayerNotices({
   }, [voice, onVoiceShown]);
   if (bookmark !== null) {
     return <Snackbar message={t(`player.bookmark.${bookmark}`)} />;
+  }
+  if (preparing !== null) {
+    return (
+      <Snackbar message={t('player.preparing', preparingMinutes(preparing))} />
+    );
   }
   return voice === null ? null : (
     <Snackbar message={t(VOICE_MESSAGES[voice])} />

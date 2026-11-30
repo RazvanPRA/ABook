@@ -1,9 +1,11 @@
+import type { PrepareProgress } from '@/services/tts';
 import type { BookId, ChapterChunk } from '@/shared/domain';
 import type { Position } from '../../model/types';
 import { remainingCharacters } from '../remainingTime';
 import { startSleepTimer, type SleepOption } from '../sleepTimer';
 import { createCore, currentChunk, report, update } from './core';
 import { advance, enter, seekPage, seekSentence } from './navigation';
+import { noteProgress } from './preparation';
 import { startSpeaking } from './speech';
 import {
   close,
@@ -42,6 +44,8 @@ export interface PlaybackSession {
   setSleep(option: SleepOption): void;
   /** The speed, pitch or voice changed: the current sentence starts again with them. */
   settingsChanged(): void;
+  /** How far a voice prepared ahead is (`TtsEngine.onPrepare`); a waiting play goes on when it can. */
+  prepareProgress(progress: PrepareProgress): void;
   /** The voice notice was shown. */
   acknowledgeVoice(): void;
   /** Stores the position now (the app goes to the background). */
@@ -53,7 +57,7 @@ function settingsChanged(core: SessionCore): void {
     core.voiceId = undefined;
     core.fallback = null;
   }
-  if (core.snapshot.status === 'playing') {
+  if (core.snapshot.status === 'playing' || core.awaitingPreparation) {
     startSpeaking(core, advance).catch(() => {});
   }
 }
@@ -90,6 +94,11 @@ export function createPlaybackSession(ports: SessionPorts): PlaybackSession {
     setSleep: option =>
       update(core, { sleep: startSleepTimer(option, ports.now()) }),
     settingsChanged: () => settingsChanged(core),
+    prepareProgress: progress => {
+      if (noteProgress(core, progress)) {
+        startSpeaking(core, advance).catch(() => {});
+      }
+    },
     acknowledgeVoice: () =>
       update(core, { voiceReplaced: false, voiceFallback: null }),
     flush: () => {

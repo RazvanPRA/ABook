@@ -55,6 +55,8 @@ export interface PrepareEvent {
   total: number;
   /** Synthesis time over audio length, averaged over the prepared sentences; 0 before the first. */
   rtf: number;
+  /** Why the first sentence not ready couldn't be prepared (`model` | `synthesis`); empty while it may be. */
+  error: string;
 }
 
 export interface UtteranceEvent {

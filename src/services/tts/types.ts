@@ -72,6 +72,8 @@ export interface PrepareProgress {
   readonly total: number;
   /** Synthesis time over audio length, averaged; 0 before the first sentence was prepared. */
   readonly rtf: number;
+  /** Why the first sentence not ready couldn't be prepared; `null` while it may still be. */
+  readonly error: TtsErrorCode | null;
 }
 
 /**
