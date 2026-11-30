@@ -29,9 +29,16 @@ class ModelHost(private val context: Context) {
   }
 
   /** Frees every model, each once no thread uses it. */
-  fun release() {
-    for (model in NeuralModel.entries) {
-      synchronized(lockOf(model)) { synchronized(loaded) { loaded.remove(model) }?.release() }
+  fun release() = NeuralModel.entries.forEach { release(it) }
+
+  /** Frees `model` once no thread uses it; nothing if it isn't loaded. */
+  fun release(model: NeuralModel) {
+    synchronized(lockOf(model)) {
+      synchronized(loaded) { loaded.remove(model) }
+          ?.let {
+            it.release()
+            Log.i(TAG, "released ${model.id}")
+          }
     }
   }
 

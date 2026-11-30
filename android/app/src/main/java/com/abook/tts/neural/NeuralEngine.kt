@@ -66,6 +66,7 @@ class NeuralEngine(
         return@post
       }
       val key = SynthKey(voice.first, voice.second, utterance.text)
+      if (!key.model.live) queue.releaseIdleLive()
       val pending = Pending(utterance, key, SystemClock.elapsedRealtime())
       current = pending
       book = utterance.bookId
