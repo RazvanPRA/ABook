@@ -147,7 +147,7 @@
     "close": "Închide",
     "voice": {
       "title": "Voce",
-      "label": "Voce sistem",
+      "label": "Voce",
       "auto": "Automată",
       "named": "{{language}} · {{code}}",
       "standard": "standard",

@@ -90,3 +90,45 @@ describe('iOS Info.plist', () => {
     );
   });
 });
+
+describe('the neural voice (M6)', () => {
+  const gradle = read('android/app/build.gradle');
+
+  it('ships the models uncompressed, read straight from the APK', () => {
+    expect(gradle).toMatch(/noCompress \+= \["onnx", "bin"\]/);
+  });
+
+  it('links sherpa-onnx in every build, not only debug', () => {
+    expect(gradle).toContain('implementation(files(sherpaOnnx))');
+    expect(gradle).not.toContain('debugImplementation(files(sherpaOnnx))');
+  });
+
+  it('stops the build without the models, unless asked to build without them', () => {
+    expect(gradle).toContain('if (!project.hasProperty("withoutTtsModels"))');
+    for (const asset of [
+      'tts/piper-lessac-medium/en_US-lessac-medium.onnx',
+      'tts/kokoro-v1_0-int8/model.int8.onnx',
+      'tts/espeak-ng-data/phontab',
+    ]) {
+      expect(gradle).toContain(`src/main/assets/${asset}`);
+    }
+  });
+
+  it('keeps what the sherpa-onnx JNI looks up by name from R8', () => {
+    const rules = read('android/app/proguard-rules.pro');
+    expect(rules).toContain('-keep class com.k2fsa.sherpa.onnx.** { *; }');
+    expect(rules).toContain('-keep class com.abook.tts.neural.SynthCallback');
+  });
+
+  it('gives the generate callback a real invoke (a Kotlin 2 lambda aborts the JNI)', () => {
+    const queue = read(
+      'android/app/src/main/java/com/abook/tts/neural/SynthQueue.kt',
+    );
+    expect(queue).toContain(
+      'class SynthCallback(private val keepGoing: () -> Boolean) : (FloatArray) -> Int',
+    );
+    expect(queue).toContain(
+      'generateWithCallback(key.text, key.speaker.sid, 1.0f, keepGoing)',
+    );
+  });
+});

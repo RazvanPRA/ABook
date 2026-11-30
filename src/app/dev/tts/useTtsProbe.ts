@@ -24,17 +24,20 @@ export function useTtsProbe() {
       .catch(error => note(`voci: ${String(error)}`));
   }, [ttsEngine, note]);
 
+  /** `voiceId`: a neural voice (`neural:piper:lessac`); `null`: the system default. */
   const speak = useCallback(
-    (language: SampleLanguage, rate = 1) =>
+    (language: SampleLanguage, rate = 1, voiceId: string | null = null) => {
+      const name = voiceId ?? language;
       ttsEngine.speak(TTS_SAMPLES[language], {
-        voiceId: null,
+        voiceId,
         language,
         rate,
         pitch: 1,
-        onStart: () => note(`${language}: start`),
-        onDone: () => note(`${language}: done`),
-        onError: error => note(`${language}: ${error.code}`),
-      }),
+        onStart: ({ waitedMs }) => note(`${name}: start (${waitedMs} ms)`),
+        onDone: () => note(`${name}: done`),
+        onError: error => note(`${name}: ${error.code}`),
+      });
+    },
     [ttsEngine, note],
   );
   const stop = useCallback(() => {

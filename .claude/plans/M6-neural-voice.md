@@ -147,6 +147,17 @@ Pixel 8 Pro (Tensor G3, Android 17), 20 sentences of 14–397 characters from *M
 - **Tests:** `createNativeTtsEngine` maps `kind`, `model` and `waitedMs`; `__tests__/native` guards `noCompress` for `onnx` and `bin`.
 - **Device:** start and done once per sentence for both models; nothing after `stop`.
 
+**Done** (2026-11-30). Findings:
+- **Structure as planned**, with `Speaker.kt` holding `Utterance`, `SpeechError` (+ `MODEL`) and `SpeechListener` (`onStart(id, waitedMs)`). `NeuralModels.kt` is the catalog: `neural:piper:lessac` (quality 1000) and `neural:kokoro:{af_heart,af_bella,am_michael,am_fenrir}` (900–897), so "Automată" picks Piper, the voice that keeps up. The Kokoro speakers are a first choice, to be confirmed by ear.
+- **Assets:** `npm run tts:model` now installs into the gitignored `android/app/src/main/assets/tts/` (model files per model, one shared `espeak-ng-data`: identical in both archives) instead of pushing to the phone. Model files are read from the APK (`OfflineTts(assets, …)`, `noCompress` onnx/bin); only `espeak-ng-data` is copied to `files/tts/` once per install (`EspeakData`, keyed by `lastUpdateTime`). Gradle stops without the assets unless `-PwithoutTtsModels` (for the fallback check in step 10). The debug arm64 APK is 301 MB (step 9 trims it).
+- **`SynthQueue`:** the wanted sentence first, then the window; results kept while wanted or in the window (a restarted sentence plays at once); a sentence that leaves both is stopped through the callback's 0. A failed sentence is not retried until it is wanted again, so a broken one can't loop.
+- **`PcmPlayer`:** one static `AudioTrack` per sentence, `PlaybackParams` set before play (speed and pitch already apply; step 5 checks them by ear), done at the marker, with a head-position watchdog in case a device skips the marker.
+- **`AbookTtsModule`:** routes by the `neural:` prefix and stops the other speaker; `stop` waits for both; `getVoices` merges both lists and still rejects with `engine` only when both are empty; `onTrimMemory(RUNNING_CRITICAL)` and `onLowMemory` release the model.
+- **iOS** got the spec's `prefetch` (empty) and the `kind` / `waitedMs` fields; still never compiled.
+- **Settings:** a neural voice is labelled by its name ("Piper · Lessac") and listed first; the field is now "Voce".
+- **Pixel 8 Pro** (`abook://dev/tts`, Piper and Kokoro buttons): one start and one done per sentence; Stop during synthesis, right after start and mid-sentence: nothing after it. First Piper sentence 1.35 s (model 0.9 s + `espeak-ng-data` copy), then 0.4 s; Kokoro 4.2 s (model 1.5 s + slow synthesis). Switching model reloads it (Piper 0.66 s).
+- **Memory, explained** (debug, `dumpsys meminfo`): the app alone is 489 MB PSS / 279 MB native heap (Hermes debug, dev bundle); Piper adds ~127 MB native, Kokoro ~285 MB. The spike's "~1 GB" was mostly the debug baseline plus the spike's own data. The release baseline is measured in M8.
+
 #### 4. Prefetch from the session
 - `TtsEngine.prefetch`; `FakeTtsEngine` records the windows; the session sends them.
 - **Tests:** the window after each sentence; at a chapter's end (only chapters in the cache); ten quick taps (the last window wins, nothing skipped or doubled); pause; voice change.

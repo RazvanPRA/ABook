@@ -35,7 +35,7 @@ describe('SettingsScreen', () => {
       expect(screen.getByRole('header', { name })).toBeOnTheScreen();
     }
     expect(
-      await screen.findByRole('combobox', { name: 'Voce sistem' }),
+      await screen.findByRole('combobox', { name: 'Voce' }),
     ).toBeOnTheScreen();
     expect(screen.getByText('1.0×')).toBeOnTheScreen();
     expect(screen.getByText('Normal')).toBeOnTheScreen();
@@ -44,7 +44,7 @@ describe('SettingsScreen', () => {
   it('lists Automată and the English voices only, and stores the chosen one', async () => {
     const { settings } = await show();
     await fireEvent.press(
-      await screen.findByRole('combobox', { name: 'Voce sistem' }),
+      await screen.findByRole('combobox', { name: 'Voce' }),
     );
     expect(screen.getByRole('radio', { name: 'Automată' })).toBeOnTheScreen();
     expect(screen.queryByText(/ro-1/)).toBeNull();
@@ -53,9 +53,7 @@ describe('SettingsScreen', () => {
     );
     expect(settings().voiceId).toBe('en-1');
 
-    await fireEvent.press(
-      screen.getByRole('combobox', { name: 'Voce sistem' }),
-    );
+    await fireEvent.press(screen.getByRole('combobox', { name: 'Voce' }));
     await fireEvent.press(screen.getByRole('radio', { name: 'Automată' }));
     expect(settings().voiceId).toBeNull();
   });

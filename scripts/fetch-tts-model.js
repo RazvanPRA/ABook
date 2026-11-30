@@ -2,12 +2,12 @@
 // Downloads the neural voice's native library and models, pinned by URL and SHA-256 (M6).
 // Neither is committed: the AAR is ~40 MB and a Kokoro model ~100 MB or more.
 //
-//   node scripts/fetch-tts-model.js [--models a,b] [--library <version>] [--push] [--serial <adb serial>]
+//   node scripts/fetch-tts-model.js [--models a,b] [--library <version>]
 //
 // - The sherpa-onnx AAR goes to android/app/libs/ (gitignored); Gradle needs it to build.
-// - Each model is extracted into .tts-models/<id>/ (gitignored), keeping only the files it needs.
-// - --push copies the models into the debug app's private files/tts/<id>/ on the device, where the
-//   dev spike (abook://dev/tts) loads them from.
+// - Each model is extracted into .tts-models/<id>/ (gitignored), keeping only the files it needs,
+//   then installed into android/app/src/main/assets/tts/ (gitignored): the model files in <id>/ and
+//   one espeak-ng-data/ shared by both models (identical in both archives, M6 step 3).
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -16,9 +16,16 @@ const { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const CACHE_DIR = path.join(ROOT, '.tts-models');
 const DOWNLOADS_DIR = path.join(CACHE_DIR, 'downloads');
-const APP_ID = 'com.abook';
-const DEVICE_DIR = 'files/tts';
-const DEVICE_TMP = '/data/local/tmp/abook-tts';
+const ASSETS_DIR = path.join(
+  ROOT,
+  'android',
+  'app',
+  'src',
+  'main',
+  'assets',
+  'tts',
+);
+const SHARED = 'espeak-ng-data';
 
 const RELEASES = 'https://github.com/k2-fsa/sherpa-onnx/releases/download';
 
@@ -163,34 +170,19 @@ function sizeOf(entry) {
 
 const megabytes = bytes => `${(bytes / 1e6).toFixed(1)} MB`;
 
-function adb(serial, args) {
-  const prefix = serial ? ['-s', serial] : [];
-  return execFileSync('adb', [...prefix, ...args], {
-    encoding: 'utf8',
-    env: { ...process.env, MSYS_NO_PATHCONV: '1' },
-  });
-}
-
-/** Copies a model folder into the app's private files through a world-readable temp folder. */
-function push(serial, id, folder) {
-  const tmp = `${DEVICE_TMP}/${id}`;
-  adb(serial, ['shell', 'rm', '-rf', tmp]);
-  adb(serial, ['shell', 'mkdir', '-p', DEVICE_TMP]);
-  adb(serial, ['push', folder, tmp]);
-  adb(serial, ['shell', 'chmod', '-R', 'a+rX', tmp]);
-  adb(serial, ['shell', 'run-as', APP_ID, 'mkdir', '-p', DEVICE_DIR]);
-  adb(serial, ['shell', 'run-as', APP_ID, 'rm', '-rf', `${DEVICE_DIR}/${id}`]);
-  adb(serial, [
-    'shell',
-    'run-as',
-    APP_ID,
-    'cp',
-    '-r',
-    tmp,
-    `${DEVICE_DIR}/${id}`,
-  ]);
-  adb(serial, ['shell', 'rm', '-rf', tmp]);
-  console.log(`pushed ${id} to ${APP_ID}/${DEVICE_DIR}/${id}`);
+/** Copies a model into the app's assets: its own files in <id>/, espeak-ng-data shared. */
+function install(id, folder) {
+  const target = path.join(ASSETS_DIR, id);
+  fs.rmSync(target, { recursive: true, force: true });
+  fs.mkdirSync(target, { recursive: true });
+  for (const name of fs.readdirSync(folder)) {
+    const to =
+      name === SHARED ? path.join(ASSETS_DIR, SHARED) : path.join(target, name);
+    if (name !== SHARED || !fs.existsSync(to)) {
+      fs.cpSync(path.join(folder, name), to, { recursive: true });
+    }
+  }
+  console.log(`installed ${id} into ${path.relative(ROOT, ASSETS_DIR)}`);
 }
 
 function option(argv, name) {
@@ -226,9 +218,7 @@ async function main(argv) {
     console.log(
       `${id}: ${megabytes(sizeOf(folder))} in ${path.relative(ROOT, folder)}`,
     );
-    if (argv.includes('--push')) {
-      push(option(argv, '--serial'), id, folder);
-    }
+    install(id, folder);
   }
 }
 
@@ -239,4 +229,11 @@ if (require.main === module) {
   });
 }
 
-module.exports = { MODELS, LIBRARY, library, selectModels, CACHE_DIR };
+module.exports = {
+  MODELS,
+  LIBRARY,
+  library,
+  selectModels,
+  CACHE_DIR,
+  ASSETS_DIR,
+};

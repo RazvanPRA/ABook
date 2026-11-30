@@ -4,15 +4,25 @@ export interface Voice {
   readonly name: string;
   /** BCP 47: `ro-RO`. */
   readonly language: string;
-  /** The platform's own scale, higher is better. */
+  /** The platform's own scale, higher is better; neural voices rank above every system voice. */
   readonly quality: number;
+  /** `neural`: Piper or Kokoro on the device (M6); `system`: the platform's engine. */
+  readonly kind: VoiceKind;
 }
+
+export type VoiceKind = 'system' | 'neural';
 
 /**
  * `engine`: there is no speech engine, or it stopped answering. `language`: it can't speak the
- * book's language. `synthesis`: this sentence failed.
+ * book's language. `synthesis`: this sentence failed. `model`: a neural model is missing or didn't
+ * load.
  */
-export const TTS_ERROR_CODES = ['engine', 'language', 'synthesis'] as const;
+export const TTS_ERROR_CODES = [
+  'engine',
+  'language',
+  'synthesis',
+  'model',
+] as const;
 export type TtsErrorCode = (typeof TTS_ERROR_CODES)[number];
 
 export class TtsError extends Error {
@@ -28,7 +38,8 @@ export interface SpeakOptions {
   readonly language: string;
   readonly rate: number;
   readonly pitch: number;
-  onStart(): void;
+  /** `waitedMs`: from `speak` to the first audio; 0 for the system voice. */
+  onStart(info: { readonly waitedMs: number }): void;
   onDone(): void;
   onError(error: TtsError): void;
 }

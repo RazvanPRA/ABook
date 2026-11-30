@@ -37,6 +37,7 @@ object TtsVoices {
         putDouble("quality", voice.quality.toDouble())
         putBoolean("network", voice.isNetworkConnectionRequired)
         putBoolean("installed", !isMissing(voice))
+        putString("kind", "system")
       }
 
   private fun isMissing(voice: Voice): Boolean =
