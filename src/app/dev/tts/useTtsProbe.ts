@@ -13,6 +13,8 @@ export interface ProbeSpeech {
   readonly voiceId?: string | null;
   readonly rate?: number;
   readonly pitch?: number;
+  /** Plays the audio prepared for this book, if there is some. */
+  readonly bookId?: string;
 }
 
 /** The voices and what happened to the last sentence (with how long it played), for abook://dev/tts. */
@@ -34,13 +36,14 @@ export function useTtsProbe() {
 
   const speak = useCallback(
     (language: SampleLanguage, speech: ProbeSpeech = {}) => {
-      const { voiceId = null, rate = 1, pitch = 1 } = speech;
+      const { voiceId = null, rate = 1, pitch = 1, bookId = null } = speech;
       const name = `${voiceId ?? language} ${rate}× ton ${pitch}`;
       ttsEngine.speak(TTS_SAMPLES[language], {
         voiceId,
         language,
         rate,
         pitch,
+        bookId,
         onStart: ({ waitedMs }) => {
           startedAt.current = Date.now();
           note(`${name}: start (${waitedMs} ms)`);

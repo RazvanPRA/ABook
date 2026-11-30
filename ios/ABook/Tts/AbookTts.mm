@@ -83,6 +83,18 @@ RCT_EXPORT_MODULE(AbookTts)
 {
 }
 
+// Nor anything prepared to disk (M6 step 7)
+- (void)prepare:(JS::NativeAbookTts::PrepareRequest &)request
+{
+}
+
+- (void)removePrepared:(NSString *)bookId
+               resolve:(RCTPromiseResolveBlock)resolve
+                reject:(RCTPromiseRejectBlock)reject
+{
+  resolve(nil);
+}
+
 - (void)speak:(JS::NativeAbookTts::SpeakRequest &)request
 {
   NSString *utteranceId = request.id_();

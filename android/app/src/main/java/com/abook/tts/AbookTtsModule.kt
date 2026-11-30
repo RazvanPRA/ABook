@@ -7,6 +7,7 @@ import com.abook.specs.NativeAbookTtsSpec
 import com.abook.tts.neural.NeuralEngine
 import com.abook.tts.neural.NeuralModel
 import com.abook.tts.neural.NeuralVoices
+import com.abook.tts.neural.PrepareProgress
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -19,7 +20,7 @@ import com.facebook.react.bridge.ReadableMap
 class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec(reactContext) {
   private val events = Events()
   private val system = SpeechEngine(reactContext.applicationContext, events)
-  private val neural = NeuralEngine(reactContext.applicationContext, events)
+  private val neural = NeuralEngine(reactContext.applicationContext, events, ::emitPrepare)
   private val focus = SpeechFocus(reactContext.applicationContext) { emitCommand(INTERRUPTION) }
   private val memory = MemoryWatch()
 
@@ -54,6 +55,7 @@ class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec
             language = request.getString("language").orEmpty(),
             rate = request.getDouble("rate").toFloat(),
             pitch = request.getDouble("pitch").toFloat(),
+            bookId = if (request.isNull("bookId")) null else request.getString("bookId"),
         )
     val (speaker, other) =
         if (NeuralModel.isNeural(utterance.voiceId)) neural to system else system to neural
@@ -66,6 +68,15 @@ class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec
     val texts = request.getArray("texts")?.toArrayList()?.filterIsInstance<String>().orEmpty()
     neural.prefetch(voiceId, texts)
   }
+
+  override fun prepare(request: ReadableMap) {
+    val voiceId = if (request.isNull("voiceId")) null else request.getString("voiceId")
+    val texts = request.getArray("texts")?.toArrayList()?.filterIsInstance<String>().orEmpty()
+    neural.prepare(request.getString("bookId").orEmpty(), voiceId, texts)
+  }
+
+  override fun removePrepared(bookId: String, promise: Promise) =
+      neural.removePrepared(bookId) { promise.resolve(null) }
 
   override fun stop(promise: Promise) {
     focus.abandon()
@@ -118,6 +129,19 @@ class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec
   private fun emitCommand(type: String) {
     if (!reactApplicationContext.hasActiveReactInstance()) return
     emitOnPlaybackCommand(Arguments.createMap().apply { putString("type", type) })
+  }
+
+  private fun emitPrepare(progress: PrepareProgress) {
+    if (!reactApplicationContext.hasActiveReactInstance()) return
+    emitOnPrepare(
+        Arguments.createMap().apply {
+          putString("bookId", progress.bookId)
+          putString("voiceId", progress.voiceId)
+          putInt("ready", progress.ready)
+          putDouble("readyMs", progress.readyMs.toDouble())
+          putInt("total", progress.total)
+          putDouble("rtf", progress.rtf)
+        })
   }
 
   /** Critical memory pressure frees the neural model (M6 decision 14); it loads again when needed. */

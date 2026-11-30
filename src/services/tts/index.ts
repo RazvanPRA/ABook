@@ -12,6 +12,8 @@ export type {
 export { TtsError } from './types';
 export type {
   PrefetchRequest,
+  PrepareProgress,
+  PrepareRequest,
   SpeakOptions,
   TtsEngine,
   TtsErrorCode,

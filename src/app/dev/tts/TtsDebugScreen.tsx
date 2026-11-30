@@ -5,6 +5,7 @@ import { AppText, Button, ScreenHeader } from '@/shared/ui';
 import { CatalogSection } from '../CatalogSection';
 import { styles } from '../catalog.styles';
 import { useTtsLink } from './useTtsLink';
+import { useTtsPrepare } from './useTtsPrepare';
 import { useTtsProbe } from './useTtsProbe';
 
 /**
@@ -14,7 +15,8 @@ import { useTtsProbe } from './useTtsProbe';
 export function TtsDebugScreen() {
   const navigation = useNavigation();
   const probe = useTtsProbe();
-  useTtsLink(probe.speak);
+  const prepared = useTtsPrepare(probe.speak);
+  useTtsLink({ speak: probe.speak, prepare: prepared.prepare });
   return (
     <View style={styles.screen} testID="screen-dev-tts">
       <ScreenHeader
@@ -29,6 +31,20 @@ export function TtsDebugScreen() {
       />
       <ScrollView contentContainerStyle={styles.content}>
         <ActionsSection probe={probe} />
+        <CatalogSection title="Pregătit pe disc">
+          <AppText testID="tts-prepared">{prepared.line}</AppText>
+          <Button
+            label="Kokoro pregătit"
+            onPress={() =>
+              prepared.prepare({ voiceId: 'neural:kokoro:af_heart' })
+            }
+          />
+          <Button
+            label="Șterge pregătirea"
+            variant="ghost"
+            onPress={prepared.clear}
+          />
+        </CatalogSection>
         <CatalogSection title="Evenimente">
           <AppText testID="tts-log">{probe.log.join('\n')}</AppText>
         </CatalogSection>

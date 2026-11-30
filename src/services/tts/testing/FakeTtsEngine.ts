@@ -1,6 +1,8 @@
 import {
   TtsError,
   type PrefetchRequest,
+  type PrepareProgress,
+  type PrepareRequest,
   type SpeakOptions,
   type TtsEngine,
   type TtsErrorCode,
@@ -39,6 +41,11 @@ export class FakeTtsEngine implements TtsEngine {
   readonly utterances: FakeUtterance[] = [];
   /** Every `prefetch` request, in order. */
   readonly windows: PrefetchRequest[] = [];
+  /** Every `prepare` request, in order. */
+  readonly prepares: PrepareRequest[] = [];
+  /** Books whose prepared audio was removed. */
+  readonly removed: string[] = [];
+  private prepareListeners: ((progress: PrepareProgress) => void)[] = [];
   stops = 0;
   settingsOpened = 0;
   private listeners: (() => void)[] = [];
@@ -78,6 +85,28 @@ export class FakeTtsEngine implements TtsEngine {
 
   prefetch(request: PrefetchRequest): void {
     this.windows.push(request);
+  }
+
+  prepare(request: PrepareRequest): void {
+    this.prepares.push(request);
+  }
+
+  onPrepare(listener: (progress: PrepareProgress) => void): () => void {
+    this.prepareListeners.push(listener);
+    return () => {
+      this.prepareListeners = this.prepareListeners.filter(
+        known => known !== listener,
+      );
+    };
+  }
+
+  /** Tells the listeners how far a preparation is, as the native side would. */
+  progress(progress: PrepareProgress): void {
+    this.prepareListeners.forEach(listener => listener(progress));
+  }
+
+  async removePrepared(bookId: string): Promise<void> {
+    this.removed.push(bookId);
   }
 
   async stop(): Promise<void> {

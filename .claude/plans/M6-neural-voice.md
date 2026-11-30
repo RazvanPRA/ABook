@@ -205,6 +205,18 @@ Pixel 8 Pro (Tensor G3, Android 17), 20 sentences of 14–397 characters from *M
 - **Tests:** lead and wait (pure); queueing the next chapter; eviction; `BookRelease` removes the audio; an underrun pauses without skipping a sentence.
 - **Device:** prepare a chapter of *The Clean Coder* with Kokoro and play it through; unplugging stops "toată cartea".
 
+Split into three commits, each with a green check:
+- **7a. Native cache and preparation.** `AacCodec` (MediaCodec AAC-LC + MediaMuxer, decoded back with MediaExtractor), `AudioCache` (`files/audio/<bookId>/<model>-<speaker>/<sha1>_<ms>.m4a`, one file per sentence, so no offset index is needed and the length is read from the name), preparation jobs on `SynthQueue`'s thread after the live work, `NeuralEngine` playing a cached sentence first. Spec: `SpeakRequest.bookId`, `prepare({ bookId, voiceId, texts })`, `removePrepared(bookId)`, event `onPrepare({ bookId, voiceId, ready, readyMs, total, rtf })` (ready = sentences on disk in a row from the first). `TtsEngine` and `FakeTtsEngine` follow; the dev screen prepares and plays the sample.
+
+  **7a done** (2026-11-30). Findings:
+  - **As planned**, plus `NeuralModel.live` (Piper true, Kokoro false): the live prefetch window never synthesizes a prepared-only voice; `speak` still synthesizes one live when nothing is on disk (the sample in Settings).
+  - **Preparation shares the synthesis thread** (`SynthQueue`: wanted → window → job), so one model is loaded at a time. `SynthCallback.stopped` tells a partial result apart, which is never stored. Note: with `maxNumSentences` 1 the callback comes about once per sentence, so live work waits for the sentence being prepared to finish (up to ~20 s with Kokoro); 7b doesn't speak Kokoro live while it prepares, so this only matters for a sample during a preparation.
+  - **RTF** is measured over the generation alone (the first measurement included the model load: 1.73 instead of 1.04).
+  - **Decoding a prepared sentence takes 260–380 ms** on the Pixel 8 Pro, even with all input queued at once: it is mostly the platform codec starting. `DiskReader` (its own thread) decodes the prefetch window ahead, as Piper synthesizes ahead: the first sentence from disk starts after ~460 ms, the next ones after 78–96 ms (live Piper: ~80 ms). Files are ~7.5 KB per second of speech (48 kbit/s), so a 27-hour book is ~730 MB.
+  - **Device** (`abook://dev/tts?run=<n>&voice=neural:kokoro:af_heart&prepared=1`, "Kokoro pregătit", "Șterge pregătirea"): prepared, played from disk, removed (`files/audio` empty); Piper unchanged.
+- **7b. The session waits for Kokoro.** `leadNeeded` (pure), the chapter's remaining sentences sent to `prepare`, then the next chapter; Play and an underrun wait in `loading` with "Se pregătește… X din Y min".
+- **7c. Whole book while charging, size cap, removal.** Book screen action, battery state, least-recently-played eviction, `BookRelease` on delete.
+
 #### 8a. Settings screen, system voice *(owner, 2026-11-30: done right after step 2, before step 3)*
 The Settings tab was still M0's placeholder; the owner needs to set the voice now. With what already works (the system voice), following `05-setari.png`:
 - "Voce" card: voice `Select` ("Automată" + the device's `en-US` voices), "Viteză implicită" slider over the player's speed steps, "Ton" slider; "Ascultă o mostră".
