@@ -18,4 +18,5 @@ export type {
   TtsEngine,
   TtsErrorCode,
   Voice,
+  WholeBookNotice,
 } from './types';

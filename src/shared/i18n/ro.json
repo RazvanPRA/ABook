@@ -252,6 +252,20 @@
     }
   },
   "book": {
+    "prepare": {
+      "hint": "Vocea aleasă se pregătește dinainte. Toată cartea se pregătește doar cât telefonul se încarcă.",
+      "action": "Pregătește toată cartea",
+      "working": "Se pregătește vocea pentru toată cartea · {{percent}}%",
+      "waiting": "{{percent}}% pregătit · continuă când pui telefonul la încărcat",
+      "done": "Toată cartea e pregătită pentru vocea aleasă.",
+      "full": "Nu mai e loc pentru vocea pregătită (1 GB). Cărțile ascultate demult se șterg primele.",
+      "stop": "Oprește pregătirea",
+      "notice": {
+        "working": "Se pregătește vocea",
+        "waiting": "Continuă când pui telefonul la încărcat",
+        "channel": "Pregătirea vocii"
+      }
+    },
     "back": "Înapoi",
     "more": "Mai multe opțiuni",
     "close": "Închide",

@@ -14,6 +14,8 @@ class AudioCache(context: Context) {
   private val root = File(context.filesDir, "audio")
   /** Per voice folder: the text's hash → the sentence's length in ms; filled on first use. */
   private val lengths = HashMap<File, HashMap<String, Long>>()
+  /** Bytes on disk; counted on first use, -1 until then. */
+  private var totalBytes = -1L
 
   /** The length of `key`'s prepared audio, `null` when it isn't on disk. */
   @Synchronized
@@ -44,8 +46,12 @@ class AudioCache(context: Context) {
     return try {
       folder.mkdirs()
       AacCodec.encode(pcm, partial)
-      check(partial.renameTo(File(folder, "$name$EXTENSION")))
-      synchronized(this) { index(folder)[hash(key.text)] = ms }
+      val file = File(folder, "$name$EXTENSION")
+      check(partial.renameTo(file))
+      synchronized(this) {
+        index(folder)[hash(key.text)] = ms
+        if (totalBytes >= 0) totalBytes += file.length()
+      }
       true
     } catch (error: Throwable) {
       Log.w(TAG, "couldn't store a sentence", error)
@@ -60,6 +66,31 @@ class AudioCache(context: Context) {
     val book = File(root, safe(bookId))
     lengths.keys.removeAll { it.parentFile == book }
     book.deleteRecursively()
+    totalBytes = -1
+  }
+
+  /**
+   * Makes room under `capBytes` by removing the other books, the least recently played first;
+   * `false` when `bookId` alone is over it.
+   */
+  @Synchronized
+  fun makeRoom(bookId: String, capBytes: Long): Boolean {
+    if (bytes() <= capBytes) return true
+    val others =
+        root.listFiles().orEmpty().filter { it.isDirectory && it.name != safe(bookId) }
+    for (book in others.sortedBy { it.lastModified() }) {
+      if (bytes() <= capBytes) break
+      Log.i(TAG, "evicting " + book.name + " to stay under the cap")
+      lengths.keys.removeAll { it.parentFile == book }
+      book.deleteRecursively()
+      totalBytes = -1
+    }
+    return bytes() <= capBytes
+  }
+
+  private fun bytes(): Long {
+    if (totalBytes < 0) totalBytes = root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    return totalBytes
   }
 
   @Synchronized
@@ -99,13 +130,15 @@ class AudioCache(context: Context) {
         found
       }
 
-  private companion object {
-    const val TAG = "AbookNeural"
-    const val EXTENSION = ".m4a"
+  companion object {
+    /** Prepared audio of every book together (M6 step 7); a setting in M7. */
+    const val CAP_BYTES = 1L shl 30
+    private const val TAG = "AbookNeural"
+    private const val EXTENSION = ".m4a"
 
-    fun safe(bookId: String) = bookId.replace(Regex("[^A-Za-z0-9_-]"), "_")
+    private fun safe(bookId: String) = bookId.replace(Regex("[^A-Za-z0-9_-]"), "_")
 
-    fun hash(text: String): String =
+    private fun hash(text: String): String =
         MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") {
           "%02x".format(it)
         }

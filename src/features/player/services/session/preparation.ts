@@ -126,6 +126,7 @@ export function noteProgress(
   const job = core.preparation;
   if (
     job === null ||
+    progress.whole ||
     progress.bookId !== core.book?.id ||
     progress.voiceId !== core.voiceId
   ) {

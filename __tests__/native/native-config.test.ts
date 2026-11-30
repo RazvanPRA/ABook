@@ -92,6 +92,17 @@ describe('iOS Info.plist', () => {
 });
 
 describe('the neural voice (M6)', () => {
+  it('prepares a whole book in a specialUse foreground service', () => {
+    const manifest = read('android/app/src/main/AndroidManifest.xml');
+    expect(manifest).toContain(
+      'android.permission.FOREGROUND_SERVICE_SPECIAL_USE"',
+    );
+    expect(manifest).toMatch(
+      /android:name=".tts.neural.PrepareService"[^>]*android:foregroundServiceType="specialUse"/,
+    );
+    expect(manifest).toContain('android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE');
+  });
+
   const gradle = read('android/app/build.gradle');
 
   it('ships the models uncompressed, read straight from the APK', () => {

@@ -83,6 +83,8 @@ function connect(
     runtime.request += 1;
     if (reason === 'deleted') {
       writer.refuse(id);
+      // A restart keeps the text, so its prepared audio stays good
+      await extra.ttsEngine.removePrepared(id).catch(() => {});
     }
     session.discard(id);
     dispatch(openingChanged(null));
