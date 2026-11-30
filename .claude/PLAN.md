@@ -114,7 +114,7 @@ Steps, decisions and findings: `.claude/plans/M4-library-details.md` (branch `m4
 **Tests:** slices, memoized selectors and every state from the screens table.
 **Done when:** after a book is deleted, it leaves no keys or files on the device.
 
-## M5 – Voice and player  *(step 8, `tts-playback-engine` skill)*
+## M5 – Voice and player  *(step 8, `tts-playback-engine` skill)* — ✅ done 2026-11-30
 
 Steps, decisions and findings: `.claude/plans/M5-player.md` (branch `m5-player`).
 
@@ -129,7 +129,7 @@ Steps, decisions and findings: `.claude/plans/M5-player.md` (branch `m5-player`)
 - The mini-player above the tab bar, on Library and Settings.
 
 **Tests:** with `FakeTtsEngine` and fake timers: the sentence chain, moving to the next chapter, end of book, rapid presses, speed change, sleep, error and voice fallback.
-**On the emulator:** only the PDFs from `C:ModDeInvatareBook-PDF` (sample PDFs: M3 plan); `ro-RO` by importing one of them with the voice language set to Romanian.
+**On the emulator:** only the PDFs from `C:\ModDeInvatare\Book-PDF` (sample PDFs: M3 plan). Books are read only in `en-US` (owner's decision, 2026-11-24).
 **Done when:** after the app is killed, playback resumes at the same sentence.
 
 ## M6 – Settings, storage and backup  *(step 9)*
@@ -137,7 +137,7 @@ Steps, decisions and findings: `.claude/plans/M5-player.md` (branch `m5-player`)
 - `features/settings`: voice select, speed and pitch sliders, "Ascultă o mostră" (Play a sample), toggles (highlight, headers, background), text size, with a 500 ms debounce.
 - Storage section: PDF bar (from FS) vs AsyncStorage (estimate), deleting the extracted text.
 - Backup: JSON export `{ schemaVersion, exportedAt, entries }` via `react-native-share`; import with full validation and migration before a single `multiSet`.
-- The "no Romanian voice installed" state, with instructions.
+- The voice select lists English voices only (`en-US`, M5 decision 5); the "no English voice" state comes from M5.
 
 **Tests:** backup round-trip, invalid backup rejected without any write, debounce.
 **Done when:** a backup re-imported on a clean install restores the library and progress.
@@ -164,13 +164,14 @@ Steps, decisions and findings: `.claude/plans/M5-player.md` (branch `m5-player`)
 | A button label shown twice loses its last word on Android (RN 0.88 text measuring) | **Found in M4** (emulator): `Button` adds a no-break space. Other one-line texts next to an icon may need the same | recheck after an RN upgrade |
 | 200 books scrolling, two interrupted imports, "Reia importul" and the failure reasons were not seen on a device (only Book-PDF is used there) | M7 | covered in Jest (M4) |
 | `react-native-tts` | **Confirmed in M0:** doesn't compile with Gradle 9 (`jcenter()`), so it was removed | **M5: custom TurboModule** `AbookTts` (Android `TextToSpeech`, iOS `AVSpeechSynthesizer`) behind `TtsEngine` |
+| `AbookTts` on iOS written but never compiled | M7, on a Mac and a device | — |
 | Playback with the screen locked (iOS) | M5/M7, on a device | `AVAudioSession` with the `playback` category in the TurboModule |
 | pdf.js as a local asset in RN CLI (no Expo asset bundler) | **Solved in the M3 spike (step 7):** inline HTML generated at build time (2.38 MB), passed as `source={{ html }}`, the same on both platforms; the WebView is mounted on demand, not at startup | HTML in `android/app/src/main/assets` + iOS bundle |
 | WKWebView: `import()` from blob URLs and the fake worker on iOS | M7, on a device | `baseUrl` + a real Worker, or a classic-script build of pdf.js |
-| Missing `ro-RO` voices on the emulator | M5 | testing with `en-US` + the "no voice" state |
+| Missing `ro-RO` voices on the emulator | **Moot since M5:** books are read only in `en-US` | — |
 | Mockups: 5 of 6 screens are in `.claude/design/` (the Library with books is missing) | before M4 | ask for the missing mockup or derive it from existing components (card, `ProgressBar`, `BookCover`) |
 | Native `Slider` (`@react-native-community/slider`): on Android the node is ≈ 18 dp tall (below the 44 pt target), and the empty track is barely visible | **Found in M1** (emulator); moved to M5 (step 12), where the page slider needs it | custom slider with Gesture Handler + Reanimated, with the same API as `shared/ui/Slider` |
-| JS timers stop in the background on Android (`JavaTimerManager.onHostPause`) | M5 | the sleep timer and the progress throttle compare an injected clock at sentence boundaries |
-| Rounded, animated sentence highlight in nested `Text` (Fabric, Android) | M5 step 10 (spike) | overlay from `onTextLayout`, or no transition |
-| Foreground service refused (Android 12+), or events lost with the screen off | M5 steps 5, 15 | start only from the foreground; partial wake lock |
+| JS timers stop in the background on Android (`JavaTimerManager.onHostPause`) | **Solved in M5** | the sleep timer and the progress throttle compare an injected clock at sentence boundaries |
+| Rounded, animated sentence highlight in nested `Text` (Fabric, Android) | **M5 step 10:** animated nested text costs 57 ms a frame (17 ms plain), so plain styles; revisit in M7 | overlay from `onTextLayout`, or no transition |
+| Foreground service refused (Android 12+), or events lost with the screen off | **Checked in M5:** 15 min with the screen off, no gap, with a partial wake lock | start only from the foreground; partial wake lock |
 | Tab labels in the mockups: Bibliotecă / **Ascultă** / Setări (not "Player") | M0 (`ro.json`) | — |

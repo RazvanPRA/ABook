@@ -252,8 +252,47 @@ Only with Book-PDF:
 - `ro-RO` through an import with Romanian as the voice language, or the "no voice" state if the image has none; engine disabled.
 - `uiautomator` labels and sizes, font scale 2.0, comparison with mockup 04; the M4 gaps now reachable (continue card, listening states, bookmarks).
 
+**Done** (2026-11-25 – 2026-11-30). Findings:
+
+On the emulator (Pixel 10 Pro XL image, Google TTS, `Microservices-Patterns.pdf` and `The.Clean.Coder…pdf`):
+
+| Check | Result |
+| --- | --- |
+| `am force-stop` while playing | resumes at the stored sentence (63 → 63) |
+| `am kill` in background while playing | the service keeps the process; nothing to resume |
+| `am kill` while paused in background | reopens paused at the same page |
+| Ten quick taps, paused and playing | exactly ten sentences on (41 → 51 → 61), nothing read twice |
+| Screen off, 2.0×, sleep 15 min | 15 min across chapters 6–7 without a gap; stopped at a sentence end 15 min 5 s in; wake lock released |
+| Notification | Pause / Play from it work; position stored at once |
+| Phone call | pauses; stays paused after the call |
+| App swiped away | pauses, stores, and the service goes (after a fix, below) |
+| Engine disabled | "Vocea nu a pornit"; "Încearcă din nou" works once it is enabled |
+| Delete while playing | voice stops, 25 keys and the PDF go, the player shows the empty state |
+| Font scale 2.0 | fits after a fix (below); 44 pt targets (132 px at 480 dpi), play 76 pt |
+| Page slider | drag and tap land on the page; only the label moves while dragging |
+
+**Bugs found and fixed:**
+- **Progress stopped being stored for good** after the app went to background with nothing to write: `flush` ended before `running` was set, so the writer stayed "busy". Regression tests in the writer and over the store.
+- **Swiping the app away left the service running:** the pause after `stop` showed the notification again. `stop` now hides it first.
+- **A screen created again by Android (font change, reopening after a swipe) made a second store,** while the old player still answered the voice and the notification. A new store now takes the voice over (`takeOver`): the old player stores its place and lets go.
+- At font scale 2.0 "Pagina 34" broke on three lines; the three labels are capped at 1.4×.
+
+**Not checked on a device:**
+- **Listening while a book imports:** both samples import in under 30 s (244 p. in ~60 s at first, 522 p. in ~25 s), too fast to try by hand; covered in Jest.
+- **30 minutes in one go:** the longest run was 15 min plus several 5-minute ones.
+- `ro-RO`: dropped (decision 5).
+
 #### 16. Closing
 - `modular-architecture` §10 checklist, summary of units, `PLAN.md` (M5 ✅, risks), `CLAUDE.md` (M5 pitfalls, `abook://dev/tts`).
+
+**Done** (2026-11-30). `modular-architecture` §10: limits, layers and cycles are enforced by lint; the longest unit is `session/navigation.ts` (177 lines). **0 `arch-exception`**; one new `eslint-disable` (`useRemainingTime`: what it depends on lives in the session). No hard-coded text, color or key.
+
+**Summary of units.** New: the `AbookTts` TurboModule (`specs/NativeAbookTts.ts`; Android `SpeechEngine`, `SpeechFocus`, `PlaybackService`, `PlaybackNotification`; iOS `AbookTts.mm`, not compiled), `services/tts` (`TtsEngine`, `PlaybackNotifier`, `pickVoice`, fakes), `services/bookRelease`, and `features/player`: pure services (`position`, `chapterCache`, `speechMeter`, `remainingTime`, `sleepTimer`, `paragraphs`, `scrollTarget`, `playerView`, `progressWriter`), the session (`session/*`), the runtime, listeners and thunks, nine hooks and the screen components. Extended: `settings` (`changeSettings`, debounced writer), `book` (`addBookmark`, `BookRelease` in delete and restart), `Slider` (rebuilt, `SliderTrack`), `MenuSheet` (`selected`), theme tokens. Removed: `@react-native-community/slider`, the import's voice language.
+
+**Reused:** `playbackRequested`, the library and book selectors, `loadBookContent`, `chapterTitle`, `pickContinueListening`, `formatDuration`, `romanianPlural`, `IconButton`, `ScreenHeader`, `MenuSheet`, `Snackbar`, `EmptyState`, `Skeleton`, `BookCover`, `fakeApp`.
+
+**Deviations reported:** plain highlight without the 150 ms transition (step 10); English only (decision 5); the import has no voice language any more; the notification shows its button only when expanded (no MediaSession, decision 1).
+
 
 ## Reused
 
@@ -273,10 +312,10 @@ Only with Book-PDF:
 
 ## Definition of done – M5
 
-- [ ] After a kill, playback resumes at the same sentence (emulator).
-- [ ] No sentence is skipped or doubled on quick taps (Jest and emulator).
-- [ ] Playback, sleep and progress work with the screen off for 10+ minutes.
-- [ ] Deleting or restarting a book while it plays leaves no stray keys and no old position.
-- [ ] Every state in the table is built and tested; mockup 04 matches.
-- [ ] At most 3 chapters in memory; one active-sentence change re-renders at most two paragraphs.
-- [ ] No circular or internal cross-feature imports; `npm run check` green; one commit per step.
+- [x] After a kill, playback resumes at the same sentence (emulator).
+- [x] No sentence is skipped or doubled on quick taps (Jest and emulator).
+- [x] Playback, sleep and progress work with the screen off for 10+ minutes (15 min on the emulator).
+- [x] Deleting or restarting a book while it plays leaves no stray keys and no old position (Jest; delete on the emulator too).
+- [x] Every state in the table is built and tested; mockup 04 matches, except the highlight's transition and rounded corners (step 10).
+- [x] At most 3 chapters in memory; one active-sentence change re-renders at most two paragraphs (only the spans that change).
+- [x] No circular or internal cross-feature imports; `npm run check` green; one commit per step (4 and 5 in reverse order, 13 and 14 together).

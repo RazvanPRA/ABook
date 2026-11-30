@@ -35,7 +35,7 @@ We start from **React Native CLI** (`@react-native-community/cli`), with the lat
 | Files | `@dr.pogodin/react-native-fs` | PDFs live on disk, not in AsyncStorage; chunked base64 reads |
 | File picking | `@react-native-documents/picker` | `types.pdf`, local copy (`keepLocalCopy`) |
 | Text extraction | `react-native-webview` + locally bundled `pdfjs-dist` | The only robust offline option; the heavy work stays in the WebView, not on the JS thread |
-| Voice | Custom TurboModule `AbookTts` (Android `TextToSpeech`, iOS `AVSpeechSynthesizer`), behind the `TtsEngine` interface | System TTS, Romanian voices; `react-native-tts` doesn't compile with Gradle 9 (verified in M0) |
+| Voice | Custom TurboModule `AbookTts` (Android `TextToSpeech`, iOS `AVSpeechSynthesizer`), behind the `TtsEngine` interface | System TTS, English (`en-US`) voices; `react-native-tts` doesn't compile with Gradle 9 (verified in M0) |
 | Lists | `@shopify/flash-list` | The library and the player text stay smooth with hundreds of items |
 | Animations, gestures | `react-native-reanimated`, `react-native-gesture-handler` | Animations on the UI thread (sentence highlight, buttons) |
 | Slider | `@react-native-community/slider` | The page slider, speed and pitch |
@@ -205,7 +205,7 @@ The playback session (`features/player`):
 - **The sleep timer** has the options 15 min, 30 min and "end of chapter". When it expires, playback stops at the end of the current sentence, not in the middle of it.
 - **Remaining time** is estimated from the remaining characters divided by the measured speed (characters/second, moving average over the last 20 sentences). It's displayed as "~ 1 h 52 min rămase" (~ 1 h 52 min left).
 - **Interruptions:** on `AppState` → `background`, with background playback disabled, you pause and save progress. On a TTS error you retry the same sentence once, then go to `error` with a message and an "Încearcă din nou" (Try again) button.
-- **The voice:** if the saved voice no longer exists on the device, you pick the first available `ro-RO` voice and notify the user. If there's no Romanian voice at all, you explain how to install one from the system settings.
+- **The voice:** books are read only in English (`en-US`; owner's decision, M5). If the saved voice no longer exists on the device, you pick the first available `en-US` voice and notify the user. If there's no English voice at all, you explain how to install one from the system settings.
 
 Highlighting in the text:
 
