@@ -2,17 +2,24 @@ export { BookScreen } from './screens/BookScreen';
 export type { BookScreenProps } from './screens/BookScreen';
 export { bookContentReducer, selectBookContent } from './state/contentSlice';
 export type { BookContentRootState } from './state/contentSlice';
-export {
-  loadBookContent,
-  removeBookmark,
-  resetProgress,
-} from './state/contentThunks';
+export { addBookmark, removeBookmark } from './state/bookmarkThunks';
+export type { BookmarkPlace } from './state/bookmarkThunks';
+export { loadBookContent, resetProgress } from './state/contentThunks';
 export { deleteBook } from './state/deleteBook';
 export { bookDeletionReducer } from './state/deletionSlice';
-// What the player reads of a book (M5), from one place
+export type { BookDependencies, BookRootState } from './model/dependencies';
+export { chapterTitle } from './services/chapterTitle';
+// What the player uses of a book, from one place
+export { selectImportingBookId } from '@/features/import';
 export {
+  bookRemoved,
+  bookUpserted,
+  listenedPercent,
+  progressChanged,
   selectBookById,
   selectBookProgress,
+  selectContinueListening,
+  selectProgressLoaded,
   type LibraryProgressRootState,
   type LibraryRootState,
 } from '@/features/library';
