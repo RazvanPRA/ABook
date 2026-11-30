@@ -1,5 +1,6 @@
 import {
   TtsError,
+  type PrefetchRequest,
   type SpeakOptions,
   type TtsEngine,
   type TtsErrorCode,
@@ -27,7 +28,7 @@ export interface FakeUtterance {
 }
 
 /**
- * A `TtsEngine` for tests. Utterances end only on demand: `complete()` and `fail()` act on the
+ * A `TtsEngine` for tests; it records the prefetch windows. Utterances end only on demand: `complete()` and `fail()` act on the
  * current one. `lateDone(n)` calls the n-th utterance's `onDone` even after it was replaced, as a
  * badly timed engine would.
  */
@@ -36,6 +37,8 @@ export class FakeTtsEngine implements TtsEngine {
   /** Without an engine, listing the voices rejects. */
   available = true;
   readonly utterances: FakeUtterance[] = [];
+  /** Every `prefetch` request, in order. */
+  readonly windows: PrefetchRequest[] = [];
   stops = 0;
   settingsOpened = 0;
   private listeners: (() => void)[] = [];
@@ -64,6 +67,15 @@ export class FakeTtsEngine implements TtsEngine {
   speak(text: string, options: SpeakOptions): void {
     this.current = { text, options };
     this.utterances.push(this.current);
+  }
+
+  /** The texts of the last `prefetch`, `[]` before any. */
+  get window(): readonly string[] {
+    return this.windows[this.windows.length - 1]?.texts ?? [];
+  }
+
+  prefetch(request: PrefetchRequest): void {
+    this.windows.push(request);
   }
 
   async stop(): Promise<void> {

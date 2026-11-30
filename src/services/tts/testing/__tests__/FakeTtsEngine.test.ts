@@ -38,3 +38,15 @@ it('stays silent after stop, and can be unavailable', async () => {
   engine.available = false;
   await expect(engine.listVoices()).rejects.toMatchObject({ code: 'engine' });
 });
+
+it('records the prefetch windows, the last one as the window', () => {
+  const engine = new FakeTtsEngine();
+  expect(engine.window).toEqual([]);
+  engine.prefetch({ voiceId: 'v', texts: ['Unu.', 'Doi.'] });
+  engine.prefetch({ voiceId: null, texts: [] });
+  expect(engine.windows).toEqual([
+    { voiceId: 'v', texts: ['Unu.', 'Doi.'] },
+    { voiceId: null, texts: [] },
+  ]);
+  expect(engine.window).toEqual([]);
+});

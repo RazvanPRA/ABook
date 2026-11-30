@@ -108,6 +108,8 @@ export function createNativeTtsEngine(
       const { voiceId, language, rate, pitch } = options;
       native.speak({ id, text, voiceId, language, rate, pitch });
     },
+    prefetch: ({ voiceId, texts }) =>
+      native.prefetch({ voiceId, texts: [...texts] }),
     async stop() {
       utterance.drop();
       await native.stop();

@@ -153,6 +153,7 @@ jest.mock('./specs/NativeAbookTts', () => ({
   default: {
     getVoices: jest.fn(async () => []),
     speak: jest.fn(),
+    prefetch: jest.fn(),
     stop: jest.fn(async () => {}),
     isSpeaking: jest.fn(async () => false),
     openSettings: jest.fn(async () => {}),
