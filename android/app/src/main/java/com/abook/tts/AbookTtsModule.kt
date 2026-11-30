@@ -91,6 +91,8 @@ class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec
 
   override fun cancelWholeBook() = neural.cancelWholeBook()
 
+  override fun warmUp(voiceId: String) = neural.warmUp(voiceId)
+
   override fun removePrepared(bookId: String, promise: Promise) =
       neural.removePrepared(bookId) { promise.resolve(null) }
 

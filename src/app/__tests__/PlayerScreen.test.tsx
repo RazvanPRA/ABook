@@ -418,6 +418,22 @@ describe('states', () => {
     expect(app.button('Redă')).toBeOnTheScreen();
   });
 
+  it('the voice sheet changes the voice of Settings and restarts the sentence', async () => {
+    const app = await setup({}, ({ tts }) => {
+      tts.voices = [PIPER, EN_VOICE];
+    });
+    expect(app.tts.last?.options.voiceId).toBe(PIPER.id);
+    await app.run(() => fireEvent.press(app.button('Alege vocea')));
+    await app.run(() =>
+      fireEvent.press(screen.getByRole('combobox', { name: 'Motor' })),
+    );
+    await app.run(() =>
+      fireEvent.press(screen.getByRole('radio', { name: 'Vocea telefonului' })),
+    );
+    expect(app.tts.last?.options.voiceId).toBe(EN_VOICE.id);
+    expect(app.tts.speaking).toBe(sentence(0, 0));
+  });
+
   it('the book deleted while its player is open', async () => {
     const app = await setup();
     await app.run(() => app.store.dispatch(deleteBook(A)));

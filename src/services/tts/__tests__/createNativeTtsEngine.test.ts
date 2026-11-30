@@ -18,6 +18,7 @@ function setup() {
     prefetch: jest.fn<void, Parameters<Spec['prefetch']>>(),
     prepare: jest.fn<void, Parameters<Spec['prepare']>>(),
     cancelWholeBook: jest.fn(),
+    warmUp: jest.fn((_voiceId: string) => {}),
     removePrepared: jest.fn(async (_bookId: string) => {}),
     onPrepare: ((handler: (event: PrepareEvent) => void) => {
       emitPrepare = handler;
@@ -286,6 +287,12 @@ describe('preparing to disk', () => {
     expect(native.prepare.mock.lastCall?.[0].wholeBook).toEqual(wholeBook);
     engine.cancelWholeBook();
     expect(native.cancelWholeBook).toHaveBeenCalled();
+  });
+
+  it('loads the model of a chosen voice', () => {
+    const { native, engine } = setup();
+    engine.warmUp(PROGRESS.voiceId);
+    expect(native.warmUp).toHaveBeenCalledWith(PROGRESS.voiceId);
   });
 
   it('removes what was prepared for a book', async () => {

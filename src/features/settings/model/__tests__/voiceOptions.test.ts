@@ -1,7 +1,11 @@
 import type { Voice } from '@/services/tts';
 import {
-  AUTO_VOICE,
-  selectedVoice,
+  SYSTEM_ENGINE,
+  effectiveVoice,
+  engineOf,
+  engines,
+  englishVoices,
+  firstVoiceOf,
   voiceLabel,
   voiceOptions,
   type VoiceLabels,
@@ -24,7 +28,6 @@ const neural = (id: string, name: string): Voice => ({
 });
 
 const LABELS: VoiceLabels = {
-  auto: 'Automată',
   language: region => ({ US: 'SUA', GB: 'UK' })[region] ?? null,
   otherLanguage: region => `Engleză (${region})`,
   named: (language, code) => `${language} · ${code}`,
@@ -51,54 +54,85 @@ describe('voiceLabel', () => {
   });
 });
 
+const PIPER = neural('neural:piper:lessac', 'Piper · Lessac');
+const HEART = neural('neural:kokoro:af_heart', 'Kokoro · Heart');
+const BELLA = neural('neural:kokoro:af_bella', 'Kokoro · Bella');
+const DEVICE = [
+  voice('en-gb-x-gba-local', 'en-GB'),
+  voice('ro-ro-x-vfv-local', 'ro-RO'),
+  PIPER,
+  voice('en-us-x-tpf-local', 'en-US'),
+  HEART,
+  BELLA,
+  voice('en-us-x-iob-local', 'en-US'),
+];
+
+describe('engineOf', () => {
+  it('is the model of a neural voice, the system otherwise', () => {
+    expect(engineOf(PIPER)).toBe('piper');
+    expect(engineOf(HEART)).toBe('kokoro');
+    expect(engineOf(voice('en-us-x-iob-local', 'en-US'))).toBe(SYSTEM_ENGINE);
+    expect(engineOf({ ...PIPER, id: 'odd' })).toBe(SYSTEM_ENGINE);
+  });
+});
+
+describe('englishVoices', () => {
+  it('keeps English voices: the neural ones as listed, then the system ones, US first', () => {
+    expect(englishVoices(DEVICE).map(({ id }) => id)).toEqual([
+      PIPER.id,
+      HEART.id,
+      BELLA.id,
+      'en-us-x-tpf-local',
+      'en-us-x-iob-local',
+      'en-gb-x-gba-local',
+    ]);
+  });
+});
+
+describe('engines', () => {
+  it('lists the engines with an English voice, in the order of their best voice', () => {
+    expect(engines(DEVICE)).toEqual(['piper', 'kokoro', SYSTEM_ENGINE]);
+    expect(engines([voice('en-us-x-iob-local', 'en-US')])).toEqual([
+      SYSTEM_ENGINE,
+    ]);
+    expect(engines([])).toEqual([]);
+  });
+});
+
 describe('voiceOptions', () => {
-  it('starts with Automată and lists only English voices, US first, then by label', () => {
-    const options = voiceOptions(
-      [
-        voice('en-gb-x-gba-local', 'en-GB'),
-        voice('ro-ro-x-vfv-local', 'ro-RO'),
-        voice('en-us-x-tpf-local', 'en-US'),
-        voice('en-us-x-iob-local', 'en-US'),
-      ],
-      LABELS,
-    );
-    expect(options).toEqual([
-      { value: AUTO_VOICE, label: 'Automată' },
-      { value: 'en-us-x-iob-local', label: 'SUA · iob' },
+  it('lists the voices of one engine, by name or by region and code', () => {
+    expect(voiceOptions(DEVICE, 'kokoro', LABELS)).toEqual([
+      { value: HEART.id, label: 'Kokoro · Heart' },
+      { value: BELLA.id, label: 'Kokoro · Bella' },
+    ]);
+    expect(voiceOptions(DEVICE, SYSTEM_ENGINE, LABELS)).toEqual([
       { value: 'en-us-x-tpf-local', label: 'SUA · tpf' },
+      { value: 'en-us-x-iob-local', label: 'SUA · iob' },
       { value: 'en-gb-x-gba-local', label: 'UK · gba' },
     ]);
   });
 });
 
-describe('neural voices', () => {
-  it('come first, by their own name, in the order listed', () => {
-    const options = voiceOptions(
-      [
-        voice('en-us-x-iob-local', 'en-US'),
-        neural('neural:piper:lessac', 'Piper · Lessac'),
-        neural('neural:kokoro:af_heart', 'Kokoro · Heart'),
-      ],
-      LABELS,
-    );
-    expect(options.map(({ label }) => label)).toEqual([
-      'Automată',
-      'Piper · Lessac',
-      'Kokoro · Heart',
-      'SUA · iob',
-    ]);
+describe('effectiveVoice', () => {
+  it('is the saved voice when it is on the device', () => {
+    expect(effectiveVoice(DEVICE, BELLA.id)).toBe(BELLA);
+  });
+
+  it('is the best English voice with none saved, one gone or one not English', () => {
+    expect(effectiveVoice(DEVICE, null)).toBe(PIPER);
+    expect(effectiveVoice(DEVICE, 'gone')).toBe(PIPER);
+    expect(effectiveVoice(DEVICE, 'ro-ro-x-vfv-local')).toBe(PIPER);
+  });
+
+  it('is null without an English voice', () => {
+    expect(effectiveVoice([voice('ro-1', 'ro-RO')], null)).toBeNull();
   });
 });
 
-describe('selectedVoice', () => {
-  const options = voiceOptions([voice('en-1', 'en-US')], LABELS);
-
-  it('shows the saved voice when it is listed', () => {
-    expect(selectedVoice(options, 'en-1')).toBe('en-1');
-  });
-
-  it('shows Automată with no saved voice, or one that is gone', () => {
-    expect(selectedVoice(options, null)).toBe(AUTO_VOICE);
-    expect(selectedVoice(options, 'en-gone')).toBe(AUTO_VOICE);
+describe('firstVoiceOf', () => {
+  it('is the best voice of an engine', () => {
+    expect(firstVoiceOf(DEVICE, 'kokoro')).toBe(HEART.id);
+    expect(firstVoiceOf(DEVICE, SYSTEM_ENGINE)).toBe('en-us-x-tpf-local');
+    expect(firstVoiceOf(DEVICE, 'missing')).toBeNull();
   });
 });

@@ -134,6 +134,9 @@ class SynthQueue(
 
   private fun slotOf(job: PrepareJob) = if (job.whole) bookJob else this.job
 
+  /** Loads `model` after the current sentence; a failure shows when it is used. */
+  fun warmUp(model: NeuralModel) = executor.execute { runCatching { host.obtain(model) } }
+
   /** Runs on the synthesis thread after the current sentence, so no write races a removal. */
   fun afterCurrent(block: () -> Unit) = executor.execute(block)
 

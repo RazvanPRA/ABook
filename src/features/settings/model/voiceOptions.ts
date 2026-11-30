@@ -1,11 +1,7 @@
-import type { Voice } from '@/services/tts';
-
-/** The `Select` value for "no saved voice": the player picks the best English one (M5). */
-export const AUTO_VOICE = 'auto';
+import { neuralModelOf, type Voice } from '@/services/tts';
 
 /** Already translated pieces of a voice's label. */
 export interface VoiceLabels {
-  readonly auto: string;
   /** `null`: no name for the region, use `otherLanguage`. */
   language(region: string): string | null;
   otherLanguage(region: string): string;
@@ -19,6 +15,9 @@ export interface VoiceOption {
   readonly label: string;
 }
 
+/** The engine of the system voices; a neural engine is its model's id (`piper`, `kokoro`). */
+export const SYSTEM_ENGINE = 'system';
+
 const isEnglish = ({ language }: Voice) =>
   language.toLowerCase().startsWith('en');
 
@@ -27,6 +26,10 @@ const codeOf = (id: string) => /-x-([a-z0-9]+)-/i.exec(id)?.[1];
 
 const regionOf = ({ language }: Voice) =>
   language.split('-')[1]?.toUpperCase() ?? '';
+
+/** Piper, Kokoro, or the system's engine. */
+export const engineOf = (voice: Voice): string =>
+  (voice.kind === 'neural' && neuralModelOf(voice.id)) || SYSTEM_ENGINE;
 
 /** "Engleză (SUA) · iol"; a neural voice by its own name ("Piper · Lessac"). */
 export function voiceLabel(voice: Voice, labels: VoiceLabels): string {
@@ -39,36 +42,57 @@ export function voiceLabel(voice: Voice, labels: VoiceLabels): string {
   return labels.named(language, codeOf(voice.id) ?? labels.standard);
 }
 
-/** "Automată" first, then the neural voices as listed (best first), then the system ones: US first, then by label. */
-export function voiceOptions(
-  voices: readonly Voice[],
-  labels: VoiceLabels,
-): VoiceOption[] {
-  const english = voices
+/** The English voices: the neural ones as listed (best first), then the system ones, US first. */
+export function englishVoices(voices: readonly Voice[]): Voice[] {
+  return voices
     .filter(isEnglish)
-    .map(voice => ({
-      value: voice.id,
-      label: voiceLabel(voice, labels),
-      us: regionOf(voice) === 'US',
-      neural: voice.kind === 'neural',
-    }))
-    .sort((a, b) =>
-      a.neural || b.neural
-        ? Number(b.neural) - Number(a.neural)
-        : Number(b.us) - Number(a.us) || a.label.localeCompare(b.label),
-    );
-  return [
-    { value: AUTO_VOICE, label: labels.auto },
-    ...english.map(({ value, label }) => ({ value, label })),
-  ];
+    .map((voice, index) => ({ voice, index }))
+    .sort((a, b) => {
+      const neural =
+        Number(b.voice.kind === 'neural') - Number(a.voice.kind === 'neural');
+      const us =
+        Number(regionOf(b.voice) === 'US') - Number(regionOf(a.voice) === 'US');
+      return (
+        neural || (a.voice.kind === 'neural' ? 0 : us) || a.index - b.index
+      );
+    })
+    .map(({ voice }) => voice);
 }
 
-/** The option shown for the saved voice: "Automată" when none is saved or it is gone. */
-export function selectedVoice(
-  options: readonly VoiceOption[],
+/** The voices of one engine, as options. */
+export function voiceOptions(
+  voices: readonly Voice[],
+  engine: string,
+  labels: VoiceLabels,
+): VoiceOption[] {
+  return englishVoices(voices)
+    .filter(voice => engineOf(voice) === engine)
+    .map(voice => ({ value: voice.id, label: voiceLabel(voice, labels) }));
+}
+
+/** The engines that have an English voice, in the order of their best voice. */
+export function engines(voices: readonly Voice[]): string[] {
+  return [...new Set(englishVoices(voices).map(engineOf))];
+}
+
+/**
+ * The voice that reads: the saved one if it is an English voice on the device, otherwise the best
+ * English voice (what the player picks, M5); `null` without any.
+ */
+export function effectiveVoice(
+  voices: readonly Voice[],
   voiceId: string | null,
-): string {
-  return options.some(option => option.value === voiceId) && voiceId !== null
-    ? voiceId
-    : AUTO_VOICE;
+): Voice | null {
+  const english = englishVoices(voices);
+  return english.find(({ id }) => id === voiceId) ?? english[0] ?? null;
+}
+
+/** The voice to save when another engine is chosen: its best one. */
+export function firstVoiceOf(
+  voices: readonly Voice[],
+  engine: string,
+): string | null {
+  return (
+    englishVoices(voices).find(voice => engineOf(voice) === engine)?.id ?? null
+  );
 }

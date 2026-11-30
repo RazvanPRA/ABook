@@ -255,6 +255,14 @@ The Settings tab was still M0's placeholder; the owner needs to set the voice no
 - `Voice.kind` groups the list ("Voce naturală", "Voci de sistem"); a saved voice that is missing falls back as in M5.
 - **Tests:** the settings slice and thunks; the debounce; the voice sheet; a saved Kokoro voice kept, a missing one falling back.
 
+**Done** (2026-11-30). Findings:
+- **No new setting is stored:** the engine follows from the voice (`engineOf`: a neural voice's model, read from its id by `neuralModelOf` in `services/tts`, or `system`). "Automată" is gone from the list: with no voice saved, the picker shows the best English voice, the one the player picks (`effectiveVoice`, as `pickVoice` in M5), so a missing saved voice also shows what really reads.
+- **`VoicePicker`** (settings, exported): "Motor" (Piper · citește pe loc, Kokoro · pregătit dinainte, Vocea telefonului; only engines with an English voice on the device), Kokoro's hint, and "Voce" only when the engine has more than one voice. Choosing an engine saves its best voice. `VoicePickerView` is the presentational part, so the Settings section shares the hook's state (the sample stays disabled without an English voice).
+- **`chooseVoice`** saves the voice and calls the new `TtsEngine.warmUp` (native: the model is loaded on the synthesis thread, after the current sentence), so the first sentence after a change no longer pays the model load (~0.7–1.8 s).
+- **Player:** a fourth option button, "Voce", opens the picker in a `SheetModal` (now exported by `shared/ui`); the session already restarts the sentence on a voice change (M5).
+- **No debounce:** the sliders store on release since 8a, so dragging never restarts the sentence; nothing to debounce.
+- **Pixel 8 Pro:** Settings shows "Motor: Piper · citește pe loc" (nothing saved) with the three engines; choosing Kokoro shows its hint and "Voce: Kokoro · Heart" and loads the model at once (1.73 s, before any Play); the player's "Voce" sheet shows the same fields, and choosing Piper there loads it (0.67 s). The four option buttons fit one row.
+
 #### 9. APK
 - Release `ndk.abiFilters 'arm64-v8a'` (debug keeps `x86_64`); Piper and Kokoro v1.0 assets with one shared `espeak-ng-data` trimmed to English; assets checked at build time; release APK size before and after; licence notices (sherpa-onnx, Piper, Kokoro, the espeak-ng GPL-3 note) in an asset file.
 - **Tests:** `__tests__/native` guards the release ABI filter and the gitignored model folder.

@@ -1,4 +1,4 @@
-import { preparedAhead } from '../preparedAhead';
+import { neuralModelOf, preparedAhead } from '../preparedAhead';
 
 describe('preparedAhead', () => {
   it.each([
@@ -10,5 +10,17 @@ describe('preparedAhead', () => {
     [null, false],
   ])('%s → %s', (voiceId, expected) => {
     expect(preparedAhead(voiceId)).toBe(expected);
+  });
+});
+
+describe('neuralModelOf', () => {
+  it.each([
+    ['neural:kokoro:af_heart', 'kokoro'],
+    ['neural:piper:lessac', 'piper'],
+    ['neural:', null],
+    ['en-us-x-tpc-local', null],
+    [null, null],
+  ])('%s → %s', (voiceId, expected) => {
+    expect(neuralModelOf(voiceId)).toBe(expected);
   });
 });

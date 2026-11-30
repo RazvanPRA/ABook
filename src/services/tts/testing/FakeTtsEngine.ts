@@ -47,6 +47,8 @@ export class FakeTtsEngine implements TtsEngine {
   readonly removed: string[] = [];
   /** How many times the whole book's preparation was cancelled. */
   wholeCancels = 0;
+  /** Voices whose model was asked to load. */
+  readonly warmed: string[] = [];
   private prepareListeners: ((progress: PrepareProgress) => void)[] = [];
   stops = 0;
   settingsOpened = 0;
@@ -105,6 +107,10 @@ export class FakeTtsEngine implements TtsEngine {
   /** Tells the listeners how far a preparation is, as the native side would. */
   progress(progress: PrepareProgress): void {
     this.prepareListeners.forEach(listener => listener(progress));
+  }
+
+  warmUp(voiceId: string): void {
+    this.warmed.push(voiceId);
   }
 
   cancelWholeBook(): void {
