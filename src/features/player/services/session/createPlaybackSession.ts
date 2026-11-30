@@ -56,6 +56,8 @@ function settingsChanged(core: SessionCore): void {
   if (core.ports.settings().voiceId !== core.pickedFor) {
     core.voiceId = undefined;
     core.fallback = null;
+    // The new voice may be prepared here already
+    core.bridgedChapter = null;
   }
   if (core.snapshot.status === 'playing' || core.awaitingPreparation) {
     startSpeaking(core, advance).catch(() => {});

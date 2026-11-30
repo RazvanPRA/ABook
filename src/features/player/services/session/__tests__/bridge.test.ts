@@ -148,6 +148,20 @@ describe('the bridge voice', () => {
     expect(setup.voice()).toBe(KOKORO.id);
   });
 
+  it('another Kokoro voice, prepared here, takes over from Piper at once', async () => {
+    const setup = await setupBridge();
+    await setup.prepared(0);
+    expect(setup.voice()).toBe(PIPER.id);
+    const bella = neural('neural:kokoro:af_bella', 899);
+    setup.engine.voices = [KOKORO, bella, PIPER, RO_VOICE];
+    setup.settings.voiceId = bella.id;
+    setup.session.settingsChanged();
+    await settle();
+    await setup.prepared(4);
+    expect(setup.engine.speaking).toBe(s(0, 0));
+    expect(setup.voice()).toBe(bella.id);
+  });
+
   it('a voice read live never bridges', async () => {
     const setup = await setupBridge();
     setup.settings.voiceId = PIPER.id;

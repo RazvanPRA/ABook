@@ -144,6 +144,16 @@ class SynthQueue(
         runCatching { host.use(model) {} }
       }
 
+  /**
+   * The chosen voice prepared ahead (Kokoro) took over from the bridge voice: live models nothing
+   * live asks for any more are freed (M6 step 10, ~1 GB); they load again when asked.
+   */
+  fun releaseIdleLive() =
+      liveExecutor.execute {
+        val used = synchronized(lock) { (listOfNotNull(wanted) + window).map { it.model }.toSet() }
+        NeuralModel.entries.filter { it.live && it !in used }.forEach { host.release(it) }
+      }
+
   /** Runs on the preparing thread after the current sentence, so no write races a removal. */
   fun afterCurrent(block: () -> Unit) = prepareExecutor.execute(block)
 
