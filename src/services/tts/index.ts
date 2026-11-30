@@ -2,7 +2,7 @@
 export { createNativePlaybackNotifier } from './createNativePlaybackNotifier';
 export { createNativeTtsEngine } from './createNativeTtsEngine';
 export { pickVoice } from './pickVoice';
-export { neuralModelOf, preparedAhead } from './preparedAhead';
+export { bridgeVoiceOf, neuralModelOf, preparedAhead } from './preparedAhead';
 export type { PickedVoice } from './pickVoice';
 export type {
   PlaybackCommand,

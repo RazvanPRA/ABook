@@ -160,6 +160,20 @@ describe('the neural voice (M6)', () => {
     expect(rules).toContain('-keep class com.abook.tts.neural.SynthCallback');
   });
 
+  it('reads Piper live on its own thread while Kokoro is prepared on another (step 10)', () => {
+    const queue = read(
+      'android/app/src/main/java/com/abook/tts/neural/SynthQueue.kt',
+    );
+    expect(queue).toContain('Thread(it, "abook-neural-live")');
+    expect(queue).toContain('Thread(it, "abook-neural-prepare")');
+    const host = read(
+      'android/app/src/main/java/com/abook/tts/neural/ModelHost.kt',
+    );
+    expect(host).toContain(
+      'synchronized(lockOf(model)) { block(obtain(model)) }',
+    );
+  });
+
   it('gives the generate callback a real invoke (a Kotlin 2 lambda aborts the JNI)', () => {
     const queue = read(
       'android/app/src/main/java/com/abook/tts/neural/SynthQueue.kt',

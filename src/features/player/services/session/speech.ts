@@ -1,10 +1,16 @@
-import { pickVoice, type TtsError } from '@/services/tts';
+import {
+  bridgeVoiceOf,
+  pickVoice,
+  type TtsError,
+  type Voice,
+} from '@/services/tts';
 import type { ChapterChunk } from '@/shared/domain';
 import { nextChapter } from '../position';
 import { sentencesAhead } from '../sentencesAhead';
 import { currentChunk, newToken, report, silence, update } from './core';
 import { fallBack, noteWait, systemVoices } from './fallback';
-import { preparesAhead, preparedToSpeak } from './preparation';
+import { preparedToSpeak } from './bridge';
+import { preparesAhead } from './preparation';
 import type { SessionCore, SessionError } from './types';
 
 /** How far into a chapter the next one is read ahead. */
@@ -28,6 +34,23 @@ export function fail(core: SessionCore, error: SessionError): void {
   update(core, { status: 'error', error, waiting: false });
 }
 
+/** The play's voice, and the bridge voice; only system voices after a fallback. */
+function pickVoices(
+  core: SessionCore,
+  voices: readonly Voice[],
+  language: string,
+): void {
+  const savedId = core.ports.settings().voiceId;
+  const fallen = core.fallback !== null;
+  const { voice, replaced } = fallen
+    ? pickVoice(systemVoices(voices), { savedId: null, language })
+    : pickVoice(voices, { savedId, language });
+  core.voiceId = voice?.id;
+  core.bridgeVoiceId = fallen ? null : bridgeVoiceOf(voices);
+  core.pickedFor = savedId;
+  update(core, { voiceReplaced: replaced && voice !== null });
+}
+
 /** Picks the voice of this play; `false` when there is none, which is told in the snapshot. */
 async function ensureVoice(core: SessionCore, token: number): Promise<boolean> {
   if (core.voiceId !== undefined || core.book === null) {
@@ -39,14 +62,7 @@ async function ensureVoice(core: SessionCore, token: number): Promise<boolean> {
     if (token !== core.token) {
       return false;
     }
-    const savedId = core.ports.settings().voiceId;
-    const { voice, replaced } =
-      core.fallback === null
-        ? pickVoice(voices, { savedId, language })
-        : pickVoice(systemVoices(voices), { savedId: null, language });
-    core.voiceId = voice?.id;
-    core.pickedFor = savedId;
-    update(core, { voiceReplaced: replaced && voice !== null });
+    pickVoices(core, voices, language);
   } catch {
     if (token === core.token) {
       fail(core, 'speech');
@@ -76,6 +92,10 @@ function prefetchNext(core: SessionCore, chunk: ChapterChunk): void {
   }
 }
 
+/** The voice of the current sentence: the play's, or the one reading while it is prepared. */
+const speakingVoice = (core: SessionCore): string | null =>
+  (core.bridgedChapter !== null ? core.bridgeVoiceId : core.voiceId) ?? null;
+
 /** Lets a neural voice prepare the next sentences while this one plays; replaces the last window. */
 function prepareAhead(core: SessionCore): void {
   const { position } = core.snapshot;
@@ -84,7 +104,7 @@ function prepareAhead(core: SessionCore): void {
     return;
   }
   core.ports.engine.prefetch({
-    voiceId: core.voiceId ?? null,
+    voiceId: speakingVoice(core),
     texts: sentencesAhead({
       toc: book.toc,
       from: position,
@@ -93,12 +113,19 @@ function prepareAhead(core: SessionCore): void {
   });
 }
 
-/** A broken model gives way to the system voice; anything else is tried once more, then told. */
+/**
+ * A broken model gives way: the bridge voice's to waiting, the play's to the system voice. Anything
+ * else is tried once more, then told.
+ */
 function failed(
   core: SessionCore,
   { text, attempt, error }: { text: string; attempt: Attempt; error: TtsError },
 ): void {
-  if (error.code === 'model' && fallBack(core, 'model')) {
+  if (error.code === 'model' && core.bridgedChapter !== null) {
+    core.bridgeVoiceId = null;
+    core.bridgedChapter = null;
+    startSpeaking(core, attempt.onDone).catch(() => fail(core, 'speech'));
+  } else if (error.code === 'model' && fallBack(core, 'model')) {
     startSpeaking(core, attempt.onDone).catch(() => fail(core, 'speech'));
   } else if (attempt.first) {
     speakSentence(core, text, { ...attempt, first: false });
@@ -124,7 +151,7 @@ function speakSentence(
       }
     };
   core.ports.engine.speak(text, {
-    voiceId: core.voiceId ?? null,
+    voiceId: speakingVoice(core),
     language: core.book?.language ?? '',
     bookId: core.book?.id ?? null,
     rate,

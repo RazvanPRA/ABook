@@ -141,6 +141,7 @@
     },
     "voiceReplaced": "Vocea aleasă nu mai e pe telefon. Citește altă voce.",
     "preparing": "Se pregătește vocea… {{ready}} din {{needed}} min",
+    "bridging": "Citește Piper până e gata vocea aleasă, de la capitolul următor: {{ready}} din {{needed}} min",
     "voiceFallback": {
       "model": "Vocea aleasă nu a putut porni. Citește vocea telefonului.",
       "slow": "Vocea aleasă nu ține pasul pe acest telefon. Citește vocea telefonului."

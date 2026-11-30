@@ -35,11 +35,12 @@ class PrepareJob(
 }
 
 /**
- * One synthesis thread. The `wanted` sentence (the one waiting to be spoken) goes first, then the
- * prefetch window in order, then the play's preparation job, then (only while charging) the whole
- * book's. Live results are kept while their sentence is
- * wanted or in the window, so a restarted sentence plays at once; a sentence that leaves both is
- * stopped and dropped. Prepared sentences go to `cache`; live work stops a preparation midway.
+ * Two synthesis threads (M6 step 10). The live one takes the `wanted` sentence (the one waiting to
+ * be spoken), then the prefetch window in order. The preparing one takes the play's preparation
+ * job, then (only while charging) the whole book's, so Piper reads live while Kokoro is prepared.
+ * Live results are kept while their sentence is wanted or in the window, so a restarted sentence
+ * plays at once; a sentence that leaves both is stopped and dropped. Prepared sentences go to
+ * `cache`; live work with the same model stops a preparation midway.
  */
 class SynthQueue(
     context: Context,
@@ -54,7 +55,9 @@ class SynthQueue(
     class Prepare(val job: PrepareJob, val key: SynthKey) : Task
   }
 
-  private val executor = Executors.newSingleThreadExecutor { Thread(it, "abook-neural-synth") }
+  private val liveExecutor = Executors.newSingleThreadExecutor { Thread(it, "abook-neural-live") }
+  private val prepareExecutor =
+      Executors.newSingleThreadExecutor { Thread(it, "abook-neural-prepare") }
   private val host = ModelHost(context)
   private val lock = Any()
   private var wanted: SynthKey? = null
@@ -70,7 +73,8 @@ class SynthQueue(
   /** Books that would go over the size cap even after eviction; asked again by the next job. */
   private val full = HashSet<String>()
   private var charging = false
-  private var running: Task? = null
+  private var runningLive: Task.Live? = null
+  private var runningPrepare: Task.Prepare? = null
   /** Synthesis time over audio length of the prepared sentences, averaged; 0 before the first. */
   @Volatile var rtf = 0.0
     private set
@@ -134,11 +138,14 @@ class SynthQueue(
 
   private fun slotOf(job: PrepareJob) = if (job.whole) bookJob else this.job
 
-  /** Loads `model` after the current sentence; a failure shows when it is used. */
-  fun warmUp(model: NeuralModel) = executor.execute { runCatching { host.obtain(model) } }
+  /** Loads `model` on the thread that uses it, after its current sentence; a failure shows when it is used. */
+  fun warmUp(model: NeuralModel) =
+      (if (model.live) liveExecutor else prepareExecutor).execute {
+        runCatching { host.use(model) {} }
+      }
 
-  /** Runs on the synthesis thread after the current sentence, so no write races a removal. */
-  fun afterCurrent(block: () -> Unit) = executor.execute(block)
+  /** Runs on the preparing thread after the current sentence, so no write races a removal. */
+  fun afterCurrent(block: () -> Unit) = prepareExecutor.execute(block)
 
   /** Frees the model (low memory, or the module goes away); it loads again on the next request. */
   fun releaseModel() {
@@ -150,12 +157,13 @@ class SynthQueue(
       job = null
       bookJob = null
     }
-    executor.execute { host.release() }
+    prepareExecutor.execute { host.release() }
   }
 
   fun shutdown() {
     releaseModel()
-    executor.shutdown()
+    liveExecutor.shutdown()
+    prepareExecutor.shutdown()
   }
 
   private fun isNeeded(key: SynthKey) = key == wanted || key in window
@@ -168,33 +176,44 @@ class SynthQueue(
   private fun nextLive(): SynthKey? =
       listOfNotNull(wanted).plus(window).firstOrNull { it !in ready && it !in failed }
 
-  private fun nextTask(): Task? {
-    nextLive()?.let {
-      return Task.Live(it)
-    }
-    return listOfNotNull(job, bookJob.takeIf { charging })
+  /** Live work with `model` is waiting: a preparation with it gives way. */
+  private fun liveNeeds(model: NeuralModel) = nextLive()?.model == model
+
+  private fun nextPrepare(): Task.Prepare? =
+      listOfNotNull(job, bookJob.takeIf { charging })
         .firstNotNullOfOrNull { current ->
           if (current.bookId in full) return@firstNotNullOfOrNull null
+          if (current.keys.firstOrNull()?.model?.let(::liveNeeds) == true) {
+            return@firstNotNullOfOrNull null
+          }
           val skippedHere = skippedOf(current)
           current.keys
               .firstOrNull { it !in skippedHere && cache.lengthMs(current.bookId, it) == null }
               ?.let { Task.Prepare(current, it) }
         }
-  }
 
-  /** Starts the next task when the thread is idle. */
+  /** Starts the next task of each idle thread. */
   private fun pump() {
-    val next =
+    val (live, prepare) =
         synchronized(lock) {
-          if (running != null) return
-          nextTask().also { running = it }
-        } ?: return
-    executor.execute {
-      when (next) {
-        is Task.Live -> runLive(next.key)
-        is Task.Prepare -> runPrepare(next.job, next.key)
+          val live =
+              if (runningLive != null) null
+              else nextLive()?.let { Task.Live(it) }?.also { runningLive = it }
+          val prepare =
+              if (runningPrepare != null) null else nextPrepare()?.also { runningPrepare = it }
+          live to prepare
+        }
+    live?.let {
+      liveExecutor.execute {
+        runLive(it.key)
+        pump()
       }
-      pump()
+    }
+    prepare?.let {
+      prepareExecutor.execute {
+        runPrepare(it.job, it.key)
+        pump()
+      }
     }
   }
 
@@ -202,7 +221,7 @@ class SynthQueue(
     val result = synthesize(key, SynthCallback { synchronized(lock) { isNeeded(key) } })
     val forWanted =
         synchronized(lock) {
-          running = null
+          runningLive = null
           when {
             !isNeeded(key) -> Unit
             result is SynthResult.Ready -> ready[key] = result.pcm
@@ -218,14 +237,14 @@ class SynthQueue(
       val current =
           synchronized(lock) {
             full.add(prepareJob.bookId)
-            running = null
+            runningPrepare = null
             slotOf(prepareJob)
           }
       current?.let(prepared)
       return
     }
     val stillWanted = {
-      synchronized(lock) { prepareJob.continues(slotOf(prepareJob), key) && nextLive() == null }
+      synchronized(lock) { prepareJob.continues(slotOf(prepareJob), key) && !liveNeeds(key.model) }
     }
     val callback = SynthCallback(stillWanted)
     val result = synthesize(key, callback)
@@ -244,7 +263,7 @@ class SynthQueue(
     }
     val current =
         synchronized(lock) {
-          running = null
+          runningPrepare = null
           slotOf(prepareJob)
         }
     if (whole && current != null) prepared(current)
@@ -252,25 +271,27 @@ class SynthQueue(
 
   /** A callback that said stop leaves partial audio, which the caller throws away. */
   private fun synthesize(key: SynthKey, callback: SynthCallback): SynthResult {
-    val tts =
-        try {
-          host.obtain(key.model)
-        } catch (error: Throwable) {
-          Log.e(TAG, "model ${key.model.id} failed to load", error)
-          return SynthResult.Failed(SpeechError.MODEL)
-        }
+    var loaded = false
     return try {
-      val began = SystemClock.elapsedRealtime()
-      val audio = tts.generateWithCallback(key.text, key.speaker.sid, 1.0f, callback)
-      val synthMs = SystemClock.elapsedRealtime() - began
-      if (audio.sampleRate > 0 && audio.samples.isNotEmpty()) {
-        SynthResult.Ready(Pcm(audio.samples, audio.sampleRate), synthMs)
-      } else {
-        SynthResult.Failed(SpeechError.SYNTHESIS)
+      host.use(key.model) { tts ->
+        loaded = true
+        val began = SystemClock.elapsedRealtime()
+        val audio = tts.generateWithCallback(key.text, key.speaker.sid, 1.0f, callback)
+        val synthMs = SystemClock.elapsedRealtime() - began
+        if (audio.sampleRate > 0 && audio.samples.isNotEmpty()) {
+          SynthResult.Ready(Pcm(audio.samples, audio.sampleRate), synthMs)
+        } else {
+          SynthResult.Failed(SpeechError.SYNTHESIS)
+        }
       }
     } catch (error: Throwable) {
-      Log.e(TAG, "synthesis failed", error)
-      SynthResult.Failed(SpeechError.SYNTHESIS)
+      if (loaded) {
+        Log.e(TAG, "synthesis failed", error)
+        SynthResult.Failed(SpeechError.SYNTHESIS)
+      } else {
+        Log.e(TAG, "model ${key.model.id} failed to load", error)
+        SynthResult.Failed(SpeechError.MODEL)
+      }
     }
   }
 

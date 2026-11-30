@@ -6,12 +6,13 @@ import java.io.File
 /**
  * sherpa-onnx reads espeak-ng-data only from a real folder, so the shipped copy
  * (`assets/tts/espeak-ng-data`, shared by both models) is copied to `files/tts/` once per install
- * of the app. Called on the synthesis thread, before the first model loads.
+ * of the app. Called before a model loads, on either synthesis thread (one copies, the other waits).
  */
 object EspeakData {
   private const val ASSET_DIR = "${NeuralModel.ROOT}/espeak-ng-data"
   private const val MARKER = ".copied"
 
+  @Synchronized
   fun folder(context: Context): File {
     val target = File(context.filesDir, ASSET_DIR)
     val version = installedAt(context)

@@ -1,7 +1,10 @@
 import type { Preparing } from './session';
 
 /** "X din Y min": whole minutes ready, rounded down, of those needed, rounded up (at least 1). */
-export function preparingMinutes({ readyMs, neededMs }: Preparing): {
+export function preparingMinutes({
+  readyMs,
+  neededMs,
+}: Pick<Preparing, 'readyMs' | 'neededMs'>): {
   ready: number;
   needed: number;
 } {

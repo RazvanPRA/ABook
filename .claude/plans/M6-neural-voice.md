@@ -283,6 +283,14 @@ Only with Book-PDF, on the owner's phone:
 - Ten quick taps; Pause / Play from the notification; a phone call; engine and voice changed from Settings and from the player.
 - Model assets removed from a debug build → the notice and the system voice.
 
+**Piper bridge** (added during step 10, 2026-11-30). On the phone, choosing a Kokoro voice that wasn't prepared left the player silent for minutes (2 min 16 s for Heart at page 2 of *Microservices Patterns*, 1×): every Kokoro speaker has its own cache, and the lead to the chapter's end is synthesized at RTF ≈ 1.05 before the first sentence. The owner chose "Piper first, then Kokoro":
+- **Session** (`session/bridge.ts`): before each sentence of a voice prepared ahead, if the lead isn't there, the **bridge voice** (the best neural voice read live, `bridgeVoiceOf`: Piper) reads **to the chapter's end**, while Kokoro prepares **the next chapter** alone (`requestPreparation(…, nextOnly)`). At the next chapter the chosen voice takes over if its lead covers that chapter (the full lead: a sentence after the bridge is not `chained`); otherwise Piper reads that chapter too. Kokoro falling behind mid-chapter hands the rest of the chapter to Piper. Preparing the sentence Piper is reading would never get ahead (each one is dropped as Piper moves on), hence whole chapters.
+- The play waits for the **first progress** before choosing, so a chapter already prepared (e.g. "toată cartea" while charging) starts in Kokoro, not Piper. A broken Piper model clears the bridge and the play waits as before; no bridge voice installed: waits as before.
+- Notice while bridging: "Citește Piper până e gata vocea aleasă, de la capitolul următor: X din Y min" (`Preparing.bridged`); the status stays `playing`.
+- **Native:** `SynthQueue` has two threads, `abook-neural-live` (wanted + prefetch window) and `abook-neural-prepare` (play and whole-book jobs), and `ModelHost` keeps both models loaded, one lock per model (`use`). A preparation gives way only to live work of the same model. `EspeakData.folder` is synchronized (either thread may copy it first).
+- **Pixel 8 Pro, release:** switched to Bella mid-book: Piper spoke at once (model 1.8 s), the notice counted 0 → 3 min ready; Kokoro took over ~13 min later at a chapter start and played from disk, with no silence in between. Over 60 s, Piper's threads used 15 s of CPU (RTF ≈ 0.12, unchanged by Kokoro running), Kokoro's 89 s. The book's short sub-chapters (pages 15–17) each restarted the choice, so the notice's numbers moved down as well as up.
+- **Memory:** both models loaded: PSS 2.06 GB (native heap 1.89 GB), against ~0.4–1 GB with one. Fine on the 12 GB phone; `onTrimMemory` still releases both. Releasing Piper once Kokoro has taken over is left as an option.
+
 #### 11. Closing
 - `modular-architecture` §10 checklist, summary of units, `PLAN.md` (M6 ✅, M7 without the voice section, risks), `CLAUDE.md` (M6 pitfalls, `npm run tts:model`).
 
