@@ -33,7 +33,20 @@ async function setupWith(voices: Voice[], length = 10) {
     setup.engine.complete(waitedMs);
     await settle();
   };
-  return { ...setup, voiceOf, finish };
+  /** The engine has prepared every sentence asked for (or failed to, with `error`). */
+  const preparedAll = (error: 'model' | null = null) => {
+    const asked = setup.engine.prepares.at(-1);
+    setup.engine.progress({
+      bookId: asked?.bookId ?? '',
+      voiceId: asked?.voiceId ?? '',
+      ready: error ? 0 : (asked?.texts.length ?? 0),
+      readyMs: error ? 0 : 60_000,
+      total: asked?.texts.length ?? 0,
+      rtf: 1.2,
+      error,
+    });
+  };
+  return { ...setup, voiceOf, finish, preparedAll };
 }
 
 describe('a model that fails', () => {
@@ -64,6 +77,9 @@ describe('a model that fails', () => {
 
   it('a Kokoro model that fails gives way too', async () => {
     const setup = await setupWith([KOKORO, RO_VOICE]);
+    // Preparing tells the model failed: the sentence is spoken, which fails the same way
+    setup.preparedAll('model');
+    await settle();
     setup.engine.fail('model');
     await settle();
     expect(setup.voiceOf(1)).toBe(RO_VOICE.id);
@@ -129,6 +145,8 @@ describe('a live voice that falls behind', () => {
 
   it('Kokoro waits for its sentences: never behind', async () => {
     const setup = await setupWith([KOKORO, RO_VOICE]);
+    setup.preparedAll();
+    await settle();
     for (let i = 0; i < 6; i += 1) {
       await setup.finish(SLOW * 10);
     }

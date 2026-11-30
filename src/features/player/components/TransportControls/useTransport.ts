@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux';
 import { usePageRange } from '../../hooks/usePageRange';
 import { usePlayerDispatch } from '../../hooks/usePlayerDispatch';
 import type { PlayerAppState } from '../../model/dependencies';
+import { isPlayOn } from '../../services/playerView';
 import { nextPosition, previousPosition } from '../../services/position';
 import { selectSession } from '../../state/selectors';
 import { seekPage, seekSentence, togglePlayback } from '../../state/thunks';
@@ -12,7 +13,8 @@ import { selectPlayerToc } from '../../state/tocs';
 export function useTransport() {
   const dispatch = usePlayerDispatch();
   const { page, first, last } = usePageRange();
-  const { status, waiting, position, bookId } = useSelector(selectSession);
+  const session = useSelector(selectSession);
+  const { position, bookId } = session;
   const toc = useSelector((state: PlayerAppState) =>
     selectPlayerToc(state, bookId),
   );
@@ -33,5 +35,5 @@ export function useTransport() {
     }),
     [dispatch, page],
   );
-  return { playing: status === 'playing' || waiting, can, actions };
+  return { playing: isPlayOn(session), can, actions };
 }

@@ -1,4 +1,4 @@
-import { playerView } from '../playerView';
+import { isPlayOn, playerView } from '../playerView';
 import { IDLE, type SessionSnapshot } from '../session';
 
 it.each<[Partial<SessionSnapshot>, boolean, string]>([
@@ -17,4 +17,25 @@ it.each<[Partial<SessionSnapshot>, boolean, string]>([
   [{ status: 'error', error: 'text' }, false, 'missingText'],
 ])('%j, opening %s: %s', (session, opening, view) => {
   expect(playerView({ ...IDLE, ...session }, opening)).toBe(view);
+});
+
+describe('isPlayOn', () => {
+  const off = { status: 'paused', waiting: false, preparing: null } as const;
+
+  it('is on while playing, or waiting to go on by itself', () => {
+    expect(isPlayOn(off)).toBe(false);
+    expect(isPlayOn({ ...off, status: 'playing' })).toBe(true);
+    expect(isPlayOn({ ...off, status: 'loading', waiting: true })).toBe(true);
+    expect(
+      isPlayOn({
+        ...off,
+        status: 'loading',
+        preparing: { readyMs: 0, neededMs: 1 },
+      }),
+    ).toBe(true);
+  });
+
+  it('is off while a chapter loads', () => {
+    expect(isPlayOn({ ...off, status: 'loading' })).toBe(false);
+  });
 });

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { usePlayerDispatch } from '../../hooks/usePlayerDispatch';
 import { selectPlayerBook, selectSession } from '../../state/selectors';
+import { isPlayOn } from '../../services/playerView';
 import { togglePlayback } from '../../state/thunks';
 import { useCurrentChapterTitle } from '../PlayerHeader';
 
@@ -10,7 +11,8 @@ import { useCurrentChapterTitle } from '../PlayerHeader';
 export function useMiniPlayer() {
   const { t } = useTranslation();
   const dispatch = usePlayerDispatch();
-  const { status, waiting, page } = useSelector(selectSession);
+  const session = useSelector(selectSession);
+  const { status, page } = session;
   const book = useSelector(selectPlayerBook);
   const chapter = useCurrentChapterTitle();
   const toggle = useCallback(() => {
@@ -19,7 +21,7 @@ export function useMiniPlayer() {
   if (book === null || status === 'idle' || status === 'ended') {
     return null;
   }
-  const playing = status === 'playing' || waiting;
+  const playing = isPlayOn(session);
   return {
     book,
     chapter,
@@ -29,7 +31,8 @@ export function useMiniPlayer() {
     button: {
       icon: playing ? ('pause' as const) : ('play' as const),
       accessibilityLabel: t(playing ? 'player.pause' : 'player.play'),
-      disabled: status === 'loading' && !waiting,
+      // Loading a chapter can't be stopped; waiting for an import or a voice can
+      disabled: status === 'loading' && !playing,
       onPress: toggle,
     },
   };

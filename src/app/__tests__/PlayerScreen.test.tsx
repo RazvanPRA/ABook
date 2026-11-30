@@ -381,6 +381,41 @@ describe('states', () => {
     expect(screen.queryByText(/nu mai e pe telefon/)).toBeNull();
   });
 
+  it('a voice prepared ahead tells how far it is, then plays', async () => {
+    const kokoro = { ...PIPER, id: 'neural:kokoro:af_heart', quality: 900 };
+    const app = await setup({}, ({ tts }) => {
+      tts.voices = [kokoro, EN_VOICE];
+    });
+    expect(
+      screen.getByText(/Se pregătește vocea… 0 din [0-9]+ min/),
+    ).toBeOnTheScreen();
+    expect(app.tts.speaking).toBeNull();
+    const asked = app.tts.prepares.at(-1);
+    await app.run(() =>
+      app.tts.progress({
+        bookId: asked?.bookId ?? '',
+        voiceId: kokoro.id,
+        ready: asked?.texts.length ?? 0,
+        readyMs: 600_000,
+        total: asked?.texts.length ?? 0,
+        rtf: 1.2,
+        error: null,
+      }),
+    );
+    expect(screen.queryByText(/Se pregătește vocea/)).toBeNull();
+    expect(app.tts.speaking).toBe(sentence(0, 0));
+  });
+
+  it('waiting for a voice prepared ahead can be paused', async () => {
+    const kokoro = { ...PIPER, id: 'neural:kokoro:af_heart', quality: 900 };
+    const app = await setup({}, ({ tts }) => {
+      tts.voices = [kokoro, EN_VOICE];
+    });
+    await app.run(() => fireEvent.press(app.button('Pauză')));
+    expect(screen.queryByText(/Se pregătește vocea/)).toBeNull();
+    expect(app.button('Redă')).toBeOnTheScreen();
+  });
+
   it('the book deleted while its player is open', async () => {
     const app = await setup();
     await app.run(() => app.store.dispatch(deleteBook(A)));

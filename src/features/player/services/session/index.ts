@@ -3,6 +3,7 @@ export type { PlaybackSession } from './createPlaybackSession';
 export { IDLE } from './types';
 export type {
   BookCompleteness,
+  Preparing,
   SessionBook,
   SessionError,
   SessionPorts,

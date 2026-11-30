@@ -4,6 +4,7 @@ import { nextChapter } from '../position';
 import { sentencesAhead } from '../sentencesAhead';
 import { currentChunk, newToken, report, silence, update } from './core';
 import { fallBack, noteWait, systemVoices } from './fallback';
+import { preparesAhead, preparedToSpeak } from './preparation';
 import type { SessionCore, SessionError } from './types';
 
 /** How far into a chapter the next one is read ahead. */
@@ -63,7 +64,9 @@ function prefetchNext(core: SessionCore, chunk: ChapterChunk): void {
   if (
     position === null ||
     core.book === null ||
-    (position.sentence + 1) / chunk.sentences.length < PREFETCH_AT
+    // A voice prepared ahead needs the next chapter from the start
+    ((position.sentence + 1) / chunk.sentences.length < PREFETCH_AT &&
+      !preparesAhead(core))
   ) {
     return;
   }
@@ -123,6 +126,7 @@ function speakSentence(
   core.ports.engine.speak(text, {
     voiceId: core.voiceId ?? null,
     language: core.book?.language ?? '',
+    bookId: core.book?.id ?? null,
     rate,
     pitch,
     onStart: guarded(({ waitedMs }: { waitedMs: number }) => {
@@ -155,6 +159,7 @@ export async function startSpeaking(
     error: null,
     waiting: false,
     incomplete: false,
+    preparing: null,
   });
   // Synchronous once the voice is known, so quick taps don't interleave
   if (core.voiceId === undefined && !(await ensureVoice(core, token))) {
@@ -167,6 +172,10 @@ export async function startSpeaking(
   const text = chunk?.sentences[core.snapshot.position?.sentence ?? -1];
   if (chunk === null || text === undefined) {
     fail(core, 'text');
+    return;
+  }
+  if (!preparedToSpeak(core, chunk, counted)) {
+    prefetchNext(core, chunk);
     return;
   }
   report(core, 'soon');

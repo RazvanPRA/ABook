@@ -17,6 +17,8 @@ class PrepareProgress(
     val readyMs: Long,
     val total: Int,
     val rtf: Double,
+    /** Why the first sentence not ready couldn't be prepared; `null` while it may still be. */
+    val error: SpeechError?,
 )
 
 /**
@@ -166,7 +168,8 @@ class NeuralEngine(
       ready += 1
       readyMs += ms
     }
-    return PrepareProgress(job.bookId, job.voiceId, ready, readyMs, job.keys.size, queue.rtf)
+    val error = job.keys.getOrNull(ready)?.let(queue::skippedError)
+    return PrepareProgress(job.bookId, job.voiceId, ready, readyMs, job.keys.size, queue.rtf, error)
   }
 
   private fun onSynth(key: SynthKey, result: SynthResult) {

@@ -20,7 +20,13 @@ sealed interface SynthResult {
 }
 
 /** Sentences of a book to have on disk, in reading order (M6 step 7). */
-class PrepareJob(val bookId: String, val voiceId: String, val keys: List<SynthKey>)
+class PrepareJob(val bookId: String, val voiceId: String, val keys: List<SynthKey>) {
+  private val keySet by lazy { keys.toHashSet() }
+
+  /** The session sends a new job at each sentence: a sentence still in it keeps being prepared. */
+  fun continues(other: PrepareJob?, key: SynthKey) =
+      other != null && other.bookId == bookId && other.voiceId == voiceId && key in other.keySet
+}
 
 /**
  * One synthesis thread. The `wanted` sentence (the one waiting to be spoken) goes first, then the
@@ -32,6 +38,7 @@ class SynthQueue(
     context: Context,
     private val cache: AudioCache,
     private val deliver: (SynthKey, SynthResult) -> Unit,
+    /** After each prepared sentence, with the job current then. */
     private val prepared: (PrepareJob) -> Unit,
 ) {
   private sealed interface Task {
@@ -49,8 +56,8 @@ class SynthQueue(
   /** Failed sentences are not tried again until they are wanted again (the session retries once). */
   private val failed = HashSet<SynthKey>()
   private var job: PrepareJob? = null
-  /** Sentences of the job that couldn't be prepared; skipped until a new job. */
-  private val skipped = HashSet<SynthKey>()
+  /** Sentences of the job that couldn't be prepared, and why; skipped until another book or voice. */
+  private val skipped = HashMap<SynthKey, SpeechError>()
   private var running: Task? = null
   /** Synthesis time over audio length of the prepared sentences, averaged; 0 before the first. */
   @Volatile var rtf = 0.0
@@ -80,11 +87,15 @@ class SynthQueue(
   /** Replaces the preparation job; `null` stops it. */
   fun prepare(next: PrepareJob?) {
     synchronized(lock) {
+      // Sentences that failed stay skipped while the same book and voice are prepared
+      if (job?.bookId != next?.bookId || job?.voiceId != next?.voiceId) skipped.clear()
       job = next
-      skipped.clear()
     }
     pump()
   }
+
+  /** Why `key` couldn't be prepared, `null` if it wasn't tried or worked. */
+  fun skippedError(key: SynthKey): SpeechError? = synchronized(lock) { skipped[key] }
 
   /** Runs on the synthesis thread after the current sentence, so no write races a removal. */
   fun afterCurrent(block: () -> Unit) = executor.execute(block)
@@ -122,7 +133,7 @@ class SynthQueue(
     }
     val current = job ?: return null
     val key =
-        current.keys.firstOrNull { it !in skipped && cache.lengthMs(current.bookId, it) == null }
+        current.keys.firstOrNull { it !in skipped.keys && cache.lengthMs(current.bookId, it) == null }
     return key?.let { Task.Prepare(current, it) }
   }
 
@@ -158,21 +169,26 @@ class SynthQueue(
   }
 
   private fun runPrepare(prepareJob: PrepareJob, key: SynthKey) {
-    val stillWanted = { synchronized(lock) { job === prepareJob && nextLive() == null } }
+    val stillWanted = { synchronized(lock) { prepareJob.continues(job, key) && nextLive() == null } }
     val callback = SynthCallback(stillWanted)
     val result = synthesize(key, callback)
-    val whole = !callback.stopped && synchronized(lock) { job === prepareJob }
+    val whole = !callback.stopped && synchronized(lock) { prepareJob.continues(job, key) }
     if (whole && result is SynthResult.Ready) {
       val pcm = result.pcm
       val audioMs = pcm.samples.size * 1000.0 / pcm.sampleRate
       val ratio = result.synthMs / audioMs
       rtf = if (rtf == 0.0) ratio else rtf * (1 - RTF_WEIGHT) + ratio * RTF_WEIGHT
-      if (!cache.store(prepareJob.bookId, key, pcm)) synchronized(lock) { skipped.add(key) }
-    } else if (whole) {
-      synchronized(lock) { skipped.add(key) }
+      if (!cache.store(prepareJob.bookId, key, pcm)) {
+        synchronized(lock) { skipped[key] = SpeechError.SYNTHESIS }
+      }
+    } else if (whole && result is SynthResult.Failed) {
+      synchronized(lock) { skipped[key] = result.error }
     }
-    synchronized(lock) { running = null }
-    if (whole) prepared(prepareJob)
+    val current = synchronized(lock) {
+      running = null
+      job
+    }
+    if (whole && current != null) prepared(current)
   }
 
   /** A callback that said stop leaves partial audio, which the caller throws away. */

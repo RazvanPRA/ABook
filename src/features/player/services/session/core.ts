@@ -21,6 +21,8 @@ export const createCore = (ports: SessionPorts): SessionCore => ({
   fallback: null,
   lagStreak: 0,
   chained: false,
+  preparation: null,
+  awaitingPreparation: false,
   pausedAt: null,
   restoring: false,
   reportedChapter: null,

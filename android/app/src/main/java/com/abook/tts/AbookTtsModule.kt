@@ -141,6 +141,7 @@ class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec
           putDouble("readyMs", progress.readyMs.toDouble())
           putInt("total", progress.total)
           putDouble("rtf", progress.rtf)
+          putString("error", progress.error?.code.orEmpty())
         })
   }
 
