@@ -9,7 +9,17 @@ Applies together with `modular-architecture` and `audiobook-storage`.
 
 ## Engine contract
 
-`services/tts/TtsEngine.ts` exposes `listVoices(lang)`, `speak(text, { voiceId, rate, pitch, onStart, onDone, onError })`, `stop()` and `isSpeaking()`. `NativeTtsEngine` is the implementation, over the app's own TurboModule `AbookTts` (Codegen spec `specs/NativeAbookTts.ts`; Android `TextToSpeech`, iOS `AVSpeechSynthesizer` with an `AVAudioSession` `playback` category). Do not use `react-native-tts`: it does not build with Gradle 9 (verified in M0). It is wired in `app/dependencies.ts`; features see only `TtsEngine`. No Expo packages. Tests use `FakeTtsEngine`, which completes utterances on demand.
+`services/tts/types.ts` exposes `listVoices()`, `speak(text, { voiceId, language, rate, pitch, onStart({ waitedMs }), onDone, onError })`, `prefetch({ voiceId, texts })`, `stop()` and `isSpeaking()`. `createNativeTtsEngine` is the implementation, over the app's own TurboModule `AbookTts` (Codegen spec `specs/NativeAbookTts.ts`; Android `TextToSpeech` plus the neural voice, iOS `AVSpeechSynthesizer` with an `AVAudioSession` `playback` category). Do not use `react-native-tts`: it does not build with Gradle 9 (verified in M0). It is wired in `app/dependencies.ts`; features see only `TtsEngine`. No Expo packages. Tests use `FakeTtsEngine`, which completes utterances on demand and records the prefetch windows.
+
+## Neural voice (M6)
+
+- Kokoro-82M int8 (plan B: Piper `en_US-lessac-medium`) through sherpa-onnx's official Android library, inside `AbookTts`, behind the same `onStart` / `onDone` / `onError` events. No third-party RN wrapper, no cloud voice.
+- `Voice.kind` is `'system' | 'neural'`; neural ids are `neural:<model>:<speaker>` and their `quality` ranks above every system voice, so `pickVoice` prefers them. A neural voice is listed only when its model assets are present.
+- `prefetch` replaces the window of sentences to synthesize ahead; texts that leave it are dropped. The system engine ignores it. The session sends the next k = 3 sentences of the loaded chapters after each `speak`, and a new window on seek, pause or voice change. Prefetch never decides what is spoken: tokens work as before.
+- Synthesis runs at speed 1.0; rate and pitch are applied at playback (`PlaybackParams`).
+- `onStart` carries `waitedMs` (speak → first audio; 0 for the system voice). Error code `model`: the model is missing or failed to load.
+- Fallback: on `model`, or when synthesis falls behind (3 sentences in a row over ~700 ms waited, not counting the first after play or a seek), switch to the best system voice for the rest of the session, restart the current sentence and set `voiceFallback` so the player shows a notice.
+- The model loads on the first neural `speak` or `prefetch`, never at startup, and is released on `invalidate` and on critical memory trim. The model files are not in git (`npm run tts:model`).
 
 ## Core model
 

@@ -185,14 +185,27 @@ The WebView has no network access (restricted `originWhitelist`, no external `fe
 The player reads **one sentence per utterance**. That way, highlighting, skipping back/forward and saving progress are exact on every platform, without depending on the TTS word events.
 
 ```ts
+interface Voice {
+  id: string; // neural voices: `neural:<model>:<speaker>`
+  name: string;
+  language: string; // BCP 47
+  quality: number; // neural voices rank above every system voice
+  kind: 'system' | 'neural';
+}
+
 interface TtsEngine {
-  listVoices(language: string): Promise<Voice[]>;
-  speak(text: string, opts: { voiceId: string | null; rate: number; pitch: number;
-    onStart(): void; onDone(): void; onError(e: TtsError): void }): void;
+  listVoices(): Promise<Voice[]>; // system and neural voices, best first
+  speak(text: string, opts: { voiceId: string | null; language: string; rate: number; pitch: number;
+    onStart(info: { waitedMs: number }): void; // speak → first audio; the system voice reports 0
+    onDone(): void; onError(e: TtsError): void }): void;
+  prefetch(window: { voiceId: string; texts: string[] }): void; // replaces the window; system voice ignores it
   stop(): Promise<void>;
   isSpeaking(): Promise<boolean>;
 }
+// TtsError.code: 'engine' | 'language' | 'synthesis' | 'model' (the neural model is missing or failed to load)
 ```
+
+**The neural voice (M6):** Kokoro-82M int8 (plan B: Piper), on the device through sherpa-onnx, inside `AbookTts`. Synthesis always runs at speed 1.0; speed and pitch are applied at playback (`AudioTrack` `PlaybackParams`), so synthesized audio stays valid when they change. After each sentence the session sends the next 3 sentences of the loaded chapters as the prefetch window; a seek, pause or voice change sends a new one. When the model fails (`model`) or synthesis falls behind playback (3 sentences in a row waiting over ~700 ms, not counting the first after play or a seek), the session switches to the best system voice for the rest of the session, restarts the current sentence and shows a notice.
 
 The playback session (`features/player`):
 
