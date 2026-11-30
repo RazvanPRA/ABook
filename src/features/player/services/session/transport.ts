@@ -31,6 +31,7 @@ export function close(core: SessionCore): void {
   core.cache = null;
   core.wantsPlay = false;
   core.voiceId = undefined;
+  core.fallback = null;
   core.pausedAt = null;
   core.reportedChapter = null;
   update(core, IDLE);

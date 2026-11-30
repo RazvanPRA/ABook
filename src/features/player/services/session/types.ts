@@ -29,6 +29,9 @@ export interface SessionBook {
   readonly toc: Toc;
 }
 
+/** Why a neural voice gave way to the system voice: its model failed, or it couldn't keep up. */
+export type VoiceFallback = 'model' | 'slow';
+
 /** Everything the outside sees of a session. Plain data: the store mirrors it. */
 export interface SessionSnapshot {
   readonly status: SessionStatus;
@@ -45,6 +48,8 @@ export interface SessionSnapshot {
   readonly sleep: SleepTimer;
   /** The saved voice is gone and another one reads. */
   readonly voiceReplaced: boolean;
+  /** A neural voice gave way to the system voice; cleared once told, like `voiceReplaced`. */
+  readonly voiceFallback: VoiceFallback | null;
 }
 
 export const IDLE: SessionSnapshot = {
@@ -58,6 +63,7 @@ export const IDLE: SessionSnapshot = {
   error: null,
   sleep: { type: 'off' },
   voiceReplaced: false,
+  voiceFallback: null,
 };
 
 export interface SpeechSettings {
@@ -101,6 +107,12 @@ export interface SessionCore {
   voiceId: string | undefined;
   /** The saved voice it was picked for. */
   pickedFor: string | null;
+  /** Only system voices are picked, for this reason, until the book closes or the voice changes. */
+  fallback: VoiceFallback | null;
+  /** Sentences in a row that waited too long for a live neural voice. */
+  lagStreak: number;
+  /** The sentence about to start follows one that just ended: its wait counts. */
+  chained: boolean;
   /** When it was paused; `null` after a restart, which doesn't rewind. */
   pausedAt: number | null;
   /** Opened where it was left: nothing new to store until something moves. */

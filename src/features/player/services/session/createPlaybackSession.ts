@@ -51,6 +51,7 @@ export interface PlaybackSession {
 function settingsChanged(core: SessionCore): void {
   if (core.ports.settings().voiceId !== core.pickedFor) {
     core.voiceId = undefined;
+    core.fallback = null;
   }
   if (core.snapshot.status === 'playing') {
     startSpeaking(core, advance).catch(() => {});
@@ -89,7 +90,8 @@ export function createPlaybackSession(ports: SessionPorts): PlaybackSession {
     setSleep: option =>
       update(core, { sleep: startSleepTimer(option, ports.now()) }),
     settingsChanged: () => settingsChanged(core),
-    acknowledgeVoice: () => update(core, { voiceReplaced: false }),
+    acknowledgeVoice: () =>
+      update(core, { voiceReplaced: false, voiceFallback: null }),
     flush: () => {
       if (core.snapshot.status === 'playing') {
         report(core, 'now');

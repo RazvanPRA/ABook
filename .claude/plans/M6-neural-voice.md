@@ -185,6 +185,15 @@ Pixel 8 Pro (Tensor G3, Android 17), 20 sentences of 14–397 characters from *M
 - `lagMonitor` (Piper), `voiceFallback` in the snapshot and in `playerView`, the `Snackbar`, `ro.json` keys. A Kokoro voice never falls back for being slow: it waits for preparation (step 7); it falls back only on a `model` error.
 - **Tests:** model error on the first sentence; "behind" after N sentences; the first sentence after a seek not counted; no system voice → `voice` error; a fallback mid-chapter repeats no sentence.
 
+**Done** (2026-11-30). Findings:
+- **`lagMonitor`** (pure): `LAG_LIMIT_MS` 700, `LAG_STREAK` 3; a sentence that doesn't count starts the streak over. **Counted** means the sentence follows one that ended (`core.chained`, set in `onDone`, consumed by `startSpeaking`, cleared by `silence`), which covers play, seeks, pauses, the sleep timer and chapter loads without listing them.
+- **`session/fallback.ts`:** `fallBack` sets `core.fallback` and the snapshot's `voiceFallback`; from then on `ensureVoice` picks among the system voices only (`pickVoice` with no saved id). It lasts until the book closes or the saved voice changes (a new speed or pitch keeps it). `acknowledgeVoice` clears the notice, not the fallback.
+- **`model`:** no retry; the system voice restarts the same sentence at once (it was never heard). **Behind:** detected at the start of the third slow sentence, which plays to its end with Piper; the system voice reads from the next one, so nothing is heard twice (unlike "restart the current sentence" in the design).
+- **Which voices may fall behind:** `preparedAhead(voiceId)` in `services/tts` (`neural:kokoro:*`); JS reads the model from the id, as the dev screen already did, so no spec change. The system voice reports `waitedMs` 0 and never counts.
+- **UI:** `selectVoiceNotice` (`model` / `slow` before `replaced`), `PlayerNotices` takes `voice` and maps it to `player.voiceFallback.model` / `.slow` / `player.voiceReplaced`, shown 6 s.
+- `FakeTtsEngine.start(waitedMs)` / `complete(waitedMs)` start an utterance once, with the wait given.
+- **Phone:** not needed for the step; the fallback without models is checked in step 10 (`-PwithoutTtsModels`).
+
 ### M6c – Kokoro prepared ahead
 
 #### 7. Disk cache and background preparation *(required, decision 17)*

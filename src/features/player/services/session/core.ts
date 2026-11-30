@@ -18,6 +18,9 @@ export const createCore = (ports: SessionPorts): SessionCore => ({
   wantsPlay: false,
   voiceId: undefined,
   pickedFor: null,
+  fallback: null,
+  lagStreak: 0,
+  chained: false,
   pausedAt: null,
   restoring: false,
   reportedChapter: null,
@@ -53,6 +56,7 @@ export function currentChunk(core: SessionCore): ChapterChunk | null {
 
 export function silence(core: SessionCore): void {
   newToken(core);
+  core.chained = false;
   // Nothing to do about an engine that can't even stop
   core.ports.engine.stop().catch(() => {});
 }

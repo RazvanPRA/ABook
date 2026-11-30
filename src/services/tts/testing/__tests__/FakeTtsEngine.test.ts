@@ -50,3 +50,17 @@ it('records the prefetch windows, the last one as the window', () => {
   ]);
   expect(engine.window).toEqual([]);
 });
+
+it('starts an utterance once, with the wait it is given', () => {
+  const engine = new FakeTtsEngine();
+  const first = options();
+  engine.speak('Unu.', first);
+  engine.start(900);
+  engine.complete();
+  expect(first.onStart.mock.calls).toEqual([[{ waitedMs: 900 }]]);
+  const second = options();
+  engine.speak('Doi.', second);
+  engine.complete(40);
+  expect(second.onStart.mock.calls).toEqual([[{ waitedMs: 40 }]]);
+  expect(second.onDone).toHaveBeenCalledTimes(1);
+});
