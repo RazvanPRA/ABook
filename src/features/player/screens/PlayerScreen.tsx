@@ -27,7 +27,7 @@ export function PlayerScreen({
 }: PlayerScreenProps) {
   const { t } = useTranslation();
   const restoring = useRestorePlayback();
-  const { view: shown, bookId, voiceReplaced, actions } = usePlaybackSession();
+  const { view: shown, bookId, voiceNotice, actions } = usePlaybackSession();
   const bookmarks = usePlayerBookmarks();
   const view = shown === 'empty' && restoring ? 'loading' : shown;
   if (view === 'empty') {
@@ -55,7 +55,7 @@ export function PlayerScreen({
         />
         <PlayerNotices
           bookmark={bookmarks.notice}
-          voiceReplaced={voiceReplaced}
+          voice={voiceNotice}
           onVoiceShown={actions.acknowledgeVoice}
         />
       </View>

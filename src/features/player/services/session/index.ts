@@ -8,4 +8,5 @@ export type {
   SessionPorts,
   SessionSnapshot,
   SessionStatus,
+  VoiceFallback,
 } from './types';

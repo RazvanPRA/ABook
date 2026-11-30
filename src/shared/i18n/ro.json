@@ -137,6 +137,10 @@
       }
     },
     "voiceReplaced": "Vocea aleasă nu mai e pe telefon. Citește altă voce.",
+    "voiceFallback": {
+      "model": "Vocea aleasă nu a putut porni. Citește vocea telefonului.",
+      "slow": "Vocea aleasă nu ține pasul pe acest telefon. Citește vocea telefonului."
+    },
     "mini": {
       "open": "Deschide playerul: {{title}}",
       "progress": "Progres ascultare"

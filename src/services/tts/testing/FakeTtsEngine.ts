@@ -43,6 +43,7 @@ export class FakeTtsEngine implements TtsEngine {
   settingsOpened = 0;
   private listeners: (() => void)[] = [];
   private current: FakeUtterance | null = null;
+  private started = false;
 
   get spoken(): string[] {
     return this.utterances.map(({ text }) => text);
@@ -66,6 +67,7 @@ export class FakeTtsEngine implements TtsEngine {
 
   speak(text: string, options: SpeakOptions): void {
     this.current = { text, options };
+    this.started = false;
     this.utterances.push(this.current);
   }
 
@@ -102,14 +104,19 @@ export class FakeTtsEngine implements TtsEngine {
     this.settingsOpened += 1;
   }
 
-  start(): void {
-    this.current?.options.onStart({ waitedMs: 0 });
+  /** The current utterance starts, after waiting `waitedMs` for its audio; once per utterance. */
+  start(waitedMs = 0): void {
+    if (this.current !== null && !this.started) {
+      this.started = true;
+      this.current.options.onStart({ waitedMs });
+    }
   }
 
-  complete(): void {
+  /** Starts it if it hasn't (after `waitedMs`), then ends it. */
+  complete(waitedMs = 0): void {
     const done = this.current;
+    this.start(waitedMs);
     this.current = null;
-    done?.options.onStart({ waitedMs: 0 });
     done?.options.onDone();
   }
 

@@ -2,34 +2,41 @@ import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Snackbar } from '@/shared/ui';
 import type { BookmarkNotice } from '../../hooks/usePlayerBookmarks';
+import type { VoiceNotice } from '../../state/selectors';
 
 /** Long enough to read it. */
 export const VOICE_NOTICE_MS = 6000;
 
+const VOICE_MESSAGES = {
+  replaced: 'player.voiceReplaced',
+  model: 'player.voiceFallback.model',
+  slow: 'player.voiceFallback.slow',
+} as const satisfies Record<VoiceNotice, string>;
+
 interface PlayerNoticesProps {
   bookmark: BookmarkNotice | null;
-  voiceReplaced: boolean;
+  voice: VoiceNotice | null;
   onVoiceShown: () => void;
 }
 
 /** Short messages over the bottom of the text; the bookmark's goes over the voice's. */
 export function PlayerNotices({
   bookmark,
-  voiceReplaced,
+  voice,
   onVoiceShown,
 }: PlayerNoticesProps) {
   const { t } = useTranslation();
   useEffect(() => {
-    if (!voiceReplaced) {
+    if (voice === null) {
       return undefined;
     }
     const timer = setTimeout(onVoiceShown, VOICE_NOTICE_MS);
     return () => clearTimeout(timer);
-  }, [voiceReplaced, onVoiceShown]);
+  }, [voice, onVoiceShown]);
   if (bookmark !== null) {
     return <Snackbar message={t(`player.bookmark.${bookmark}`)} />;
   }
-  return voiceReplaced ? (
-    <Snackbar message={t('player.voiceReplaced')} />
-  ) : null;
+  return voice === null ? null : (
+    <Snackbar message={t(VOICE_MESSAGES[voice])} />
+  );
 }

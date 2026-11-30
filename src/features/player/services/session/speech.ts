@@ -3,12 +3,22 @@ import type { ChapterChunk } from '@/shared/domain';
 import { nextChapter } from '../position';
 import { sentencesAhead } from '../sentencesAhead';
 import { currentChunk, newToken, report, silence, update } from './core';
+import { fallBack, noteWait, systemVoices } from './fallback';
 import type { SessionCore, SessionError } from './types';
 
 /** How far into a chapter the next one is read ahead. */
 const PREFETCH_AT = 0.8;
 
 type OnSentenceDone = (core: SessionCore) => void;
+
+interface Attempt {
+  readonly token: number;
+  /** A failed first attempt is tried once more. */
+  readonly first: boolean;
+  /** Its wait counts towards falling behind (`noteWait`). */
+  readonly counted: boolean;
+  readonly onDone: OnSentenceDone;
+}
 
 export function fail(core: SessionCore, error: SessionError): void {
   silence(core);
@@ -29,7 +39,10 @@ async function ensureVoice(core: SessionCore, token: number): Promise<boolean> {
       return false;
     }
     const savedId = core.ports.settings().voiceId;
-    const { voice, replaced } = pickVoice(voices, { savedId, language });
+    const { voice, replaced } =
+      core.fallback === null
+        ? pickVoice(voices, { savedId, language })
+        : pickVoice(systemVoices(voices), { savedId: null, language });
     core.voiceId = voice?.id;
     core.pickedFor = savedId;
     update(core, { voiceReplaced: replaced && voice !== null });
@@ -77,13 +90,27 @@ function prepareAhead(core: SessionCore): void {
   });
 }
 
+/** A broken model gives way to the system voice; anything else is tried once more, then told. */
+function failed(
+  core: SessionCore,
+  { text, attempt, error }: { text: string; attempt: Attempt; error: TtsError },
+): void {
+  if (error.code === 'model' && fallBack(core, 'model')) {
+    startSpeaking(core, attempt.onDone).catch(() => fail(core, 'speech'));
+  } else if (attempt.first) {
+    speakSentence(core, text, { ...attempt, first: false });
+  } else {
+    fail(core, error.code === 'language' ? 'voice' : 'speech');
+  }
+}
+
 /** Speaks one sentence; a failure is tried once more before it is reported. */
 function speakSentence(
   core: SessionCore,
   text: string,
-  attempt: { token: number; first: boolean; onDone: OnSentenceDone },
+  attempt: Attempt,
 ): void {
-  const { token, first, onDone } = attempt;
+  const { token, counted, onDone } = attempt;
   const { rate, pitch } = core.ports.settings();
   let startedAt = core.ports.now();
   const guarded =
@@ -98,20 +125,18 @@ function speakSentence(
     language: core.book?.language ?? '',
     rate,
     pitch,
-    onStart: guarded(() => {
+    onStart: guarded(({ waitedMs }: { waitedMs: number }) => {
       startedAt = core.ports.now();
+      noteWait(core, { waitedMs, counted });
     }),
     onDone: guarded(() => {
       const milliseconds = core.ports.now() - startedAt;
       core.meter.record({ characters: text.length, milliseconds, rate });
+      core.chained = true;
       onDone(core);
     }),
     onError: guarded((error: TtsError) => {
-      if (first) {
-        speakSentence(core, text, { token, first: false, onDone });
-      } else {
-        fail(core, error.code === 'language' ? 'voice' : 'speech');
-      }
+      failed(core, { text, attempt, error });
     }),
   });
 }
@@ -122,6 +147,8 @@ export async function startSpeaking(
   onDone: OnSentenceDone,
 ): Promise<void> {
   const token = newToken(core);
+  const counted = core.chained;
+  core.chained = false;
   core.restoring = false;
   update(core, {
     status: 'playing',
@@ -144,6 +171,6 @@ export async function startSpeaking(
   }
   report(core, 'soon');
   prefetchNext(core, chunk);
-  speakSentence(core, text, { token, first: true, onDone });
+  speakSentence(core, text, { token, first: true, counted, onDone });
   prepareAhead(core);
 }

@@ -1,7 +1,8 @@
 import { BackHandler } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { deleteBook, selectBookContent } from '@/features/book';
-import { RO_VOICE } from '@/services/tts/testing';
+import type { Voice } from '@/services/tts';
+import { EN_VOICE, RO_VOICE } from '@/services/tts/testing';
 import {
   playbackRequested,
   toChapterIndex,
@@ -15,6 +16,13 @@ import { A, playerApp, sentence, settle } from '../__fixtures__/playerApp';
 import { renderPlayerApp } from '../__fixtures__/renderPlayer';
 
 const TITLE = makeMeta(A).title;
+const PIPER: Voice = {
+  id: 'neural:piper:lessac',
+  name: 'Piper · Lessac',
+  language: 'en-US',
+  quality: 1000,
+  kind: 'neural',
+};
 const at = (chapter: number, index: number, page: number) =>
   makeProgress({
     chapter: toChapterIndex(chapter),
@@ -342,6 +350,35 @@ describe('states', () => {
     expect(screen.getByText(notice)).toBeOnTheScreen();
     await app.run(() => jest.advanceTimersByTime(6000));
     expect(screen.queryByText(notice)).toBeNull();
+  });
+
+  it('a neural voice that fails gives way, and says so for a while', async () => {
+    const app = await setup({}, ({ tts }) => {
+      tts.voices = [PIPER, EN_VOICE];
+    });
+    await app.run(() => app.tts.fail('model'));
+    const notice = /Vocea aleasă nu a putut porni/;
+    expect(screen.getByText(notice)).toBeOnTheScreen();
+    expect(app.tts.last?.options.voiceId).toBe(EN_VOICE.id);
+    expect(app.tts.speaking).toBe(sentence(0, 0));
+    await app.run(() => jest.advanceTimersByTime(6000));
+    expect(screen.queryByText(notice)).toBeNull();
+  });
+
+  it('a neural voice that falls behind is told over a replaced one', async () => {
+    const app = await setup({}, ({ store, tts }) => {
+      tts.voices = [PIPER, EN_VOICE];
+      store.dispatch({
+        type: 'settings/settingsChanged',
+        payload: { voiceId: 'gone' },
+      });
+    });
+    expect(screen.getByText(/nu mai e pe telefon/)).toBeOnTheScreen();
+    for (const waitedMs of [0, 900, 900, 900]) {
+      await app.run(() => app.tts.complete(waitedMs));
+    }
+    expect(screen.getByText(/nu ține pasul/)).toBeOnTheScreen();
+    expect(screen.queryByText(/nu mai e pe telefon/)).toBeNull();
   });
 
   it('the book deleted while its player is open', async () => {
