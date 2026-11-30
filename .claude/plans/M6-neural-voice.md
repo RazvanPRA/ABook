@@ -267,6 +267,13 @@ The Settings tab was still M0's placeholder; the owner needs to set the voice no
 - Release `ndk.abiFilters 'arm64-v8a'` (debug keeps `x86_64`); Piper and Kokoro v1.0 assets with one shared `espeak-ng-data` trimmed to English; assets checked at build time; release APK size before and after; licence notices (sherpa-onnx, Piper, Kokoro, the espeak-ng GPL-3 note) in an asset file.
 - **Tests:** `__tests__/native` guards the release ABI filter and the gitignored model folder.
 
+**Done** (2026-11-30). Findings:
+- **`ndk.abiFilters` on the release build type does nothing here:** AGP joins it with the filter the React Native plugin puts in `defaultConfig` (every ABI of `reactNativeArchitectures`). Release now leaves the other ABIs out when packaging (`androidComponents.onVariants(withBuildType("release"))`, `packaging.jniLibs.excludes`); debug keeps all of them for the emulator.
+- **`espeak-ng-data` trimmed to English** by `npm run tts:model` (`keepsEspeakFile`: every `*_dict` but `en_dict` goes): 18 MB → 1.2 MB. The phonemes, intonations, `lang/` and `voices/` stay (small, and espeak-ng reads them at start).
+- **Release APK: 395.7 MB → 289.7 MB.** What is left is mostly the models (Kokoro 142 MB, of which `voices.bin` is 28 MB for 54 speakers while 4 are used; Piper 61 MB) and arm64's 43.5 MB of libraries. Cutting `voices.bin` to the 4 speakers would save ~26 MB but changes the speaker ids sherpa-onnx reads; left as an option for M8.
+- **Licences** in `assets/licenses/NOTICES.txt` (sherpa-onnx Apache-2.0, ONNX Runtime MIT, espeak-ng GPL-3.0-or-later, Kokoro Apache-2.0 from the archive's LICENSE). **The Piper lessac voice is trained on the Lessac Blizzard 2013 dataset, licensed for research only, which excludes "voice synthesis or speech recognition products or services"** (read from the licence page, the archive's MODEL_CARD points to it). Fine for this personal app; before any public or commercial release the voice must be replaced (another Piper voice with a permissive dataset, or Kokoro only). Recorded in `NOTICES.txt` and in `PLAN.md`'s risks.
+- **Pixel 8 Pro, release APK** (no Metro, no cable needed): cold start 161 ms to Settings; the sample spoke with Kokoro (model 2.1 s) and with Piper (0.8 s), both heard by the audio system (~3.5 s each). `run-as` doesn't work on a release build, so the app's files are checked only in debug.
+
 ### M6d – Closing
 
 #### 10. Phone verification

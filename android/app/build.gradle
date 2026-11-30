@@ -111,6 +111,15 @@ android {
     }
 }
 
+// Release ships arm64 only (M6 decision 6): the libraries are ~45 MB per ABI. A buildType's
+// ndk.abiFilters is joined with the one React Native sets in defaultConfig (every ABI), so it can't
+// narrow it; the other ABIs are left out when packaging. Debug keeps them for the x86_64 emulator.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll(["lib/armeabi-v7a/**", "lib/x86/**", "lib/x86_64/**"])
+    }
+}
+
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")

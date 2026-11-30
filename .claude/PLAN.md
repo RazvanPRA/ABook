@@ -213,7 +213,8 @@ Steps, decisions and findings: `.claude/plans/M6-neural-voice.md` (branch `m6-vo
 | Foreground service refused (Android 12+), or events lost with the screen off | **Checked in M5:** 15 min with the screen off, no gap, with a partial wake lock | start only from the foreground; partial wake lock |
 | Tab labels in the mockups: Bibliotecă / **Ascultă** / Setări (not "Player") | M0 (`ro.json`) | — |
 | ~~Kokoro too slow on the owner's phone~~ | M6 step 2 | **happened** (RTF ≥ 1.19 on a Pixel 8 Pro): Piper read live, Kokoro prepared ahead into a disk cache (M6 step 7) |
-| The APK grows by ~200–250 MB (Piper + Kokoro v1.0 + ONNX Runtime) | M6 step 9 | release `arm64-v8a` only; `espeak-ng-data` trimmed to English; drop Kokoro if size matters more |
+| The APK grows by ~200–250 MB (Piper + Kokoro v1.0 + ONNX Runtime) | M6 step 9 ✅ (release 395.7 → 289.7 MB) | release `arm64-v8a` only; `espeak-ng-data` trimmed to English; drop Kokoro if size matters more |
+| The Piper lessac voice is trained on a research-only dataset (Lessac Blizzard 2013: no voice synthesis products or services) | M6 step 9 | fine for personal use; before any public release swap it for a Piper voice with a permissive dataset, or keep Kokoro only (Apache 2.0) |
 | sherpa-onnx native libraries with RN 0.88 / Gradle 9 / NDK, 16 KB page alignment; 1.13.8 (pinned for espeak-ng) gets no more fixes | M6 step 2 ✅ (aligned, builds) | Kokoro alone runs on 2.x if Piper is ever dropped |
 | espeak-ng (GPL-3), used by Kokoro and Piper for pronunciation | M8, before any store release | personal use only, or a licence review |
 | Pitch without a native knob in Kokoro | M6 step 5 | `PlaybackParams.setPitch` on `AudioTrack` |
