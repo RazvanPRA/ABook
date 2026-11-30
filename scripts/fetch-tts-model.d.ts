@@ -15,3 +15,5 @@ export const MODELS: Record<string, Download & { keep: string[] }>;
 /** The model ids asked for (comma list), all by default; throws on an unknown id. */
 export function selectModels(list: string | undefined): string[];
 export const CACHE_DIR: string;
+/** Of espeak-ng-data's files, those shipped: every one but the non-English `*_dict`. */
+export function keepsEspeakFile(file: string): boolean;

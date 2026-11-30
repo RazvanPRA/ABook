@@ -7,6 +7,7 @@ import path from 'path';
 import {
   LIBRARY,
   MODELS,
+  keepsEspeakFile,
   library,
   selectModels,
 } from '../../scripts/fetch-tts-model';
@@ -67,5 +68,23 @@ describe('fetch-tts-model', () => {
       'piper-lessac-medium',
     ]);
     expect(() => library('9.9.9')).toThrow(/unknown sherpa-onnx 9\.9\.9/);
+  });
+});
+
+describe('espeak-ng-data', () => {
+  it('ships English only: every file but the other languages’ dictionaries', () => {
+    expect(keepsEspeakFile('/x/espeak-ng-data/en_dict')).toBe(true);
+    expect(keepsEspeakFile('/x/espeak-ng-data/ru_dict')).toBe(false);
+    expect(keepsEspeakFile('/x/espeak-ng-data/cmn_dict')).toBe(false);
+    for (const kept of [
+      'phontab',
+      'phondata',
+      'phonindex',
+      'intonations',
+      'lang',
+      'voices',
+    ]) {
+      expect(keepsEspeakFile(`/x/espeak-ng-data/${kept}`)).toBe(true);
+    }
   });
 });

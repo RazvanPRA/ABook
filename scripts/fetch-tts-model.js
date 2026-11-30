@@ -170,16 +170,28 @@ function sizeOf(entry) {
 
 const megabytes = bytes => `${(bytes / 1e6).toFixed(1)} MB`;
 
-/** Copies a model into the app's assets: its own files in <id>/, espeak-ng-data shared. */
+/**
+ * Books are read only in English (M5): of espeak-ng-data's per-language dictionaries only
+ * `en_dict` is shipped (18 MB → about 1 MB); phonemes, intonations, languages and voices stay.
+ */
+function keepsEspeakFile(file) {
+  const name = path.basename(file);
+  return !name.endsWith('_dict') || name === 'en_dict';
+}
+
+/** Copies a model into the app's assets: its own files in <id>/, espeak-ng-data shared and trimmed. */
 function install(id, folder) {
   const target = path.join(ASSETS_DIR, id);
   fs.rmSync(target, { recursive: true, force: true });
   fs.mkdirSync(target, { recursive: true });
   for (const name of fs.readdirSync(folder)) {
-    const to =
-      name === SHARED ? path.join(ASSETS_DIR, SHARED) : path.join(target, name);
-    if (name !== SHARED || !fs.existsSync(to)) {
-      fs.cpSync(path.join(folder, name), to, { recursive: true });
+    const from = path.join(folder, name);
+    if (name === SHARED) {
+      const to = path.join(ASSETS_DIR, SHARED);
+      fs.rmSync(to, { recursive: true, force: true });
+      fs.cpSync(from, to, { recursive: true, filter: keepsEspeakFile });
+    } else {
+      fs.cpSync(from, path.join(target, name), { recursive: true });
     }
   }
   console.log(`installed ${id} into ${path.relative(ROOT, ASSETS_DIR)}`);
@@ -234,6 +246,7 @@ module.exports = {
   LIBRARY,
   library,
   selectModels,
+  keepsEspeakFile,
   CACHE_DIR,
   ASSETS_DIR,
 };

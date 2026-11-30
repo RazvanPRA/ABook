@@ -92,6 +92,35 @@ describe('iOS Info.plist', () => {
 });
 
 describe('the neural voice (M6)', () => {
+  it('ships arm64 only in release, every ABI in debug', () => {
+    const gradle = read('android/app/build.gradle');
+    const release = gradle.slice(gradle.indexOf('        release {'));
+    expect(release).toContain('selector().withBuildType("release")');
+    expect(release).toContain(
+      'jniLibs.excludes.addAll(["lib/armeabi-v7a/**", "lib/x86/**", "lib/x86_64/**"])',
+    );
+    const debug = gradle.slice(
+      gradle.indexOf('        debug {'),
+      gradle.indexOf('        release {'),
+    );
+    expect(debug).not.toContain('abiFilters');
+  });
+
+  it('ships the licence notices of the voices, and keeps the models out of git', () => {
+    const notices = read('android/app/src/main/assets/licenses/NOTICES.txt');
+    for (const name of [
+      'sherpa-onnx',
+      'ONNX Runtime',
+      'espeak-ng',
+      'Kokoro',
+      'lessac',
+    ]) {
+      expect(notices).toContain(name);
+    }
+    expect(notices).toContain('GNU General Public License v3.0');
+    expect(read('.gitignore')).toContain('android/app/src/main/assets/tts/');
+  });
+
   it('prepares a whole book in a specialUse foreground service', () => {
     const manifest = read('android/app/src/main/AndroidManifest.xml');
     expect(manifest).toContain(
