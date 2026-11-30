@@ -16,7 +16,7 @@ import type {
   PlayerDispatch,
 } from '../model/dependencies';
 import { openBook, refreshBook } from './openBook';
-import { forgetBook, peekRuntime } from './runtime';
+import { forgetBook, peekRuntime, takeOver } from './runtime';
 import { selectSession } from './selectors';
 
 type StartListening = TypedStartListening<
@@ -77,6 +77,7 @@ function followSettings(startListening: StartListening): void {
 
 /** The player's reactions to what happens in the app; the store adds its middleware. */
 export function createPlayerListeners(extra: PlayerDependencies) {
+  takeOver(extra);
   const listeners = createListenerMiddleware({
     extra,
     onError: error => logger.warn('player: a listener failed', error),

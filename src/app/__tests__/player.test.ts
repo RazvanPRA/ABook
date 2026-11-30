@@ -15,6 +15,8 @@ import {
 } from '@/shared/domain';
 import { makeProgress } from '@/shared/domain/__fixtures__/progress';
 import { A, B, playerApp, sentence, settle } from '../__fixtures__/playerApp';
+import { featureDependencies } from '../dependencies';
+import { createAppStore } from '../store';
 
 const AT_1_2 = makeProgress({
   chapter: toChapterIndex(1),
@@ -236,6 +238,16 @@ describe('background', () => {
     expect(app.notifier.shown).toBeNull();
   });
 
+  it('swiped away: pauses and never shows the notification again', async () => {
+    const app = await playing();
+    const show = jest.spyOn(app.notifier, 'show');
+    app.notifier.send('stop');
+    await settle();
+    expect(app.session().status).toBe('paused');
+    expect(app.notifier.shown).toBeNull();
+    expect(show).not.toHaveBeenCalled();
+  });
+
   it('does nothing when nothing was played', async () => {
     const app = await playerApp({});
     await app.store.dispatch(playerBackgrounded());
@@ -349,6 +361,31 @@ describe('a book still importing', () => {
       position: { chapter: 1, sentence: 0 },
     });
   });
+});
+
+it('a new store takes the voice over; the old player stores its place and stays silent', async () => {
+  const app = await playing();
+  app.tts.complete();
+  const next = createAppStore(featureDependencies(app.services));
+  await settle();
+  expect(app.tts.speaking).toBeNull();
+  expect(app.notifier.shown).toBeNull();
+  expect(await app.stored()).toMatchObject({ sentence: 1 });
+  app.notifier.send('play');
+  await settle();
+  expect(app.tts.speaking).toBeNull();
+  const book = app.store.getState().library.entities[A];
+  if (book) {
+    next.dispatch(bookUpserted(book));
+  }
+  next.dispatch(playbackRequested({ bookId: A }));
+  await settle();
+  expect(app.tts.speaking).toBe(sentence(0, 1));
+  const spoken = app.tts.spoken.length;
+  app.notifier.send('pause');
+  app.notifier.send('play');
+  await settle();
+  expect(app.tts.spoken).toHaveLength(spoken + 1);
 });
 
 it('a missing chapter is an error; its text is tried again with the toc', async () => {

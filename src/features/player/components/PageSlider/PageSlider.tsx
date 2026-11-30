@@ -1,12 +1,15 @@
 import React, { memo, useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { space } from '@/shared/theme';
+import { size, space } from '@/shared/theme';
 import { AppText, SliderTrack } from '@/shared/ui';
 import { usePageRange } from '../../hooks/usePageRange';
 import { usePlayerDispatch } from '../../hooks/usePlayerDispatch';
 import { useRemainingTime } from '../../hooks/useRemainingTime';
 import { seekPage } from '../../state/thunks';
+
+/** Three texts on one row; the slider announces the page at any size. */
+const LABEL_SCALE = size.maxFontScaleHeader;
 
 /** Where in the book it is. While dragging only the label moves; the release goes there. */
 export const PageSlider = memo(function PageSliderView({
@@ -39,16 +42,28 @@ export const PageSlider = memo(function PageSliderView({
         disabled={disabled}
       />
       <View style={styles.labels}>
-        <AppText variant="caption" color="textMuted" style={styles.side}>
+        <AppText
+          variant="caption"
+          color="textMuted"
+          maxFontSizeMultiplier={LABEL_SCALE}
+          style={styles.side}
+        >
           {current}
         </AppText>
-        <AppText variant="caption" color="textMuted" align="center">
+        <AppText
+          variant="caption"
+          color="textMuted"
+          align="center"
+          maxFontSizeMultiplier={LABEL_SCALE}
+          style={styles.middle}
+        >
           {remaining}
         </AppText>
         <AppText
           variant="caption"
           color="textMuted"
           align="right"
+          maxFontSizeMultiplier={LABEL_SCALE}
           style={styles.side}
         >
           {total}
@@ -61,5 +76,6 @@ export const PageSlider = memo(function PageSliderView({
 const styles = StyleSheet.create({
   root: { paddingHorizontal: space.screenPadding },
   labels: { flexDirection: 'row', gap: space.sm },
-  side: { flex: 1 },
+  side: { flexGrow: 1 },
+  middle: { flexShrink: 1 },
 });

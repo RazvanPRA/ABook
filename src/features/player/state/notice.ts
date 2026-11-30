@@ -34,6 +34,8 @@ function infoOf(
 export interface PlaybackNotice {
   /** Shows, changes or hides it, after a change of the session or of the settings. */
   update(snapshot: SessionSnapshot): void;
+  /** Gone until something plays again. */
+  hide(): void;
 }
 
 /**
@@ -50,7 +52,15 @@ export function createNotice(api: PlayerStoreApi): PlaybackNotice {
       key => info[key] === shown?.[key],
     );
 
+  const hide = () => {
+    if (shown !== null) {
+      shown = null;
+      playbackNotifier.hide();
+    }
+  };
+
   return {
+    hide,
     update(snapshot: SessionSnapshot): void {
       const { status } = snapshot;
       const starts = status === 'playing';
@@ -58,10 +68,7 @@ export function createNotice(api: PlayerStoreApi): PlaybackNotice {
       const info =
         starts || (stays && shown !== null) ? infoOf(api, snapshot) : null;
       if (info === null) {
-        if (shown !== null) {
-          shown = null;
-          playbackNotifier.hide();
-        }
+        hide();
       } else if (!isSame(info)) {
         shown = info;
         playbackNotifier.show(info);
