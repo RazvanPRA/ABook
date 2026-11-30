@@ -1,10 +1,23 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { selectSettings, SettingsScreen } from '@/features/settings';
+import type { Voice } from '@/services/tts';
 import { EN_VOICE, RO_VOICE } from '@/services/tts/testing';
 import { fakeApp } from '../__fixtures__/fakeApp';
 import { I18nProvider } from '../providers/I18nProvider';
 import { StoreProvider } from '../providers/StoreProvider';
+
+const neural = (id: string, name: string, quality: number): Voice => ({
+  id,
+  name,
+  language: 'en-US',
+  quality,
+  kind: 'neural',
+});
+const PIPER = neural('neural:piper:lessac', 'Piper · Lessac', 1000);
+const HEART = neural('neural:kokoro:af_heart', 'Kokoro · Heart', 900);
+const BELLA = neural('neural:kokoro:af_bella', 'Kokoro · Bella', 899);
+const EN_2: Voice = { ...EN_VOICE, id: 'en-us-x-iob-local', name: 'iob' };
 
 const SAMPLE =
   'This is how your books will sound with this voice and these settings.';
@@ -35,27 +48,50 @@ describe('SettingsScreen', () => {
       expect(screen.getByRole('header', { name })).toBeOnTheScreen();
     }
     expect(
-      await screen.findByRole('combobox', { name: 'Voce' }),
+      await screen.findByRole('combobox', { name: 'Motor' }),
     ).toBeOnTheScreen();
     expect(screen.getByText('1.0×')).toBeOnTheScreen();
     expect(screen.getByText('Normal')).toBeOnTheScreen();
   });
 
-  it('lists Automată and the English voices only, and stores the chosen one', async () => {
-    const { settings } = await show();
+  it('chooses the engine, then a voice of it, and loads its model', async () => {
+    const { settings, tts } = await show([
+      RO_VOICE,
+      PIPER,
+      HEART,
+      BELLA,
+      EN_VOICE,
+      EN_2,
+    ]);
+    const engine = await screen.findByRole('combobox', { name: 'Motor' });
+    // Nothing saved: the best voice (Piper, alone in its engine) reads
+    expect(screen.getByText('Piper · citește pe loc')).toBeOnTheScreen();
+    expect(screen.queryByRole('combobox', { name: 'Voce' })).toBeNull();
+
+    await fireEvent.press(engine);
     await fireEvent.press(
-      await screen.findByRole('combobox', { name: 'Voce' }),
+      screen.getByRole('radio', { name: 'Kokoro · pregătit dinainte' }),
     );
-    expect(screen.getByRole('radio', { name: 'Automată' })).toBeOnTheScreen();
-    expect(screen.queryByText(/ro-1/)).toBeNull();
-    await fireEvent.press(
-      screen.getByRole('radio', { name: 'Engleză (SUA) · standard' }),
-    );
-    expect(settings().voiceId).toBe('en-1');
+    expect(settings().voiceId).toBe(HEART.id);
+    expect(tts.warmed).toEqual([HEART.id]);
+    expect(screen.getByText(/capitolul se pregătește/)).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('combobox', { name: 'Voce' }));
-    await fireEvent.press(screen.getByRole('radio', { name: 'Automată' }));
-    expect(settings().voiceId).toBeNull();
+    await fireEvent.press(
+      screen.getByRole('radio', { name: 'Kokoro · Bella' }),
+    );
+    expect(settings().voiceId).toBe(BELLA.id);
+
+    await fireEvent.press(screen.getByRole('combobox', { name: 'Motor' }));
+    await fireEvent.press(
+      screen.getByRole('radio', { name: 'Vocea telefonului' }),
+    );
+    expect(settings().voiceId).toBe(EN_VOICE.id);
+    await fireEvent.press(screen.getByRole('combobox', { name: 'Voce' }));
+    expect(screen.queryByText(/ro-1/)).toBeNull();
+    expect(
+      screen.getByRole('radio', { name: 'Engleză (SUA) · iob' }),
+    ).toBeOnTheScreen();
   });
 
   it('moves speed over the player steps and pitch by 0.05', async () => {

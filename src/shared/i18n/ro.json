@@ -79,6 +79,9 @@
       "close": "Închide",
       "rate": "Viteză",
       "rateLabel": "Viteză: {{rate}}",
+      "voice": "Voce",
+      "voiceLabel": "Alege vocea",
+      "voiceTitle": "Vocea",
       "sleep": "Somn",
       "sleepLabel": "Oprire automată: {{value}}",
       "sleepTitle": "Oprire automată",
@@ -148,12 +151,19 @@
     }
   },
   "settings": {
+    "engine": {
+      "label": "Motor",
+      "piper": "Piper · citește pe loc",
+      "kokoro": "Kokoro · pregătit dinainte",
+      "system": "Vocea telefonului",
+      "other": "{{model}}",
+      "preparedHint": "Mai naturală, dar mai lentă decât vorbirea: capitolul se pregătește înainte să pornească, iar toată cartea se poate pregăti cât telefonul se încarcă."
+    },
     "title": "Setări",
     "close": "Închide",
     "voice": {
       "title": "Voce",
       "label": "Voce",
-      "auto": "Automată",
       "named": "{{language}} · {{code}}",
       "standard": "standard",
       "languages": {

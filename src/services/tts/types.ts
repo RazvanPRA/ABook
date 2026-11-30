@@ -108,6 +108,8 @@ export interface TtsEngine {
   onPrepare(listener: (progress: PrepareProgress) => void): () => void;
   /** Stops preparing the whole book. */
   cancelWholeBook(): void;
+  /** Loads a neural voice's model now (a voice was just chosen); nothing for the others. */
+  warmUp(voiceId: string): void;
   /** Removes everything prepared for a book. */
   removePrepared(bookId: string): Promise<void>;
   stop(): Promise<void>;

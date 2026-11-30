@@ -118,6 +118,8 @@ export interface Spec extends TurboModule {
   prepare(request: PrepareRequest): void;
   /** Stops preparing the whole book. */
   cancelWholeBook(): void;
+  /** Loads a neural voice's model now; nothing for a system voice. iOS: nothing. */
+  warmUp(voiceId: string): void;
   /** Removes everything prepared for a book. */
   removePrepared(bookId: string): Promise<void>;
   stop(): Promise<void>;

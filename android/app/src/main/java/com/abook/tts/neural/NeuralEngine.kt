@@ -131,6 +131,11 @@ class NeuralEngine(
     }
   }
 
+  /** Loads the voice's model on the synthesis thread, when it is free; nothing for other voices. */
+  fun warmUp(voiceId: String) {
+    NeuralModel.parse(voiceId)?.let { (model, _) -> queue.warmUp(model) }
+  }
+
   /** Stops preparing the whole book. */
   fun cancelWholeBook() {
     handler.post { books.start(null, null) }

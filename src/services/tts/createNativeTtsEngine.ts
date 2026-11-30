@@ -113,6 +113,7 @@ export function createNativeTtsEngine(
     prepare: ({ bookId, voiceId, texts, wholeBook = null }) =>
       native.prepare({ bookId, voiceId, texts: [...texts], wholeBook }),
     cancelWholeBook: () => native.cancelWholeBook(),
+    warmUp: voiceId => native.warmUp(voiceId),
     onPrepare(listener) {
       const subscription = native.onPrepare(({ error, ...progress }) =>
         listener({ ...progress, error: error ? toErrorCode(error) : null }),

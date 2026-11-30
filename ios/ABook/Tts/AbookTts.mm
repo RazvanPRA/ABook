@@ -92,6 +92,10 @@ RCT_EXPORT_MODULE(AbookTts)
 {
 }
 
+- (void)warmUp:(NSString *)voiceId
+{
+}
+
 - (void)removePrepared:(NSString *)bookId
                resolve:(RCTPromiseResolveBlock)resolve
                 reject:(RCTPromiseRejectBlock)reject
