@@ -14,6 +14,8 @@ export interface NativeVoice {
   /** Speaks only with a connection. */
   network: boolean;
   installed: boolean;
+  /** `system` (the platform engine) | `neural` (Piper, Kokoro; ids `neural:<model>:<speaker>`). */
+  kind: string;
 }
 
 export interface SpeakRequest {
@@ -26,12 +28,20 @@ export interface SpeakRequest {
   pitch: number;
 }
 
+/** The sentences to synthesize ahead with a neural voice; replaces the previous window. */
+export interface PrefetchRequest {
+  voiceId: string | null;
+  texts: Array<string>;
+}
+
 export interface UtteranceEvent {
   id: string;
   /** `start` | `done` | `error`. */
   type: string;
-  /** Only for `error`: `engine` | `language` | `synthesis`; empty otherwise. */
+  /** Only for `error`: `engine` | `language` | `synthesis` | `model`; empty otherwise. */
   code: string;
+  /** Only for `start`: ms from `speak` to the first audio (0 for the system voice). */
+  waitedMs: number;
 }
 
 export interface PlaybackNotice {
@@ -50,11 +60,16 @@ export interface PlaybackCommandEvent {
   type: string;
 }
 
-/** The system voice: Android `TextToSpeech`, iOS `AVSpeechSynthesizer`. One utterance at a time. */
+/**
+ * The voices: the system one (Android `TextToSpeech`, iOS `AVSpeechSynthesizer`) and, on Android,
+ * the neural ones (sherpa-onnx). One utterance at a time.
+ */
 export interface Spec extends TurboModule {
   getVoices(): Promise<Array<NativeVoice>>;
   /** Replaces whatever is being spoken; what happens to it is reported by `onUtterance`. */
   speak(request: SpeakRequest): void;
+  /** Neural voices only; the system voice ignores it. */
+  prefetch(request: PrefetchRequest): void;
   stop(): Promise<void>;
   isSpeaking(): Promise<boolean>;
   /** Opens the system's voice settings; rejects when there are none. */

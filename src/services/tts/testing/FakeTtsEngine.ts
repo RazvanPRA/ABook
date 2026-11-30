@@ -11,12 +11,14 @@ export const RO_VOICE: Voice = {
   name: 'ro-1',
   language: 'ro-RO',
   quality: 400,
+  kind: 'system',
 };
 export const EN_VOICE: Voice = {
   id: 'en-1',
   name: 'en-1',
   language: 'en-US',
   quality: 400,
+  kind: 'system',
 };
 
 export interface FakeUtterance {
@@ -89,13 +91,13 @@ export class FakeTtsEngine implements TtsEngine {
   }
 
   start(): void {
-    this.current?.options.onStart();
+    this.current?.options.onStart({ waitedMs: 0 });
   }
 
   complete(): void {
     const done = this.current;
     this.current = null;
-    done?.options.onStart();
+    done?.options.onStart({ waitedMs: 0 });
     done?.options.onDone();
   }
 

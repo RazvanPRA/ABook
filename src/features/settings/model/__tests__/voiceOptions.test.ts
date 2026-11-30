@@ -12,6 +12,15 @@ const voice = (id: string, language: string): Voice => ({
   name: id,
   language,
   quality: 400,
+  kind: 'system',
+});
+
+const neural = (id: string, name: string): Voice => ({
+  id,
+  name,
+  language: 'en-US',
+  quality: 1000,
+  kind: 'neural',
 });
 
 const LABELS: VoiceLabels = {
@@ -58,6 +67,25 @@ describe('voiceOptions', () => {
       { value: 'en-us-x-iob-local', label: 'SUA · iob' },
       { value: 'en-us-x-tpf-local', label: 'SUA · tpf' },
       { value: 'en-gb-x-gba-local', label: 'UK · gba' },
+    ]);
+  });
+});
+
+describe('neural voices', () => {
+  it('come first, by their own name, in the order listed', () => {
+    const options = voiceOptions(
+      [
+        voice('en-us-x-iob-local', 'en-US'),
+        neural('neural:piper:lessac', 'Piper · Lessac'),
+        neural('neural:kokoro:af_heart', 'Kokoro · Heart'),
+      ],
+      LABELS,
+    );
+    expect(options.map(({ label }) => label)).toEqual([
+      'Automată',
+      'Piper · Lessac',
+      'Kokoro · Heart',
+      'SUA · iob',
     ]);
   });
 });

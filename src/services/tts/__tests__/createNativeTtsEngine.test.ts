@@ -12,6 +12,7 @@ function setup() {
   const native = {
     getVoices: jest.fn<ReturnType<Spec['getVoices']>, []>(async () => []),
     speak: jest.fn<void, Parameters<Spec['speak']>>(),
+    prefetch: jest.fn<void, Parameters<Spec['prefetch']>>(),
     stop: jest.fn(async () => {}),
     isSpeaking: jest.fn(async () => true),
     openSettings: jest.fn(async () => {}),
@@ -42,7 +43,8 @@ function setup() {
     engine,
     speak,
     command: (type: string) => emitCommand({ type }),
-    emit: (id: string, type: string, code = '') => emit({ id, type, code }),
+    emit: (id: string, type: string, code = '', waitedMs = 0) =>
+      emit({ id, type, code, waitedMs }),
   };
 }
 
@@ -65,8 +67,8 @@ describe('speaking', () => {
   it('routes start and done to the current utterance', () => {
     const { speak, emit } = setup();
     const calls = speak('Unu.');
-    emit(calls.id, 'start');
-    expect(calls.onStart).toHaveBeenCalledTimes(1);
+    emit(calls.id, 'start', '', 640);
+    expect(calls.onStart).toHaveBeenCalledWith({ waitedMs: 640 });
     expect(calls.onDone).not.toHaveBeenCalled();
     emit(calls.id, 'done');
     expect(calls.onDone).toHaveBeenCalledTimes(1);
@@ -113,6 +115,7 @@ describe('speaking', () => {
     ['engine', 'engine'],
     ['language', 'language'],
     ['synthesis', 'synthesis'],
+    ['model', 'model'],
     ['something-new', 'synthesis'],
   ])('maps the native error %s to %s', (native, code) => {
     const { speak, emit } = setup();
@@ -132,6 +135,7 @@ describe('voices', () => {
     quality: 300,
     network: false,
     installed: true,
+    kind: 'system',
     ...extra,
   });
 
@@ -146,6 +150,22 @@ describe('voices', () => {
     ]);
     const ids = (await engine.listVoices()).map(({ id }) => id);
     expect(ids).toEqual(['best', 'a', 'b']);
+  });
+
+  it('tells neural voices from system ones (an unknown kind is a system voice)', async () => {
+    const { engine, native } = setup();
+    native.getVoices.mockResolvedValue([
+      voice('neural:piper:lessac', { kind: 'neural', quality: 1000 }),
+      voice('en-us-x-iol-local'),
+      voice('odd', { kind: 'cloud' }),
+    ]);
+    expect(
+      (await engine.listVoices()).map(({ id, kind }) => [id, kind]),
+    ).toEqual([
+      ['neural:piper:lessac', 'neural'],
+      ['en-us-x-iol-local', 'system'],
+      ['odd', 'system'],
+    ]);
   });
 
   it('rejects with an engine error when there is none', async () => {
