@@ -26,12 +26,35 @@ export interface SpeakRequest {
   language: string;
   rate: number;
   pitch: number;
+  /** The book it belongs to: its prepared audio is played when there is some (M6 step 7). */
+  bookId: string | null;
 }
 
 /** The sentences to synthesize ahead with a neural voice; replaces the previous window. */
 export interface PrefetchRequest {
   voiceId: string | null;
   texts: Array<string>;
+}
+
+/** Sentences of a book to have on disk for a neural voice, in reading order (M6 step 7). */
+export interface PrepareRequest {
+  bookId: string;
+  /** `null` or a system voice: stop preparing. */
+  voiceId: string | null;
+  texts: Array<string>;
+}
+
+/** How far the last `prepare` is; sent at once, then after each sentence. */
+export interface PrepareEvent {
+  bookId: string;
+  voiceId: string;
+  /** Sentences on disk in a row from the first of the request. */
+  ready: number;
+  /** Their audio, in ms at speed 1. */
+  readyMs: number;
+  total: number;
+  /** Synthesis time over audio length, averaged over the prepared sentences; 0 before the first. */
+  rtf: number;
 }
 
 export interface UtteranceEvent {
@@ -70,6 +93,10 @@ export interface Spec extends TurboModule {
   speak(request: SpeakRequest): void;
   /** Neural voices only; the system voice ignores it. */
   prefetch(request: PrefetchRequest): void;
+  /** Replaces what is being prepared; progress comes through `onPrepare`. iOS: nothing. */
+  prepare(request: PrepareRequest): void;
+  /** Removes everything prepared for a book. */
+  removePrepared(bookId: string): Promise<void>;
   stop(): Promise<void>;
   isSpeaking(): Promise<boolean>;
   /** Opens the system's voice settings; rejects when there are none. */
@@ -79,6 +106,7 @@ export interface Spec extends TurboModule {
   hidePlayback(): void;
   readonly onUtterance: CodegenTypes.EventEmitter<UtteranceEvent>;
   readonly onPlaybackCommand: CodegenTypes.EventEmitter<PlaybackCommandEvent>;
+  readonly onPrepare: CodegenTypes.EventEmitter<PrepareEvent>;
 }
 
 export default TurboModuleRegistry.getEnforcing<Spec>('AbookTts');

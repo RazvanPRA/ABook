@@ -9,19 +9,43 @@ import com.abook.tts.SpeechError
 import com.abook.tts.SpeechListener
 import com.abook.tts.Utterance
 
+/** How far a book's preparation is: `ready` sentences on disk in a row from the first. */
+class PrepareProgress(
+    val bookId: String,
+    val voiceId: String,
+    val ready: Int,
+    val readyMs: Long,
+    val total: Int,
+    val rtf: Double,
+)
+
 /**
  * The neural voices (Piper, Kokoro) behind the same events as the system voice. State lives on its
  * own thread; synthesis runs on `SynthQueue`'s. `start` is reported when the audio starts, with how
- * long the sentence waited for its synthesis.
+ * long the sentence waited for its synthesis. A sentence prepared on disk (step 7) plays from there.
  */
-class NeuralEngine(context: Context, private val listener: SpeechListener) : Speaker {
+class NeuralEngine(
+    context: Context,
+    private val listener: SpeechListener,
+    private val onPrepare: (PrepareProgress) -> Unit,
+) : Speaker {
   private class Pending(val utterance: Utterance, val key: SynthKey, val askedAt: Long)
 
   private val thread = HandlerThread("abook-neural").apply { start() }
   private val handler = Handler(thread.looper)
   private val player = PcmPlayer(handler)
-  private val queue = SynthQueue(context) { key, result -> handler.post { onSynth(key, result) } }
+  private val cache = AudioCache(context)
+  private val queue =
+      SynthQueue(
+          context,
+          cache,
+          deliver = { key, result -> handler.post { onSynth(key, result) } },
+          prepared = { job -> onPrepare(progressOf(job)) },
+      )
+  private val disk = DiskReader(cache, handler)
   private var current: Pending? = null
+  /** The book of the last sentence asked for, whose prepared audio may play. */
+  private var book: String? = null
 
   override fun speak(utterance: Utterance) {
     handler.post {
@@ -34,20 +58,71 @@ class NeuralEngine(context: Context, private val listener: SpeechListener) : Spe
         return@post
       }
       val key = SynthKey(voice.first, voice.second, utterance.text)
-      current = Pending(utterance, key, SystemClock.elapsedRealtime())
-      val ready = queue.peek(key)
-      queue.want(key)
-      if (ready != null) play(ready)
+      val pending = Pending(utterance, key, SystemClock.elapsedRealtime())
+      current = pending
+      book = utterance.bookId
+      val decoded = disk.peek(book, key)
+      val bookId = book
+      when {
+        decoded != null -> {
+          queue.want(null)
+          play(decoded)
+        }
+        bookId != null && disk.isOnDisk(bookId, key) -> {
+          queue.want(null)
+          disk.read(bookId, key) { pcm -> if (current === pending) playOrSynthesize(pcm, key) }
+        }
+        else -> synthesize(key)
+      }
     }
   }
 
-  /** Replaces the sentences synthesized ahead; an unknown or system voice clears them. */
+  /** A prepared sentence that can't be read is synthesized after all. */
+  private fun playOrSynthesize(pcm: Pcm?, key: SynthKey) =
+      if (pcm != null) play(pcm) else synthesize(key)
+
+  private fun synthesize(key: SynthKey) {
+    val ready = queue.peek(key)
+    queue.want(key)
+    if (ready != null) play(ready)
+  }
+
+  /**
+   * Replaces the sentences made ready ahead: decoded off disk when prepared, otherwise synthesized
+   * if the voice is read live (Piper). An unknown or system voice clears them.
+   */
   fun prefetch(voiceId: String?, texts: List<String>) {
     handler.post {
       val voice = NeuralModel.parse(voiceId)
-      queue.setWindow(
-          if (voice == null) emptyList()
-          else texts.map { SynthKey(voice.first, voice.second, it) })
+      val keys = voice?.let { (model, speaker) -> texts.map { SynthKey(model, speaker, it) } }
+      val live = keys.orEmpty().filter { it.model.live && !disk.isOnDisk(book, it) }
+      queue.setWindow(live)
+      disk.setWindow(book, keys.orEmpty())
+    }
+  }
+
+  /**
+   * Replaces what is prepared to disk: `texts` of `bookId`, in reading order; an unknown or system
+   * voice stops preparing. Reports at once, then after each sentence.
+   */
+  fun prepare(bookId: String, voiceId: String?, texts: List<String>) {
+    handler.post {
+      val voice = NeuralModel.parse(voiceId)
+      if (voice == null || voiceId == null) {
+        queue.prepare(null)
+        return@post
+      }
+      val job = PrepareJob(bookId, voiceId, texts.map { SynthKey(voice.first, voice.second, it) })
+      queue.prepare(job)
+      onPrepare(progressOf(job))
+    }
+  }
+
+  /** Removes everything prepared for the book; `done` once it is gone. */
+  fun removePrepared(bookId: String, done: () -> Unit) {
+    queue.afterCurrent {
+      cache.removeBook(bookId)
+      done()
     }
   }
 
@@ -78,8 +153,20 @@ class NeuralEngine(context: Context, private val listener: SpeechListener) : Spe
       current = null
       player.stop()
       queue.shutdown()
+      disk.shutdown()
       thread.quitSafely()
     }
+  }
+
+  private fun progressOf(job: PrepareJob): PrepareProgress {
+    var ready = 0
+    var readyMs = 0L
+    for (key in job.keys) {
+      val ms = cache.lengthMs(job.bookId, key) ?: break
+      ready += 1
+      readyMs += ms
+    }
+    return PrepareProgress(job.bookId, job.voiceId, ready, readyMs, job.keys.size, queue.rtf)
   }
 
   private fun onSynth(key: SynthKey, result: SynthResult) {

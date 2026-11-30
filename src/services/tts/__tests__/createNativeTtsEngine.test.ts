@@ -1,5 +1,6 @@
 import type {
   PlaybackCommandEvent,
+  PrepareEvent,
   Spec,
   UtteranceEvent,
 } from '../../../../specs/NativeAbookTts';
@@ -9,10 +10,18 @@ import { TtsError } from '../types';
 function setup() {
   let emit: (event: UtteranceEvent) => void = () => {};
   let emitCommand: (event: PlaybackCommandEvent) => void = () => {};
+  let emitPrepare: (event: PrepareEvent) => void = () => {};
+  const removeSubscription = jest.fn();
   const native = {
     getVoices: jest.fn<ReturnType<Spec['getVoices']>, []>(async () => []),
     speak: jest.fn<void, Parameters<Spec['speak']>>(),
     prefetch: jest.fn<void, Parameters<Spec['prefetch']>>(),
+    prepare: jest.fn<void, Parameters<Spec['prepare']>>(),
+    removePrepared: jest.fn(async (_bookId: string) => {}),
+    onPrepare: ((handler: (event: PrepareEvent) => void) => {
+      emitPrepare = handler;
+      return { remove: removeSubscription };
+    }) as Spec['onPrepare'],
     stop: jest.fn(async () => {}),
     isSpeaking: jest.fn(async () => true),
     openSettings: jest.fn(async () => {}),
@@ -43,6 +52,8 @@ function setup() {
     engine,
     speak,
     command: (type: string) => emitCommand({ type }),
+    prepared: (event: PrepareEvent) => emitPrepare(event),
+    removeSubscription,
     emit: (id: string, type: string, code = '', waitedMs = 0) =>
       emit({ id, type, code, waitedMs }),
   };
@@ -60,6 +71,7 @@ describe('speaking', () => {
       language: 'ro-RO',
       rate: 1.25,
       pitch: 1,
+      bookId: null,
     });
     expect(second.id).not.toBe(first.id);
   });
@@ -201,4 +213,58 @@ it('passes isSpeaking and openSettings through', async () => {
   expect(await engine.isSpeaking()).toBe(true);
   await engine.openSettings();
   expect(native.openSettings).toHaveBeenCalledTimes(1);
+});
+
+describe('preparing to disk', () => {
+  const PROGRESS = {
+    bookId: 'b1',
+    voiceId: 'neural:kokoro:af_heart',
+    ready: 2,
+    readyMs: 9000,
+    total: 5,
+    rtf: 1.2,
+  };
+
+  it('passes the book of a sentence, so its prepared audio can play', () => {
+    const { native, engine } = setup();
+    engine.speak('Unu.', {
+      voiceId: PROGRESS.voiceId,
+      language: 'en-US',
+      rate: 1,
+      pitch: 1,
+      bookId: 'b1',
+      onStart: jest.fn(),
+      onDone: jest.fn(),
+      onError: jest.fn(),
+    });
+    expect(native.speak.mock.lastCall?.[0].bookId).toBe('b1');
+  });
+
+  it('hands the sentences to prepare over, as a copy', () => {
+    const { native, engine } = setup();
+    const texts = ['Unu.', 'Doi.'];
+    engine.prepare({ bookId: 'b1', voiceId: PROGRESS.voiceId, texts });
+    expect(native.prepare).toHaveBeenCalledWith({
+      bookId: 'b1',
+      voiceId: PROGRESS.voiceId,
+      texts,
+    });
+    expect(native.prepare.mock.calls[0]?.[0].texts).not.toBe(texts);
+  });
+
+  it('tells its listeners how far it is, until they leave', () => {
+    const { engine, prepared, removeSubscription } = setup();
+    const listener = jest.fn();
+    const leave = engine.onPrepare(listener);
+    prepared(PROGRESS);
+    expect(listener).toHaveBeenCalledWith(PROGRESS);
+    leave();
+    expect(removeSubscription).toHaveBeenCalled();
+  });
+
+  it('removes what was prepared for a book', async () => {
+    const { native, engine } = setup();
+    await engine.removePrepared('b1');
+    expect(native.removePrepared).toHaveBeenCalledWith('b1');
+  });
 });

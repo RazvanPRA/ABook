@@ -8,6 +8,8 @@ data class Utterance(
     val language: String,
     val rate: Float,
     val pitch: Float,
+    /** The book it belongs to, whose prepared audio may be played (M6 step 7); `null` for a sample. */
+    val bookId: String? = null,
 )
 
 /** Why an utterance failed; the codes cross the bridge. */

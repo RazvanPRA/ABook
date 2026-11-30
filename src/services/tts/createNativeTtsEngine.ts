@@ -105,11 +105,18 @@ export function createNativeTtsEngine(
     listVoices: () => usableVoices(native),
     speak(text, options) {
       const id = utterance.begin(options);
-      const { voiceId, language, rate, pitch } = options;
-      native.speak({ id, text, voiceId, language, rate, pitch });
+      const { voiceId, language, rate, pitch, bookId = null } = options;
+      native.speak({ id, text, voiceId, language, rate, pitch, bookId });
     },
     prefetch: ({ voiceId, texts }) =>
       native.prefetch({ voiceId, texts: [...texts] }),
+    prepare: ({ bookId, voiceId, texts }) =>
+      native.prepare({ bookId, voiceId, texts: [...texts] }),
+    onPrepare(listener) {
+      const subscription = native.onPrepare(progress => listener(progress));
+      return () => subscription.remove();
+    },
+    removePrepared: bookId => native.removePrepared(bookId),
     async stop() {
       utterance.drop();
       await native.stop();

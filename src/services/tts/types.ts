@@ -38,6 +38,8 @@ export interface SpeakOptions {
   readonly language: string;
   readonly rate: number;
   readonly pitch: number;
+  /** The book it belongs to: a neural voice plays its prepared audio when there is some (M6). */
+  readonly bookId?: string | null;
   /** `waitedMs`: from `speak` to the first audio; 0 for the system voice. */
   onStart(info: { readonly waitedMs: number }): void;
   onDone(): void;
@@ -51,6 +53,27 @@ export interface PrefetchRequest {
   readonly texts: readonly string[];
 }
 
+/** Sentences of a book to have on disk for a neural voice, in reading order (M6 step 7). */
+export interface PrepareRequest {
+  readonly bookId: string;
+  /** `null` or a system voice: stop preparing. */
+  readonly voiceId: string | null;
+  readonly texts: readonly string[];
+}
+
+/** How far the last `prepare` is. */
+export interface PrepareProgress {
+  readonly bookId: string;
+  readonly voiceId: string;
+  /** Sentences on disk in a row from the first of the request. */
+  readonly ready: number;
+  /** Their audio, in ms at speed 1. */
+  readonly readyMs: number;
+  readonly total: number;
+  /** Synthesis time over audio length, averaged; 0 before the first sentence was prepared. */
+  readonly rtf: number;
+}
+
 /**
  * The system voice, one utterance at a time. `speak` replaces what is being spoken, and the
  * callbacks of a replaced or stopped utterance are never called.
@@ -61,6 +84,11 @@ export interface TtsEngine {
   speak(text: string, options: SpeakOptions): void;
   /** Replaces the sentences prepared ahead; the one being spoken is kept. The system voice ignores it. */
   prefetch(request: PrefetchRequest): void;
+  /** Replaces what a neural voice prepares to disk; progress comes through `onPrepare`. */
+  prepare(request: PrepareRequest): void;
+  onPrepare(listener: (progress: PrepareProgress) => void): () => void;
+  /** Removes everything prepared for a book. */
+  removePrepared(bookId: string): Promise<void>;
   stop(): Promise<void>;
   isSpeaking(): Promise<boolean>;
   /** The voice was, or would be, interrupted: a call, another player, headphones unplugged. */

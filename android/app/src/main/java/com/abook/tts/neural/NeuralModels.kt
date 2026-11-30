@@ -19,6 +19,8 @@ enum class NeuralModel(
     val dir: String,
     val modelFile: String,
     val quality: Int,
+    /** Read live, with the prefetch window; otherwise only prepared ahead to disk (step 7). */
+    val live: Boolean,
     val speakers: List<NeuralSpeaker>,
 ) {
   PIPER(
@@ -26,6 +28,7 @@ enum class NeuralModel(
       dir = "piper-lessac-medium",
       modelFile = "en_US-lessac-medium.onnx",
       quality = 1000,
+      live = true,
       speakers = listOf(NeuralSpeaker("lessac", 0, "Piper · Lessac")),
   ),
   KOKORO(
@@ -33,6 +36,7 @@ enum class NeuralModel(
       dir = "kokoro-v1_0-int8",
       modelFile = "model.int8.onnx",
       quality = 900,
+      live = false,
       // American speakers (M6 decision 13), by their id in voices.bin; to be chosen by ear
       speakers =
           listOf(

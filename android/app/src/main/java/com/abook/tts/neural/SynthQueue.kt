@@ -1,6 +1,7 @@
 package com.abook.tts.neural
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import com.abook.tts.SpeechError
 import java.util.concurrent.Executors
@@ -12,17 +13,33 @@ data class SynthKey(val model: NeuralModel, val speaker: NeuralSpeaker, val text
 class Pcm(val samples: FloatArray, val sampleRate: Int)
 
 sealed interface SynthResult {
-  class Ready(val pcm: Pcm) : SynthResult
+  /** `synthMs`: the synthesis alone, without loading the model. */
+  class Ready(val pcm: Pcm, val synthMs: Long = 0) : SynthResult
 
   class Failed(val error: SpeechError) : SynthResult
 }
 
+/** Sentences of a book to have on disk, in reading order (M6 step 7). */
+class PrepareJob(val bookId: String, val voiceId: String, val keys: List<SynthKey>)
+
 /**
  * One synthesis thread. The `wanted` sentence (the one waiting to be spoken) goes first, then the
- * prefetch window in order. Results are kept while their sentence is wanted or in the window, so a
- * restarted sentence plays at once; a sentence that leaves both is stopped and dropped.
+ * prefetch window in order, then the preparation job. Live results are kept while their sentence is
+ * wanted or in the window, so a restarted sentence plays at once; a sentence that leaves both is
+ * stopped and dropped. Prepared sentences go to `cache`; live work stops a preparation midway.
  */
-class SynthQueue(context: Context, private val deliver: (SynthKey, SynthResult) -> Unit) {
+class SynthQueue(
+    context: Context,
+    private val cache: AudioCache,
+    private val deliver: (SynthKey, SynthResult) -> Unit,
+    private val prepared: (PrepareJob) -> Unit,
+) {
+  private sealed interface Task {
+    class Live(val key: SynthKey) : Task
+
+    class Prepare(val job: PrepareJob, val key: SynthKey) : Task
+  }
+
   private val executor = Executors.newSingleThreadExecutor { Thread(it, "abook-neural-synth") }
   private val host = ModelHost(context)
   private val lock = Any()
@@ -31,7 +48,13 @@ class SynthQueue(context: Context, private val deliver: (SynthKey, SynthResult) 
   private val ready = HashMap<SynthKey, Pcm>()
   /** Failed sentences are not tried again until they are wanted again (the session retries once). */
   private val failed = HashSet<SynthKey>()
-  private var running: SynthKey? = null
+  private var job: PrepareJob? = null
+  /** Sentences of the job that couldn't be prepared; skipped until a new job. */
+  private val skipped = HashSet<SynthKey>()
+  private var running: Task? = null
+  /** Synthesis time over audio length of the prepared sentences, averaged; 0 before the first. */
+  @Volatile var rtf = 0.0
+    private set
 
   /** The finished audio of `key`, if any; it stays until `key` is neither wanted nor in the window. */
   fun peek(key: SynthKey): Pcm? = synchronized(lock) { ready[key] }
@@ -54,6 +77,18 @@ class SynthQueue(context: Context, private val deliver: (SynthKey, SynthResult) 
     pump()
   }
 
+  /** Replaces the preparation job; `null` stops it. */
+  fun prepare(next: PrepareJob?) {
+    synchronized(lock) {
+      job = next
+      skipped.clear()
+    }
+    pump()
+  }
+
+  /** Runs on the synthesis thread after the current sentence, so no write races a removal. */
+  fun afterCurrent(block: () -> Unit) = executor.execute(block)
+
   /** Frees the model (low memory, or the module goes away); it loads again on the next request. */
   fun releaseModel() {
     synchronized(lock) {
@@ -61,6 +96,7 @@ class SynthQueue(context: Context, private val deliver: (SynthKey, SynthResult) 
       window = emptyList()
       ready.clear()
       failed.clear()
+      job = null
     }
     executor.execute { host.release() }
   }
@@ -77,20 +113,37 @@ class SynthQueue(context: Context, private val deliver: (SynthKey, SynthResult) 
     failed.retainAll(::isNeeded)
   }
 
-  /** Starts the next sentence when the thread is idle. */
+  private fun nextLive(): SynthKey? =
+      listOfNotNull(wanted).plus(window).firstOrNull { it !in ready && it !in failed }
+
+  private fun nextTask(): Task? {
+    nextLive()?.let {
+      return Task.Live(it)
+    }
+    val current = job ?: return null
+    val key =
+        current.keys.firstOrNull { it !in skipped && cache.lengthMs(current.bookId, it) == null }
+    return key?.let { Task.Prepare(current, it) }
+  }
+
+  /** Starts the next task when the thread is idle. */
   private fun pump() {
     val next =
         synchronized(lock) {
           if (running != null) return
-          val candidate = listOfNotNull(wanted).plus(window).firstOrNull { it !in ready && it !in failed }
-          running = candidate
-          candidate
+          nextTask().also { running = it }
         } ?: return
-    executor.execute { run(next) }
+    executor.execute {
+      when (next) {
+        is Task.Live -> runLive(next.key)
+        is Task.Prepare -> runPrepare(next.job, next.key)
+      }
+      pump()
+    }
   }
 
-  private fun run(key: SynthKey) {
-    val result = synthesize(key)
+  private fun runLive(key: SynthKey) {
+    val result = synthesize(key, SynthCallback { synchronized(lock) { isNeeded(key) } })
     val forWanted =
         synchronized(lock) {
           running = null
@@ -102,10 +155,28 @@ class SynthQueue(context: Context, private val deliver: (SynthKey, SynthResult) 
           key == wanted
         }
     if (forWanted) deliver(key, result)
-    pump()
   }
 
-  private fun synthesize(key: SynthKey): SynthResult {
+  private fun runPrepare(prepareJob: PrepareJob, key: SynthKey) {
+    val stillWanted = { synchronized(lock) { job === prepareJob && nextLive() == null } }
+    val callback = SynthCallback(stillWanted)
+    val result = synthesize(key, callback)
+    val whole = !callback.stopped && synchronized(lock) { job === prepareJob }
+    if (whole && result is SynthResult.Ready) {
+      val pcm = result.pcm
+      val audioMs = pcm.samples.size * 1000.0 / pcm.sampleRate
+      val ratio = result.synthMs / audioMs
+      rtf = if (rtf == 0.0) ratio else rtf * (1 - RTF_WEIGHT) + ratio * RTF_WEIGHT
+      if (!cache.store(prepareJob.bookId, key, pcm)) synchronized(lock) { skipped.add(key) }
+    } else if (whole) {
+      synchronized(lock) { skipped.add(key) }
+    }
+    synchronized(lock) { running = null }
+    if (whole) prepared(prepareJob)
+  }
+
+  /** A callback that said stop leaves partial audio, which the caller throws away. */
+  private fun synthesize(key: SynthKey, callback: SynthCallback): SynthResult {
     val tts =
         try {
           host.obtain(key.model)
@@ -114,10 +185,11 @@ class SynthQueue(context: Context, private val deliver: (SynthKey, SynthResult) 
           return SynthResult.Failed(SpeechError.MODEL)
         }
     return try {
-      val keepGoing = SynthCallback { synchronized(lock) { isNeeded(key) } }
-      val audio = tts.generateWithCallback(key.text, key.speaker.sid, 1.0f, keepGoing)
+      val began = SystemClock.elapsedRealtime()
+      val audio = tts.generateWithCallback(key.text, key.speaker.sid, 1.0f, callback)
+      val synthMs = SystemClock.elapsedRealtime() - began
       if (audio.sampleRate > 0 && audio.samples.isNotEmpty()) {
-        SynthResult.Ready(Pcm(audio.samples, audio.sampleRate))
+        SynthResult.Ready(Pcm(audio.samples, audio.sampleRate), synthMs)
       } else {
         SynthResult.Failed(SpeechError.SYNTHESIS)
       }
@@ -129,6 +201,8 @@ class SynthQueue(context: Context, private val deliver: (SynthKey, SynthResult) 
 
   private companion object {
     const val TAG = "AbookNeural"
+    /** How much the last prepared sentence moves the average. */
+    const val RTF_WEIGHT = 0.2
   }
 }
 
@@ -138,5 +212,13 @@ class SynthQueue(context: Context, private val deliver: (SynthKey, SynthResult) 
  * the synthesis of a sentence nobody needs any more. Kept by R8 (proguard-rules.pro).
  */
 class SynthCallback(private val keepGoing: () -> Boolean) : (FloatArray) -> Int {
-  override fun invoke(samples: FloatArray): Int = if (keepGoing()) 1 else 0
+  /** It said stop at least once: the audio is partial. */
+  @Volatile
+  var stopped = false
+    private set
+
+  override fun invoke(samples: FloatArray): Int {
+    if (!keepGoing()) stopped = true
+    return if (stopped) 0 else 1
+  }
 }

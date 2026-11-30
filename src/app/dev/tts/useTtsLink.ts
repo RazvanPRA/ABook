@@ -9,20 +9,30 @@ const numberParam = (params: object | undefined, key: string) => {
 };
 
 /**
- * `abook://dev/tts?run=<any>[&voice=<id>&rate=<r>&pitch=<p>]` speaks the sample without tapping
- * (phone scripts); a new `run` value speaks it again.
+ * `abook://dev/tts?run=<any>[&voice=<id>&rate=<r>&pitch=<p>&prepared=1]` speaks the sample without
+ * tapping (phone scripts); `prepared` prepares it to disk first. A new `run` value speaks it again.
  */
-export function useTtsLink(
-  speak: (language: SampleLanguage, speech?: ProbeSpeech) => void,
-) {
+export function useTtsLink({
+  speak,
+  prepare,
+}: {
+  speak: (language: SampleLanguage, speech?: ProbeSpeech) => void;
+  prepare: (speech: ProbeSpeech) => void;
+}) {
   const { params } = useRoute();
   const run = stringParam(params, 'run');
   const voiceId = stringParam(params, 'voice');
   const rate = numberParam(params, 'rate');
   const pitch = numberParam(params, 'pitch');
+  const prepared = stringParam(params, 'prepared') !== null;
   useEffect(() => {
-    if (run !== null) {
+    if (run === null) {
+      return;
+    }
+    if (prepared) {
+      prepare({ voiceId, rate, pitch });
+    } else {
       speak('en-US', { voiceId, rate, pitch });
     }
-  }, [run, voiceId, rate, pitch, speak]);
+  }, [run, voiceId, rate, pitch, prepared, speak, prepare]);
 }

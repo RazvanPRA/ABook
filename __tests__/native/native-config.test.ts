@@ -128,7 +128,7 @@ describe('the neural voice (M6)', () => {
       'class SynthCallback(private val keepGoing: () -> Boolean) : (FloatArray) -> Int',
     );
     expect(queue).toContain(
-      'generateWithCallback(key.text, key.speaker.sid, 1.0f, keepGoing)',
+      'generateWithCallback(key.text, key.speaker.sid, 1.0f, callback)',
     );
   });
 });
