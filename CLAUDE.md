@@ -7,7 +7,7 @@ A React Native app (strict TypeScript) that imports a PDF from the phone, extrac
 | File                      | Contents                                                                                |
 | ------------------------- | --------------------------------------------------------------------------------------- |
 | `.claude/PROMPT.md`       | full requirements: stack, architecture, data model, PDF import, player, screens, tokens |
-| `.claude/PLAN.md`         | milestones M0–M7, decisions taken, risks                                                |
+| `.claude/PLAN.md`         | milestones M0–M8, decisions taken, risks                                                |
 | `.claude/plans/M<N>-*.md` | the steps of each milestone and what was found at each step                             |
 | `.claude/design/*.png`    | screen mockups (the Library with books is missing)                                      |
 

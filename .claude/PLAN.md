@@ -132,22 +132,57 @@ Steps, decisions and findings: `.claude/plans/M5-player.md` (branch `m5-player`)
 **On the emulator:** only the PDFs from `C:\ModDeInvatare\Book-PDF` (sample PDFs: M3 plan). Books are read only in `en-US` (owner's decision, 2026-11-24).
 **Done when:** after the app is killed, playback resumes at the same sentence.
 
-## M6 – Settings, storage and backup  *(step 9)*
+## M6 – Neural voice: Kokoro  *(new; owner's decision, 2026-11-30; `tts-playback-engine` skill)*
+
+Steps, decisions and findings: `.claude/plans/M6-neural-voice.md` (branch `m6-voce-neurala`, written at step 1).
+
+**Goal:** a natural, human-sounding English voice that still runs fully offline. **Kokoro-82M** (int8) is the target and **Piper** (`en_US-lessac-medium`) is plan B, both through **sherpa-onnx**. The system voice (`AbookTts` over `TextToSpeech`) stays as the fallback.
+
+**Decisions:**
+- **On the device only.** Cloud voices (ElevenLabs and similar) are rejected for four reasons: the app is offline and release builds have no `INTERNET` permission; there is no backend, so an API key would ship inside the APK; they cost about $50–120 for each large book; and they would send copyrighted text to a third party.
+- **Kokoro runs inside the existing `AbookTts`** through sherpa-onnx's official Android library (Kotlin/JNI), not a third-party RN wrapper. It reuses `PlaybackService`, `SpeechFocus` and the notification; only the source of the audio changes (synthesis → `AudioTrack`).
+- **The session's contract doesn't change:** still one sentence per utterance with a generation token, and `onStart` / `onDone` / `onError` stay as they are. Neural voices are listed by `listVoices('en-US')` next to the system voices, with their own id prefix. `TtsEngine` gains `prefetch(sentences)`, which the system engine ignores: the native side synthesizes the next *k* sentences while the current one plays. The highlight stays exact.
+- **Speed and pitch are applied at playback** (`AudioTrack` `PlaybackParams`, with the pitch kept), and synthesis always runs at 1.0. Synthesized audio therefore stays valid when the speed changes.
+- **Audio lives in memory, in the prefetch window.** A disk cache (the next chapter generated in the background, compressed, size-capped, removed through `BookRelease`) is built **only if the spike shows the phone is slower than speech**.
+- **The model ships in the APK** (~90–150 MB): with no network, it can't be downloaded. Release builds are `arm64-v8a` only; debug builds keep `x86_64` for the emulator.
+- **Fallback:** if the model doesn't load, or synthesis falls behind playback, the app switches to the system voice and tells the user.
+- **Money: 0.** Kokoro and sherpa-onnx are Apache 2.0. The pronunciation data comes from espeak-ng (GPL-3): no issue for personal use, but it must be rechecked before any store release.
+- **Hardware:** the owner's real Android phone over USB, for the spike and the final checks. The emulator only proves that it works; it can't measure speed.
+
+**Steps (outline):**
+1. Branch, plan, and an update of `PROMPT.md` and the `tts-playback-engine` skill.
+2. **Spike** (`abook://dev/tts`): Kokoro and Piper on sentences from Book-PDF, on the phone. Measure the real-time factor (RTF), time to first audio, memory and APK size. **Gate:** Kokoro RTF ≤ ~0.6 (speech at least 1.5–2× faster than real time) → Kokoro; otherwise Piper; if both fail, stop here and keep the system voice.
+3. Native neural engine in `AbookTts`: model loaded off the main thread, synthesis queue, `AudioTrack`, the same events.
+4. `prefetch` from the session; cancelled by the generation token on skips and quick taps.
+5. Speed and pitch through `PlaybackParams`; audio focus, the service and the notification unchanged.
+6. Fallback to the system voice, with states and a notice.
+7. *(Only if the spike requires it)* disk cache for the next chapter.
+8. APK: model assets, `abiFilters`, size check, licence notices.
+9. Phone verification, then closing.
+
+**Tests:** with `FakeTtsEngine`: the `prefetch` contract, cancellation by the generation token, fallback when the model fails or falls behind, no sentence skipped or doubled.
+**On the device:** only the PDFs from `C:\ModDeInvatare\Book-PDF`, on the owner's phone.
+**Done when:** on the owner's phone, a Book-PDF book plays for 30 minutes with the screen off on the neural voice, with no audible gap between sentences, at speeds 0.75–2.0; and playback falls back to the system voice when the model is missing.
+
+## M7 – Settings, storage and backup  *(step 9)*
 
 - `features/settings`: voice select, speed and pitch sliders, "Ascultă o mostră" (Play a sample), toggles (highlight, headers, background), text size, with a 500 ms debounce.
-- Storage section: PDF bar (from FS) vs AsyncStorage (estimate), deleting the extracted text.
-- Backup: JSON export `{ schemaVersion, exportedAt, entries }` via `react-native-share`; import with full validation and migration before a single `multiSet`.
-- The voice select lists English voices only (`en-US`, M5 decision 5); the "no English voice" state comes from M5.
+- **Voice select in two groups:** "Voce naturală" (the M6 neural voices, the default) and "Voci de sistem". The sample plays with the chosen engine. Pitch and speed apply to both engines (M6, `PlaybackParams`).
+- Storage section: PDF bar (from FS) vs AsyncStorage (estimate), deleting the extracted text. The voice model is shown as a fixed size. **If M6 built the disk cache,** the audio cache appears here too, with its limit and "Șterge audio generat" (Delete generated audio).
+- Backup: JSON export `{ schemaVersion, exportedAt, entries }` via `react-native-share`; import with full validation and migration before a single `multiSet`. A restored `voiceId` that doesn't exist on the device (for example, a neural voice on an older build) falls back as in M5.
+- The voice select lists English voices only (`en-US`, M5 decision 5). The "no English voice" state shows only when there is no neural voice **and** no system voice.
 
-**Tests:** backup round-trip, invalid backup rejected without any write, debounce.
-**Done when:** a backup re-imported on a clean install restores the library and progress.
+**Tests:** backup round-trip, invalid backup rejected without any write, debounce, a voice id from either engine kept or falling back.
+**Done when:** a backup re-imported on a clean install restores the library, progress and the chosen voice.
 
-## M7 – Performance, accessibility and polish  *(step 10)*
+## M8 – Performance, accessibility and polish  *(step 10)*
 
-- Measurements in a release build on a mid-range Android: startup < 1.5 s, 60 fps while scrolling, JS thread free during import (measured on the 522-page `Microservices_Patterns.pdf`), memory (at most 3 chapters, PDF never fully in JS).
+- Measurements in a release build on a mid-range Android: startup < 1.5 s (the voice model is loaded on the first play, not at startup), 60 fps while scrolling, JS thread free during import (measured on the 522-page `Microservices_Patterns.pdf`), memory (at most 3 chapters, PDF never fully in JS; the loaded model measured separately).
+- **Neural voice in release:** battery and CPU over 1 hour of listening against the system voice; APK size; no gaps at 2.0×.
 - Checks with TalkBack/VoiceOver, contrast, enlarged font.
-- Background playback on iOS on a real device; the `AbookTts` TurboModule configures the audio session for background playback.
+- Background playback on iOS on a real device; the `AbookTts` TurboModule configures the audio session for background playback. On iOS, the neural voice (sherpa-onnx xcframework) is either added or explicitly left out, in which case iOS keeps the system voice.
 - Comparison with the mockups, for all 6 screens and all states.
+- Licence notices (sherpa-onnx, Kokoro, espeak-ng) checked before any store release.
 - Ticking the PROMPT *Definition of done* (final section).
 
 ---
@@ -162,16 +197,21 @@ Steps, decisions and findings: `.claude/plans/M5-player.md` (branch `m5-player`)
 | AsyncStorage limit on Android | **Solved in M0:** v3.1.1 uses Room/SQLite, without the 6 MB limit | we keep values under ~256 KB (the 2 MB `CursorWindow` read limit) |
 | A deep link that arrives **during** bootstrap is lost | **Solved in M4 (step 7):** `usePendingLink` hands it to the navigator, and `MainActivity.onNewIntent` keeps one that arrives before JS runs | — |
 | A button label shown twice loses its last word on Android (RN 0.88 text measuring) | **Found in M4** (emulator): `Button` adds a no-break space. Other one-line texts next to an icon may need the same | recheck after an RN upgrade |
-| 200 books scrolling, two interrupted imports, "Reia importul" and the failure reasons were not seen on a device (only Book-PDF is used there) | M7 | covered in Jest (M4) |
+| 200 books scrolling, two interrupted imports, "Reia importul" and the failure reasons were not seen on a device (only Book-PDF is used there) | M8 | covered in Jest (M4) |
 | `react-native-tts` | **Confirmed in M0:** doesn't compile with Gradle 9 (`jcenter()`), so it was removed | **M5: custom TurboModule** `AbookTts` (Android `TextToSpeech`, iOS `AVSpeechSynthesizer`) behind `TtsEngine` |
-| `AbookTts` on iOS written but never compiled | M7, on a Mac and a device | — |
-| Playback with the screen locked (iOS) | M5/M7, on a device | `AVAudioSession` with the `playback` category in the TurboModule |
+| `AbookTts` on iOS written but never compiled | M8, on a Mac and a device | — |
+| Playback with the screen locked (iOS) | M5/M8, on a device | `AVAudioSession` with the `playback` category in the TurboModule |
 | pdf.js as a local asset in RN CLI (no Expo asset bundler) | **Solved in the M3 spike (step 7):** inline HTML generated at build time (2.38 MB), passed as `source={{ html }}`, the same on both platforms; the WebView is mounted on demand, not at startup | HTML in `android/app/src/main/assets` + iOS bundle |
-| WKWebView: `import()` from blob URLs and the fake worker on iOS | M7, on a device | `baseUrl` + a real Worker, or a classic-script build of pdf.js |
+| WKWebView: `import()` from blob URLs and the fake worker on iOS | M8, on a device | `baseUrl` + a real Worker, or a classic-script build of pdf.js |
 | Missing `ro-RO` voices on the emulator | **Moot since M5:** books are read only in `en-US` | — |
 | Mockups: 5 of 6 screens are in `.claude/design/` (the Library with books is missing) | before M4 | ask for the missing mockup or derive it from existing components (card, `ProgressBar`, `BookCover`) |
 | Native `Slider` (`@react-native-community/slider`): on Android the node is ≈ 18 dp tall (below the 44 pt target), and the empty track is barely visible | **Found in M1** (emulator); moved to M5 (step 12), where the page slider needs it | custom slider with Gesture Handler + Reanimated, with the same API as `shared/ui/Slider` |
 | JS timers stop in the background on Android (`JavaTimerManager.onHostPause`) | **Solved in M5** | the sleep timer and the progress throttle compare an injected clock at sentence boundaries |
-| Rounded, animated sentence highlight in nested `Text` (Fabric, Android) | **M5 step 10:** animated nested text costs 57 ms a frame (17 ms plain), so plain styles; revisit in M7 | overlay from `onTextLayout`, or no transition |
+| Rounded, animated sentence highlight in nested `Text` (Fabric, Android) | **M5 step 10:** animated nested text costs 57 ms a frame (17 ms plain), so plain styles; revisit in M8 | overlay from `onTextLayout`, or no transition |
 | Foreground service refused (Android 12+), or events lost with the screen off | **Checked in M5:** 15 min with the screen off, no gap, with a partial wake lock | start only from the foreground; partial wake lock |
 | Tab labels in the mockups: Bibliotecă / **Ascultă** / Setări (not "Player") | M0 (`ro.json`) | — |
+| Kokoro too slow on the owner's phone (synthesis behind playback, audible gaps) | **M6 step 2**, spike on the phone (RTF gate ≤ ~0.6) | Piper (`en_US-lessac-medium`); if that fails too, the system voice; a disk cache of the next chapter only if a model is close to the limit |
+| The APK grows by ~100–180 MB (Kokoro int8 + ONNX Runtime) | M6 step 8 | release `arm64-v8a` only; Piper (~60 MB) if the size matters more than the quality |
+| sherpa-onnx native libraries with RN 0.88 / Gradle 9 / NDK, and 16 KB page alignment (Android 15+) | M6 step 2 | a recent sherpa-onnx AAR built with 16 KB alignment; build its JNI from source |
+| espeak-ng (GPL-3), used by Kokoro and Piper for pronunciation | M8, before any store release | personal use only, or a licence review |
+| Pitch without a native knob in Kokoro | M6 step 5 | `PlaybackParams.setPitch` on `AudioTrack` |
