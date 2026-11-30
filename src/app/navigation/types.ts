@@ -15,8 +15,13 @@ export type RootStackParamList = {
   DevUi: undefined;
   /** Storage inspector (seed, delete, stats); registered only in __DEV__ builds. */
   DevStorage: undefined;
-  /** Voice check (voices, events of a spoken sentence); registered only in __DEV__ builds. */
-  DevTts: undefined;
+  /**
+   * Voice check (voices, events of a spoken sentence) and the M6 neural spike
+   * (`?model=…&threads=…&sid=…&run=…`); registered only in __DEV__ builds.
+   */
+  DevTts:
+    | { model?: string; threads?: string; sid?: string; run?: string }
+    | undefined;
   /** Extractor check (speed, JS-thread gaps, cleaned text); registered only in __DEV__ builds. */
   DevPdf: { file?: string; page?: string; run?: string } | undefined;
 };

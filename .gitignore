@@ -80,5 +80,7 @@ src/services/pdf/webview/generated/
 # Dev test PDFs from scripts/make-dev-pdfs.js (npm run dev:pdfs)
 /.dev-pdfs/
 
-# Neural voice models from scripts/fetch-tts-model.js (npm run tts:model); too large for git
+# Neural voice library and models from scripts/fetch-tts-model.js (npm run tts:model); too large for git
 android/app/src/main/assets/tts/
+android/app/libs/sherpa-onnx-*.aar
+/.tts-models/

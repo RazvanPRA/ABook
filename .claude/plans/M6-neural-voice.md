@@ -1,12 +1,12 @@
-# M6 – Neural voice: Kokoro
+# M6 – Neural voice: Piper and Kokoro
 
 Branch: `m6-voce-neurala`, from `dev` after M5 (`m5-player`) is merged into it. References: `PLAN.md` (M6, risks), `PROMPT.md` §6, the `tts-playback-engine` and `modular-architecture` skills, `M5-player.md`.
 
 ## Context and goal
 
-M5 reads books with the system voice (`AbookTts` over Android `TextToSpeech`), which sounds robotic over hours of listening. M6 adds a natural, human-sounding English voice that runs fully on the device: **Kokoro-82M** (int8), with **Piper** (`en_US-lessac-medium`) as plan B, both through **sherpa-onnx**. Nothing changes for the session: one sentence per utterance, a generation token, an exact highlight. The system voice stays as the fallback.
+M5 reads books with the system voice (`AbookTts` over Android `TextToSpeech`), which sounds robotic over hours of listening. M6 adds natural, human-sounding English voices that run fully on the device, through **sherpa-onnx**. Planned as Kokoro-82M with Piper as plan B; after the step 2 spike (decisions 15–19) it ships **both**: **Piper** (`en_US-lessac-medium`) read live, and **Kokoro v1.0** (int8) prepared ahead on disk, because it is slower than speech on the owner's phone. The owner picks the engine, voice, speed and pitch in Settings and changes them from the player. Nothing changes for the session: one sentence per utterance, a generation token, an exact highlight. The system voice stays as the fallback.
 
-Out of scope: the voice selector and "Ascultă o mostră" (M7); the neural voice on iOS (M8); battery and CPU over an hour in a release build (M8); the licence review before any store release (M8).
+Out of scope: the rest of M7's Settings (toggles, text size, storage section, backup); the neural voice on iOS (M8); battery and CPU over an hour in a release build (M8); the licence review before any store release (M8).
 
 ## Decisions
 
@@ -29,6 +29,14 @@ New, from planning (to confirm at step 1):
 12. **Voice ids are `neural:<model>:<speaker>`.** `Voice.kind: 'system' | 'neural'` is added for M7's two groups. Neural voices get a `quality` above every system voice, so `pickVoice` picks them by default with no change (no voice is saved before M7's selector).
 13. **Kokoro speakers:** only the American ones (`af_*`, `am_*`), as `en-US`; 2–4 of them, chosen by ear in the spike. The first is the default.
 14. **The model loads on the first neural `speak` or `prefetch`**, not at startup (M8's startup budget). It is released on `invalidate` and on `onTrimMemory(RUNNING_CRITICAL)`.
+
+Confirmed at step 1 (10–14 stand, with one change: sherpa-onnx is fetched by the same script, see step 2). From the step 2 gate (owner, 2026-11-30):
+
+15. **Two neural voices: Piper and Kokoro v1.0.** Kokoro fails the RTF gate on the Pixel 8 Pro (≥ 1.19), Piper passes it (0.13), and the owner wants both. Kokoro v0.19 is dropped (as slow, larger, older).
+16. **sherpa-onnx 1.13.8**, the last release with espeak-ng: 2.x can't run Piper. `numThreads` 2 (4 is slower on the Tensor G3). Decision 8 stands: espeak-ng (GPL-3) is rechecked before any store release.
+17. **Piper is read live** (prefetch window, decisions 3–5). **Kokoro is prepared ahead, automatically:** while a chapter plays, the next one is synthesized in the background to a disk cache; "Pregătește toată cartea" (prepare the whole book) runs only while charging. Play waits until enough is prepared to play to the chapter's end without a gap, and shows how much is ready. This replaces decision 5 for Kokoro and makes step 7 required.
+18. **Engine and voice in Settings, quick changes in the player.** Settings holds the defaults: engine (Piper, live · Kokoro, prepared · system voice), the voice of that engine, speed, pitch, and "Ascultă o mostră". The player changes the same settings (no per-book voice). This pulls M7's voice section into M6 (step 8); the rest of M7 stays.
+19. **The library is not a user setting.** Two sherpa-onnx versions can't live in one APK (same `.so` and class names); the version stays a build property (`-PsherpaOnnx`, default 1.13.8) for development only.
 
 Standing: English code and docs, Romanian UI copy through `ro.json`; books only in `en-US` (M5 decision 5); on devices only the PDFs from `C:\ModDeInvatare\Book-PDF`.
 
@@ -93,12 +101,51 @@ Each step ends with a green `npm run check` and a separate commit; its section i
 - On the owner's phone (`adb -d`, commands written down here) and on the emulator (works or not, no numbers).
 - **Gate:** Kokoro RTF ≤ ~0.6 → Kokoro; otherwise Piper; if both fail, stop and record it in `PLAN.md`, keeping the system voice. Decide here whether step 7 is needed.
 
+**Done** (2026-11-30). Gate decision (owner, after listening): **Piper live + Kokoro v1.0 prepared ahead, on sherpa-onnx 1.13.8**; step 7 is required (decisions 15–19). Measured:
+
+Setup and commands:
+- sherpa-onnx is **not on Maven Central or JitPack**. The AAR (`sherpa-onnx-static-link-onnxruntime-<v>.aar`, ONNX Runtime linked into one `.so` per ABI) is fetched by `npm run tts:model` into the gitignored `android/app/libs/` with its SHA-256, not committed (40 MB). `build.gradle` stops with a clear message when it is missing. arm64 and x86_64 `.so` files are 16 KB aligned (`LOAD … 0x4000`) in 2.0.3 and 1.13.8.
+- Models go to the gitignored `.tts-models/<id>/` and, during the spike, are pushed to the app's `files/tts/<id>` (`npm run tts:model -- --push --serial <s>`); the APK stays model-free until step 3.
+- The spike is debug-only (`android/app/src/debug/…/spike`, `DebugPackages` with an empty release twin) and runs from a link: `adb -d shell am start -W -a android.intent.action.VIEW -d "'abook://dev/tts?model=<id>&threads=<n>&sid=<speaker>&run=<any>'" com.abook`. Each run was a cold start (`am force-stop` first); rows are logged under the `AbookTtsSpike` tag. Build for the phone: `gradlew installDebug "-PreactNativeArchitectures=arm64-v8a" ["-PsherpaOnnx=1.13.8"]` (PowerShell 5.1 splits an unquoted `-P…=1.13.8` at the dot).
+
+Findings:
+- **sherpa-onnx 2.x dropped espeak-ng.** Pronunciation comes only from lexicon files. With 2.0.3, Piper and Kokoro v0.19 (no lexicon) return empty audio; only Kokoro v1.0 (`lexicon-us-en.txt`) speaks. **1.13.8** (2026-09-10) is the last release with espeak-ng; with it every model speaks.
+- **The JNI callback must be a real class.** sherpa-onnx looks up `invoke([F)Ljava/lang/Integer;` on it; a Kotlin 2 lambda (invokedynamic) only has the erased bridge, and the process aborts. Step 3 also needs an R8 keep rule for it in release.
+- **Threads:** the Tensor G3 is fastest at 1–2 threads; 4 threads make every model slower (Piper 0.13 → 1.28), probably work landing on the little cores.
+- **Memory:** `dumpsys meminfo` TOTAL PSS was 0.9–1.45 GB after a run for every model, Piper included, which is far above the model sizes; to be explained in step 3 (debug build, Hermes dev, mapped files) before step 9.
+- **Emulator** (x86_64, 1.13.8): Piper and Kokoro v1.0 load and speak; no numbers.
+
+Pixel 8 Pro (Tensor G3, Android 17), 20 sentences of 14–397 characters from *Microservices Patterns*, RTF over the 19 warm sentences, gaps = sentences whose synthesis took longer than the previous sentence plays:
+
+| Model | sherpa-onnx | Threads | RTF | Worst | Gaps | Load |
+| --- | --- | --- | --- | --- | --- | --- |
+| Kokoro v1.0 int8 | 2.0.3 | 1 | 1.19 | 1.45 | 15/19 | 1.7 s |
+| Kokoro v1.0 int8 | 2.0.3 | 2 | 1.32 | 2.03 | 16/19 | 2.6 s |
+| Kokoro v1.0 int8 | 2.0.3 | 4 | 1.46 | 1.73 | 18/19 | 2.1 s |
+| Kokoro v1.0 int8 | 1.13.8 | 2 | 1.35 | 1.62 | 19/19 | 1.9 s |
+| Kokoro v0.19 int8 | 1.13.8 | 2 | 1.47 | 1.79 | 19/19 | 1.4 s |
+| Kokoro v0.19 int8 | 1.13.8 | 4 | 1.33 | 1.45 | 19/19 | 1.5 s |
+| Piper lessac medium | 1.13.8 | 1 | 0.14 | 0.16 | 0/19 | 0.8 s |
+| **Piper lessac medium** | **1.13.8** | **2** | **0.13** | **0.14** | **0/19** | **0.8 s** |
+| Piper lessac medium | 1.13.8 | 4 | 1.28 | 1.91 | 19/19 | 1.8 s |
+| Piper, Kokoro v0.19 | 2.0.3 | any | empty audio | | | |
+
+- **Kokoro fails the gate** in every configuration (RTF ≥ 1.19, about 2× the limit): it can't keep up with playback, and a disk cache (step 7) would only help with synthesis done ahead while idle, not for continuous listening.
+- **Piper passes by a wide margin** (RTF 0.13 at 2 threads, so the first audio of a 400-character sentence takes 3.2 s while the sentence before plays for 15 s); with the k = 3 prefetch window no sentence waits.
+- **Size per model** (uncompressed, on top of the ~24 MB arm64 `.so`): Piper 61 MB model + 18 MB `espeak-ng-data` (100+ languages; English alone is ~1–2 MB); Kokoro v1.0 109 MB model + 27 MB voices + 6 MB lexicon (+18 MB espeak-ng-data with 1.13.8).
+
+- **Listening:** the owner compared the three models with "Ascultă" (the same sentence: Piper 6.7 s, Kokoro v0.19 7.7 s, Kokoro v1.0 8.6 s of audio). The American female voices (Piper lessac, `af_*`) sound alike at first; the difference is intonation. Not tried: Kitten mini v0.8 (67 MB) and Supertonic 3 int8 (129 MB), newer on-device models of the same library, kept as an option if Piper tires over hours.
+- **Kokoro ahead of playback:** with RTF r > 1, playing T minutes without a gap needs a lead of (r − 1) × T (r = 1.2: 6 min for a 30-minute chapter, ~5.5 h for a 27-hour book), and playback at 1.5× multiplies r by 1.5.
+- **Cleanup in this step:** the AAR default is now 1.13.8 (script and Gradle); Kokoro v0.19 left the fetch script, the spike and the phone.
+
+
 ### M6b – Engine
 
-#### 3. Native neural engine
-- `Speaker` extracted from `SpeechEngine`, with no change in behaviour; then `ModelHost`, `SynthQueue`, `PcmPlayer`, `NeuralEngine`, the routing in `AbookTtsModule` and the spec changes (Codegen, native build). The spike code goes.
+#### 3. Native neural engine (Piper and Kokoro, live)
+- `Speaker` extracted from `SpeechEngine`, with no change in behaviour; then `ModelHost` (one model loaded at a time, `numThreads` 2), `SynthQueue`, `PcmPlayer`, `NeuralEngine`, the routing in `AbookTtsModule` and the spec changes (Codegen, native build). Both models are listed (`neural:piper:lessac`, `neural:kokoro:<speaker>`). The JNI callback is a named class, with an R8 keep rule (step 2). The spike code goes.
+- Explain the ~1 GB PSS seen in the spike before going further (step 2).
 - **Tests:** `createNativeTtsEngine` maps `kind`, `model` and `waitedMs`; `__tests__/native` guards `noCompress` for `onnx` and `bin`.
-- **Device:** start and done once per sentence; nothing after `stop`.
+- **Device:** start and done once per sentence for both models; nothing after `stop`.
 
 #### 4. Prefetch from the session
 - `TtsEngine.prefetch`; `FakeTtsEngine` records the windows; the session sends them.
@@ -109,52 +156,69 @@ Each step ends with a green `npm run check` and a separate commit; its section i
 - **Device:** 0.75 / 1.0 / 1.5 / 2.0 by ear; pitch 0.8–1.2.
 
 #### 6. Fallback
-- `lagMonitor`, `voiceFallback` in the snapshot and in `playerView`, the `Snackbar`, `ro.json` keys.
+- `lagMonitor` (Piper), `voiceFallback` in the snapshot and in `playerView`, the `Snackbar`, `ro.json` keys. A Kokoro voice never falls back for being slow: it waits for preparation (step 7); it falls back only on a `model` error.
 - **Tests:** model error on the first sentence; "behind" after N sentences; the first sentence after a seek not counted; no system voice → `voice` error; a fallback mid-chapter repeats no sentence.
 
-### M6c – Shipping
+### M6c – Kokoro prepared ahead
 
-#### 7. Disk cache *(only if step 2 requires it)*
-- The next chapter synthesized in the background, compressed, size-capped, removed through `BookRelease`. Otherwise: "skipped, not needed (RTF …)".
+#### 7. Disk cache and background preparation *(required, decision 17)*
+- Native: a preparation worker in the playback service synthesizes a chapter's sentences in order and encodes them (AAC through `MediaCodec`, offline) into `files/audio/<bookId>/<model>-<speaker>/` with an index of sentence offsets. Keyed by model, speaker and the text's hash; independent of speed and pitch (decision 4).
+- `NeuralEngine` plays a prepared sentence from the cache when it is there; Kokoro never synthesizes a missing sentence live while playing.
+- Session: while a chapter plays with Kokoro, the next one is queued for preparation. Play waits until the prepared lead covers the rest of the chapter at the measured RTF and the current speed, and the player shows "Se pregătește… X din Y min". An underrun pauses with the same notice instead of leaving a gap.
+- "Pregătește toată cartea" on the book screen, run only while charging (stops when unplugged, resumes when plugged in).
+- Size cap (setting, default 1 GB) with least-recently-played eviction; removed through `BookRelease` on delete or restart.
+- **Tests:** lead and wait (pure); queueing the next chapter; eviction; `BookRelease` removes the audio; an underrun pauses without skipping a sentence.
+- **Device:** prepare a chapter of *The Clean Coder* with Kokoro and play it through; unplugging stops "toată cartea".
 
-#### 8. APK
-- Release `ndk.abiFilters 'arm64-v8a'` (debug keeps `x86_64`); model assets checked at build time; release APK size before and after; licence notices (sherpa-onnx, Kokoro or Piper, the espeak-ng GPL-3 note) in an asset file.
+#### 8. Voice settings (engine, voice, speed, pitch) *(decision 18, pulled forward from M7)*
+- `features/settings`: "Motor" (Piper · direct, Kokoro · pregătit, Vocea sistemului), the voice of that engine (Kokoro's American speakers, the system's `en-US` voices), speed and pitch sliders with a 500 ms debounce, "Ascultă o mostră" with the chosen engine.
+- Player: speed as now, and a voice sheet that changes the same settings (no per-book voice); a change restarts the current sentence (M5).
+- `Voice.kind` groups the list ("Voce naturală", "Voci de sistem"); a saved voice that is missing falls back as in M5.
+- **Tests:** the settings slice and thunks; the debounce; the voice sheet; a saved Kokoro voice kept, a missing one falling back.
+
+#### 9. APK
+- Release `ndk.abiFilters 'arm64-v8a'` (debug keeps `x86_64`); Piper and Kokoro v1.0 assets with one shared `espeak-ng-data` trimmed to English; assets checked at build time; release APK size before and after; licence notices (sherpa-onnx, Piper, Kokoro, the espeak-ng GPL-3 note) in an asset file.
 - **Tests:** `__tests__/native` guards the release ABI filter and the gitignored model folder.
 
 ### M6d – Closing
 
-#### 9. Phone verification
+#### 10. Phone verification
 Only with Book-PDF, on the owner's phone:
-- 30 minutes with the screen off on the neural voice, across chapters, at 0.75–2.0, with no audible gap; memory after 30 minutes.
-- Ten quick taps; Pause / Play from the notification; a phone call.
+- Piper: 30 minutes with the screen off, across chapters, at 0.75–2.0, with no audible gap; memory after 30 minutes.
+- Kokoro: a prepared chapter plays through with no gap; preparation of the next one runs during playback; "toată cartea" while charging.
+- Ten quick taps; Pause / Play from the notification; a phone call; engine and voice changed from Settings and from the player.
 - Model assets removed from a debug build → the notice and the system voice.
 
-#### 10. Closing
-- `modular-architecture` §10 checklist, summary of units, `PLAN.md` (M6 ✅, risks), `CLAUDE.md` (M6 pitfalls, `npm run tts:model`).
+#### 11. Closing
+- `modular-architecture` §10 checklist, summary of units, `PLAN.md` (M6 ✅, M7 without the voice section, risks), `CLAUDE.md` (M6 pitfalls, `npm run tts:model`).
 
 ## Reused
 
-`AbookTtsModule`, `SpeechEngine.Listener`, `SpeechFocus`, `PlaybackService`, `PlaybackNotification`, `SPEECH_AUDIO`, `createNativeTtsEngine`, `FakeTtsEngine`, `pickVoice`, `speakSentence` and the session's token, `BookRelease` (only with step 7), `Snackbar`, `playerView`, `TtsDebugScreen` / `useTtsProbe`, `BookRepository.getChapter`.
+`AbookTtsModule`, `SpeechEngine.Listener`, `SpeechFocus`, `PlaybackService`, `PlaybackNotification`, `SPEECH_AUDIO`, `createNativeTtsEngine`, `FakeTtsEngine`, `pickVoice`, `speakSentence` and the session's token, `BookRelease`, `Snackbar`, `playerView`, `SettingsRepository` (`voiceId`, `rate`, `pitch` already stored), `Slider`, `Select`, `MenuSheet`, `TtsDebugScreen` / `useTtsProbe`, `BookRepository.getChapter`.
 
 ## Risks
 
 | Risk | Step | Plan B |
 | --- | --- | --- |
-| Kokoro too slow on the phone | 2 | Piper; then the system voice; disk cache only if a model is close to the limit |
-| APK grows by ~100–180 MB | 2, 8 | release `arm64-v8a` only; Piper (~60 MB) |
-| sherpa-onnx with RN 0.88 / Gradle 9 / NDK, 16 KB alignment | 2 | vendored AAR; JNI built from source |
-| sherpa-onnx AAR not on Maven | 2 | `android/app/libs` with a SHA-256 check |
+| ~~Kokoro too slow on the phone~~ | 2 | happened (RTF ≥ 1.19): Kokoro is prepared ahead (step 7), Piper is read live |
+| APK grows by ~200–250 MB (both models) | 9 | release `arm64-v8a` only; `espeak-ng-data` trimmed to English; drop Kokoro if it matters more |
+| sherpa-onnx with RN 0.88 / Gradle 9 / NDK, 16 KB alignment | 2 | ✅ both 1.13.8 and 2.0.3 aligned |
+| sherpa-onnx AAR not on Maven | 2 | ✅ fetched with its SHA-256 by `npm run tts:model` |
+| 1.13.8 gets no more fixes (2.x dropped espeak-ng) | 3 | pinned and checked; Kokoro alone runs on 2.x if Piper is ever dropped |
+| Kokoro preparation drains the battery or heats the phone | 7, 10 | "toată cartea" only while charging; the next chapter only while playing |
+| Audio cache fills the storage | 7 | size cap with eviction; "Șterge audio generat" (M7 storage section) |
 | Synthesis can't be stopped mid-sentence | 3 | the generate callback's stop return; otherwise let it end and drop the result |
 | Sentences over Kokoro's token limit | 3 | split at commas inside the native engine; one utterance for JS |
-| Model memory on low-RAM phones | 3, 9 | release on `onTrimMemory`; fallback to the system voice |
+| Model memory (~1 GB PSS seen in the spike) | 3, 10 | explain it in step 3; release on `onTrimMemory`; fallback to the system voice |
 | Pitch without a knob in Kokoro | 5 | `PlaybackParams.setPitch` |
-| `npm run emu` doesn't reach the phone | 2 | plain `adb -d install` / `adb -d`, written down in step 2 |
 | espeak-ng (GPL-3) | M8 | personal use only, or a licence review |
 
 ## Definition of done – M6
 
-- [ ] On the owner's phone, a Book-PDF book plays for 30 minutes with the screen off on the neural voice, with no audible gap between sentences, at speeds 0.75–2.0.
+- [ ] On the owner's phone, a Book-PDF book plays for 30 minutes with the screen off on Piper, with no audible gap between sentences, at speeds 0.75–2.0.
+- [ ] With Kokoro, a prepared chapter plays with no gap, the next chapter is prepared during playback, and the player shows how much is ready.
+- [ ] Engine, voice, speed and pitch are set in Settings and changed from the player.
 - [ ] With the model missing or failing, playback falls back to the system voice and shows a notice.
 - [ ] No sentence is skipped or doubled with prefetch on quick taps (Jest and phone).
-- [ ] No model file in git; release is `arm64-v8a` only; the APK size is recorded.
+- [ ] No model or audio file in git; release is `arm64-v8a` only; the APK size is recorded.
 - [ ] No circular or internal cross-feature imports; `npm run check` green; one commit per step.

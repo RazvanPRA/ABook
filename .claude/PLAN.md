@@ -132,13 +132,15 @@ Steps, decisions and findings: `.claude/plans/M5-player.md` (branch `m5-player`)
 **On the emulator:** only the PDFs from `C:\ModDeInvatare\Book-PDF` (sample PDFs: M3 plan). Books are read only in `en-US` (owner's decision, 2026-11-24).
 **Done when:** after the app is killed, playback resumes at the same sentence.
 
-## M6 – Neural voice: Kokoro  *(new; owner's decision, 2026-11-30; `tts-playback-engine` skill)*
+## M6 – Neural voice: Piper and Kokoro  *(new; owner's decision, 2026-11-30; `tts-playback-engine` skill)*
 
 Steps, decisions and findings: `.claude/plans/M6-neural-voice.md` (branch `m6-voce-neurala`, written at step 1).
 
-**Goal:** a natural, human-sounding English voice that still runs fully offline. **Kokoro-82M** (int8) is the target and **Piper** (`en_US-lessac-medium`) is plan B, both through **sherpa-onnx**. The system voice (`AbookTts` over `TextToSpeech`) stays as the fallback.
+**Goal:** a natural, human-sounding English voice that still runs fully offline, through **sherpa-onnx**. The system voice (`AbookTts` over `TextToSpeech`) stays as the fallback.
 
-**Decisions:**
+**After the spike (step 2, owner, 2026-11-30):** on the Pixel 8 Pro, Kokoro v1.0 int8 synthesizes slower than speech (RTF ≥ 1.19) and Piper far faster (0.13). The owner keeps **both**: **Piper read live** and **Kokoro v1.0 prepared ahead** into a disk cache (the next chapter while one plays, the whole book while charging). **sherpa-onnx 1.13.8** is pinned, because 2.x dropped espeak-ng, which Piper needs. The engine, voice, speed and pitch are set in Settings and changed from the player, which pulls M7's voice section into M6. The plan's decisions below are the starting point; where they differ, the M6 plan (decisions 15–19) wins.
+
+**Decisions (from planning):**
 - **On the device only.** Cloud voices (ElevenLabs and similar) are rejected for four reasons: the app is offline and release builds have no `INTERNET` permission; there is no backend, so an API key would ship inside the APK; they cost about $50–120 for each large book; and they would send copyrighted text to a third party.
 - **Kokoro runs inside the existing `AbookTts`** through sherpa-onnx's official Android library (Kotlin/JNI), not a third-party RN wrapper. It reuses `PlaybackService`, `SpeechFocus` and the notification; only the source of the audio changes (synthesis → `AudioTrack`).
 - **The session's contract doesn't change:** still one sentence per utterance with a generation token, and `onStart` / `onDone` / `onError` stay as they are. Neural voices are listed by `listVoices('en-US')` next to the system voices, with their own id prefix. `TtsEngine` gains `prefetch(sentences)`, which the system engine ignores: the native side synthesizes the next *k* sentences while the current one plays. The highlight stays exact.
@@ -150,27 +152,27 @@ Steps, decisions and findings: `.claude/plans/M6-neural-voice.md` (branch `m6-vo
 - **Hardware:** the owner's real Android phone over USB, for the spike and the final checks. The emulator only proves that it works; it can't measure speed.
 
 **Steps (outline):**
-1. Branch, plan, and an update of `PROMPT.md` and the `tts-playback-engine` skill.
-2. **Spike** (`abook://dev/tts`): Kokoro and Piper on sentences from Book-PDF, on the phone. Measure the real-time factor (RTF), time to first audio, memory and APK size. **Gate:** Kokoro RTF ≤ ~0.6 (speech at least 1.5–2× faster than real time) → Kokoro; otherwise Piper; if both fail, stop here and keep the system voice.
-3. Native neural engine in `AbookTts`: model loaded off the main thread, synthesis queue, `AudioTrack`, the same events.
+1. ✅ Branch, plan, and an update of `PROMPT.md` and the `tts-playback-engine` skill.
+2. ✅ **Spike** (`abook://dev/tts`): Kokoro and Piper on sentences from Book-PDF, on the phone. Gate result: Piper live + Kokoro prepared ahead (above).
+3. Native neural engine in `AbookTts` for both models: model loaded off the main thread, synthesis queue, `AudioTrack`, the same events.
 4. `prefetch` from the session; cancelled by the generation token on skips and quick taps.
 5. Speed and pitch through `PlaybackParams`; audio focus, the service and the notification unchanged.
 6. Fallback to the system voice, with states and a notice.
-7. *(Only if the spike requires it)* disk cache for the next chapter.
-8. APK: model assets, `abiFilters`, size check, licence notices.
-9. Phone verification, then closing.
+7. Disk cache and background preparation for Kokoro (required).
+8. Voice settings: engine, voice, speed, pitch, sample; quick changes from the player.
+9. APK: model assets, `abiFilters`, size check, licence notices.
+10. Phone verification, then 11. closing.
 
-**Tests:** with `FakeTtsEngine`: the `prefetch` contract, cancellation by the generation token, fallback when the model fails or falls behind, no sentence skipped or doubled.
+**Tests:** with `FakeTtsEngine`: the `prefetch` contract, cancellation by the generation token, fallback when the model fails or falls behind, no sentence skipped or doubled; Kokoro's lead, wait and cache eviction; the voice settings.
 **On the device:** only the PDFs from `C:\ModDeInvatare\Book-PDF`, on the owner's phone.
-**Done when:** on the owner's phone, a Book-PDF book plays for 30 minutes with the screen off on the neural voice, with no audible gap between sentences, at speeds 0.75–2.0; and playback falls back to the system voice when the model is missing.
+**Done when:** on the owner's phone, a Book-PDF book plays for 30 minutes with the screen off on Piper, with no audible gap between sentences, at speeds 0.75–2.0; a prepared Kokoro chapter plays with no gap; the engine and voice are chosen in Settings; and playback falls back to the system voice when the model is missing.
 
 ## M7 – Settings, storage and backup  *(step 9)*
 
-- `features/settings`: voice select, speed and pitch sliders, "Ascultă o mostră" (Play a sample), toggles (highlight, headers, background), text size, with a 500 ms debounce.
-- **Voice select in two groups:** "Voce naturală" (the M6 neural voices, the default) and "Voci de sistem". The sample plays with the chosen engine. Pitch and speed apply to both engines (M6, `PlaybackParams`).
-- Storage section: PDF bar (from FS) vs AsyncStorage (estimate), deleting the extracted text. The voice model is shown as a fixed size. **If M6 built the disk cache,** the audio cache appears here too, with its limit and "Șterge audio generat" (Delete generated audio).
+- `features/settings`: toggles (highlight, headers, background) and text size, with a 500 ms debounce. **The voice section (engine, voice, speed, pitch, "Ascultă o mostră") moved to M6 step 8.**
+- Storage section: PDF bar (from FS) vs AsyncStorage (estimate), deleting the extracted text. The voice model is shown as a fixed size. The audio cache of Kokoro (M6 step 7) appears here too, with its limit and "Șterge audio generat" (Delete generated audio).
 - Backup: JSON export `{ schemaVersion, exportedAt, entries }` via `react-native-share`; import with full validation and migration before a single `multiSet`. A restored `voiceId` that doesn't exist on the device (for example, a neural voice on an older build) falls back as in M5.
-- The voice select lists English voices only (`en-US`, M5 decision 5). The "no English voice" state shows only when there is no neural voice **and** no system voice.
+- (M6 step 8) The voice select lists English voices only (`en-US`, M5 decision 5). The "no English voice" state shows only when there is no neural voice **and** no system voice.
 
 **Tests:** backup round-trip, invalid backup rejected without any write, debounce, a voice id from either engine kept or falling back.
 **Done when:** a backup re-imported on a clean install restores the library, progress and the chosen voice.
@@ -210,8 +212,8 @@ Steps, decisions and findings: `.claude/plans/M6-neural-voice.md` (branch `m6-vo
 | Rounded, animated sentence highlight in nested `Text` (Fabric, Android) | **M5 step 10:** animated nested text costs 57 ms a frame (17 ms plain), so plain styles; revisit in M8 | overlay from `onTextLayout`, or no transition |
 | Foreground service refused (Android 12+), or events lost with the screen off | **Checked in M5:** 15 min with the screen off, no gap, with a partial wake lock | start only from the foreground; partial wake lock |
 | Tab labels in the mockups: Bibliotecă / **Ascultă** / Setări (not "Player") | M0 (`ro.json`) | — |
-| Kokoro too slow on the owner's phone (synthesis behind playback, audible gaps) | **M6 step 2**, spike on the phone (RTF gate ≤ ~0.6) | Piper (`en_US-lessac-medium`); if that fails too, the system voice; a disk cache of the next chapter only if a model is close to the limit |
-| The APK grows by ~100–180 MB (Kokoro int8 + ONNX Runtime) | M6 step 8 | release `arm64-v8a` only; Piper (~60 MB) if the size matters more than the quality |
-| sherpa-onnx native libraries with RN 0.88 / Gradle 9 / NDK, and 16 KB page alignment (Android 15+) | M6 step 2 | a recent sherpa-onnx AAR built with 16 KB alignment; build its JNI from source |
+| ~~Kokoro too slow on the owner's phone~~ | M6 step 2 | **happened** (RTF ≥ 1.19 on a Pixel 8 Pro): Piper read live, Kokoro prepared ahead into a disk cache (M6 step 7) |
+| The APK grows by ~200–250 MB (Piper + Kokoro v1.0 + ONNX Runtime) | M6 step 9 | release `arm64-v8a` only; `espeak-ng-data` trimmed to English; drop Kokoro if size matters more |
+| sherpa-onnx native libraries with RN 0.88 / Gradle 9 / NDK, 16 KB page alignment; 1.13.8 (pinned for espeak-ng) gets no more fixes | M6 step 2 ✅ (aligned, builds) | Kokoro alone runs on 2.x if Piper is ever dropped |
 | espeak-ng (GPL-3), used by Kokoro and Piper for pronunciation | M8, before any store release | personal use only, or a licence review |
 | Pitch without a native knob in Kokoro | M6 step 5 | `PlaybackParams.setPitch` on `AudioTrack` |
