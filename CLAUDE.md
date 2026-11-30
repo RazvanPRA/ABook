@@ -1,6 +1,6 @@
 # ABook – Audiobook PDF
 
-A React Native app (strict TypeScript) that imports a PDF from the phone, extracts its text locally and reads it aloud with the system TTS, sentence by sentence. **Frontend only, fully offline, UI in Romanian.**
+A React Native app (strict TypeScript) that imports a PDF from the phone, extracts its text locally and reads it aloud with the system TTS, sentence by sentence. **Frontend only, fully offline, UI in Romanian, books read only in English (`en-US`).**
 
 ## Sources of truth (read them before writing code)
 
@@ -29,6 +29,7 @@ npm run emu:rebuild    # forced build + cleared Metro cache
 npx react-native-asset # after adding a font to assets/fonts
 npm run pdf:webview    # regenerate the PDF WebView page (also on postinstall and in check)
 npm run dev:pdfs -- --push [--samples]  # test PDFs → .dev-pdfs/ → the app's files/dev-pdfs (abook://dev/pdf)
+# abook://dev/tts (__DEV__): the device's voices and the events of a spoken sentence
 ```
 
 The PDF WebView page (`src/services/pdf/webview/generated/`, 2.4 MB, gitignored) is generated from `src/services/pdf/webview/page` + `pdfjs-dist` by `scripts/build-pdf-webview.js`. Metro, tsc and Jest need it; a test fails when it is stale.
@@ -119,3 +120,16 @@ Branches: `main` ← `dev` ← `m<N>-<name>` (for example `m0-fundatie`, `m0-sch
 - **Clipped labels on Android (RN 0.88):** a one-line text next to an icon can lose its last word from the second time it is shown. `Button` adds a no-break space; check other such rows by opening the screen twice.
 - **FlashList 2 in Jest** needs `@shopify/flash-list/jestSetup` (in `jest.setup.js`). Screen tests over the real repositories live in `app/__tests__` with `fakeApp`.
 - **`uiautomator dump`** also lists views hidden from TalkBack.
+
+## Pitfalls found in M5
+
+- **`AbookTts` is our own TurboModule:** Codegen from `specs/` (`codegenConfig` in `package.json`, `AbookSpecs`), Kotlin in `android/…/com/abook/tts`, registered in `MainApplication`. A spec change needs a native build. iOS (`ios/ABook/Tts/AbookTts.mm`) has never been compiled.
+- **Without a voice of the language, Google TTS still reports start and done** and says nothing useful. The session never speaks before `pickVoice` found one. The emulator image has English voices only.
+- **JS timers stop in the background on Android.** Nothing of the player may rely on `setTimeout` there: sleep timer and progress throttle compare `Date.now()` at sentence boundaries.
+- **The player lives in a runtime per store** (`features/player/state/runtime.ts`). Android can create the screen, and so a new store, in the same process: `createPlayerListeners` calls `takeOver`, which disposes the old player. Don't add a second owner of the voice.
+- **Progress writer:** a write loop that can finish synchronously must not be stored after it ran (`running ??= …`); this once stopped every save after a background flush.
+- **Deleting or restarting a book** goes through `BookRelease` (`services/bookRelease`): the player stops and drains its write before the keys are removed.
+- **Nested `Animated.Text` lays the paragraph out at each frame** (57 ms per frame): the highlight is a plain style.
+- **Jest:** Gesture Handler 3 needs `disableRootViewCheck`; the Reanimated mock needs `useEvent` and `setGestureState`; `useSharedValue` keeps its object between renders.
+- **Emulator checks:** the AsyncStorage database can be read with `adb exec-out run-as com.abook cat databases/AsyncStorage-wal`; `abook://dev/storage` counts keys. Don't touch the emulator during a timed run (a volume key once paused one), and don't edit sources while one runs (Fast Refresh may reload the app).
+- **`npm run emu` from a tool call never returns** (Metro keeps its pipe): start it with `Start-Process` and read `android/build/run-android/`.

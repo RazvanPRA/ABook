@@ -22,7 +22,7 @@ Applies together with `modular-architecture` and `audiobook-storage`.
 - A rate or voice change restarts the current sentence with the new settings.
 - Sleep timer: 15 min, 30 min or end of chapter. On expiry, stop at the end of the current sentence.
 - Errors: retry the same sentence once, then go to `error` with a retry action.
-- Voice fallback: if the saved voice is missing, use the first `ro-RO` voice and notify. If there is none, explain how to install one from system settings.
+- Voice: books are read only in `en-US` (M5). If the saved voice is missing, use the first `en-US` voice and notify. If there is none, explain how to install one from system settings. Never speak without a picked voice: an engine without one of the language still reports start and done.
 
 ## Data loading
 

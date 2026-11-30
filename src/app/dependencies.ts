@@ -13,7 +13,14 @@ import {
   type PdfTextExtractor,
   type WebViewTransport,
 } from '@/services/pdf';
+import { createBookRelease, type BookRelease } from '@/services/bookRelease';
 import { createDocumentsPdfPicker, type PdfPicker } from '@/services/picker';
+import {
+  createNativePlaybackNotifier,
+  createNativeTtsEngine,
+  type PlaybackNotifier,
+  type TtsEngine,
+} from '@/services/tts';
 import {
   createAsyncStorageKeyValueStore,
   createReactNativeFsFileStore,
@@ -27,6 +34,9 @@ import {
 export interface FeatureDependencies extends AppDependencies {
   pdfExtractor: PdfTextExtractor;
   pdfPicker: PdfPicker;
+  ttsEngine: TtsEngine;
+  playbackNotifier: PlaybackNotifier;
+  bookRelease: BookRelease;
 }
 
 /** Everything the app wires: what features get plus what only `app/` uses. */
@@ -57,6 +67,9 @@ export const createAppServices = (
         stores.files.readBase64(path, offset, length),
     }),
     pdfPicker: createDocumentsPdfPicker(),
+    ttsEngine: createNativeTtsEngine(),
+    playbackNotifier: createNativePlaybackNotifier(),
+    bookRelease: createBookRelease(),
     stores,
     pdfTransport,
   };
@@ -77,10 +90,16 @@ export const featureDependencies = ({
   settingsRepository,
   pdfExtractor,
   pdfPicker,
+  ttsEngine,
+  playbackNotifier,
+  bookRelease,
 }: AppServices): FeatureDependencies => ({
   bookRepository,
   progressRepository,
   settingsRepository,
   pdfExtractor,
   pdfPicker,
+  ttsEngine,
+  playbackNotifier,
+  bookRelease,
 });
