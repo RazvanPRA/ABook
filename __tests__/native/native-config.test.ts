@@ -21,6 +21,14 @@ it('MainActivity keeps a link that arrives while JS is loading', () => {
   expect(activity).toMatch(/onNewIntent[^}]*setIntent\(intent\)/);
 });
 
+it('MainActivity turns the perf markers on only from the abookPerf extra (App prop perf)', () => {
+  const activity = read('android/app/src/main/java/com/abook/MainActivity.kt');
+  expect(activity).toMatch(/override fun getLaunchOptions\(\)/);
+  expect(activity).toContain('const val PERF_EXTRA = "abookPerf"');
+  expect(activity).toContain('const val PERF_PROP = "perf"');
+  expect(activity).toContain('getBooleanExtra(PERF_EXTRA, false)');
+});
+
 describe('Android manifests', () => {
   const main = read('android/app/src/main/AndroidManifest.xml');
   const release = read('android/app/src/release/AndroidManifest.xml');

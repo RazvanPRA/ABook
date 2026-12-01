@@ -30,6 +30,7 @@ npx react-native-asset # after adding a font to assets/fonts
 npm run pdf:webview    # regenerate the PDF WebView page (also on postinstall and in check)
 npm run dev:pdfs -- --push [--samples]  # test PDFs → .dev-pdfs/ → the app's files/dev-pdfs (abook://dev/pdf)
 # abook://dev/tts (__DEV__): the device's voices and the events of a spoken sentence
+npm run perf -- launch|startup|scroll|memory|battery [--serial X] [--label Y]  # M8 measurements → android/build/perf/ (AbookPerf markers: am start --ez abookPerf true)
 npm run tts:model      # sherpa-onnx AAR + Piper/Kokoro models (pinned SHA-256) → gitignored assets; needed before any native build
 ```
 

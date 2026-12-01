@@ -42,5 +42,19 @@ class MainActivity : ReactActivity() {
    * which allows you to enable New Architecture with a single boolean flags [fabricEnabled]
    */
   override fun createReactActivityDelegate(): ReactActivityDelegate =
-      DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled)
+      object : DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled) {
+        /**
+         * M8 measurements: `am start … --ez abookPerf true` turns on the `AbookPerf` logcat
+         * markers (the `perf` prop of `App`). Off for every normal launch, release included.
+         */
+        override fun getLaunchOptions(): Bundle =
+            Bundle().apply {
+              putBoolean(PERF_PROP, this@MainActivity.intent?.getBooleanExtra(PERF_EXTRA, false) == true)
+            }
+      }
+
+  private companion object {
+    const val PERF_EXTRA = "abookPerf"
+    const val PERF_PROP = "perf"
+  }
 }

@@ -2,11 +2,14 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { getAppServices, type AppServices } from './dependencies';
 import { AppSession } from './AppSession';
 import { usePendingLink } from './navigation';
+import { usePerfLaunch } from './perf/usePerfLaunch';
 import { AppProviders } from './providers/AppProviders';
 
 export interface AppProps {
   /** Injected in tests; the real storage-backed services otherwise. */
   services?: AppServices;
+  /** Measurement markers on (an initial prop from MainActivity, M8). */
+  perf?: boolean;
 }
 
 /**
@@ -15,7 +18,8 @@ export interface AppProps {
  * 17). Everything that follows the stored data (store, boot, navigator) lives in `AppSession`, made
  * again after a backup is restored (M7 decision 9): `generation` is its key.
  */
-export function App({ services: given }: AppProps) {
+export function App({ services: given, perf = false }: AppProps) {
+  usePerfLaunch(perf);
   const [services] = useState(() => given ?? getAppServices());
   const [generation, setGeneration] = useState(0);
   const restart = useCallback(() => setGeneration(count => count + 1), []);
