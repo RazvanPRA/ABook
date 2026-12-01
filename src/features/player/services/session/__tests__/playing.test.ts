@@ -232,7 +232,13 @@ describe('settings', () => {
 
   it('a voice change picks again', async () => {
     const setup = setupSession();
-    const other = { id: 'ro-2', name: '', language: 'ro-RO', quality: 1 };
+    const other = {
+      id: 'ro-2',
+      name: '',
+      language: 'ro-RO',
+      quality: 1,
+      kind: 'system' as const,
+    };
     setup.engine.voices.push(other);
     await setup.start();
     setup.settings.voiceId = 'ro-2';

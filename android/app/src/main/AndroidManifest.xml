@@ -11,6 +11,8 @@
   <!-- The player's foreground service (com.abook.tts.PlaybackService) -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+  <!-- Preparing a whole book with a neural voice while charging (com.abook.tts.neural.PrepareService) -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
 
@@ -57,5 +59,16 @@
       android:exported="false"
       android:foregroundServiceType="mediaPlayback"
       android:stopWithTask="false" />
+
+    <!-- specialUse: no other type fits on-device synthesis, and it has no daily time limit
+         (dataSync and mediaProcessing stop after 6 h; a long book needs more than a day of it) -->
+    <service
+      android:name=".tts.neural.PrepareService"
+      android:exported="false"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Offline speech synthesis of the user own book while charging" />
+    </service>
   </application>
 </manifest>

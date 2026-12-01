@@ -3,7 +3,12 @@ import { useSelector } from 'react-redux';
 import { toChapterIndex, toSentenceIndex } from '@/shared/domain';
 import type { PlayerRootState } from '../state/playerSlice';
 import { playerView } from '../services/playerView';
-import { selectIsOpening, selectSession } from '../state/selectors';
+import {
+  selectIsOpening,
+  selectPreparing,
+  selectSession,
+  selectVoiceNotice,
+} from '../state/selectors';
 import {
   acknowledgeVoice,
   openVoiceSettings,
@@ -22,7 +27,8 @@ export function usePlaybackSession() {
     playerView(selectSession(state), opening),
   );
   const bookId = useSelector(selectSession).bookId;
-  const voiceReplaced = useSelector(selectSession).voiceReplaced;
+  const voiceNotice = useSelector(selectVoiceNotice);
+  const preparing = useSelector(selectPreparing);
   const actions = useMemo(
     () => ({
       read: (chapter: number, sentence: number) =>
@@ -40,7 +46,7 @@ export function usePlaybackSession() {
     }),
     [dispatch],
   );
-  return { view, bookId, voiceReplaced, actions };
+  return { view, bookId, voiceNotice, preparing, actions };
 }
 
 export type PlayerActions = ReturnType<typeof usePlaybackSession>['actions'];

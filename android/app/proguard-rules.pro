@@ -8,3 +8,8 @@
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
 # Add any project specific keep options here:
+
+# The neural voice (M6): sherpa-onnx's JNI finds its Kotlin classes and fields by name, and calls
+# `invoke([F)Ljava/lang/Integer;` on the generate callback.
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+-keep class com.abook.tts.neural.SynthCallback { *; }

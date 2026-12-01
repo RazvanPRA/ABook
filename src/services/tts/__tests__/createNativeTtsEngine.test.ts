@@ -1,5 +1,6 @@
 import type {
   PlaybackCommandEvent,
+  PrepareEvent,
   Spec,
   UtteranceEvent,
 } from '../../../../specs/NativeAbookTts';
@@ -9,9 +10,20 @@ import { TtsError } from '../types';
 function setup() {
   let emit: (event: UtteranceEvent) => void = () => {};
   let emitCommand: (event: PlaybackCommandEvent) => void = () => {};
+  let emitPrepare: (event: PrepareEvent) => void = () => {};
+  const removeSubscription = jest.fn();
   const native = {
     getVoices: jest.fn<ReturnType<Spec['getVoices']>, []>(async () => []),
     speak: jest.fn<void, Parameters<Spec['speak']>>(),
+    prefetch: jest.fn<void, Parameters<Spec['prefetch']>>(),
+    prepare: jest.fn<void, Parameters<Spec['prepare']>>(),
+    cancelWholeBook: jest.fn(),
+    warmUp: jest.fn((_voiceId: string) => {}),
+    removePrepared: jest.fn(async (_bookId: string) => {}),
+    onPrepare: ((handler: (event: PrepareEvent) => void) => {
+      emitPrepare = handler;
+      return { remove: removeSubscription };
+    }) as Spec['onPrepare'],
     stop: jest.fn(async () => {}),
     isSpeaking: jest.fn(async () => true),
     openSettings: jest.fn(async () => {}),
@@ -42,7 +54,10 @@ function setup() {
     engine,
     speak,
     command: (type: string) => emitCommand({ type }),
-    emit: (id: string, type: string, code = '') => emit({ id, type, code }),
+    prepared: (event: PrepareEvent) => emitPrepare(event),
+    removeSubscription,
+    emit: (id: string, type: string, code = '', waitedMs = 0) =>
+      emit({ id, type, code, waitedMs }),
   };
 }
 
@@ -58,15 +73,27 @@ describe('speaking', () => {
       language: 'ro-RO',
       rate: 1.25,
       pitch: 1,
+      bookId: null,
     });
     expect(second.id).not.toBe(first.id);
+  });
+
+  it('hands the sentences to prepare to the native side', () => {
+    const { native, engine } = setup();
+    const texts = ['Doi.', 'Trei.'];
+    engine.prefetch({ voiceId: 'neural:piper:lessac', texts });
+    expect(native.prefetch).toHaveBeenCalledWith({
+      voiceId: 'neural:piper:lessac',
+      texts,
+    });
+    expect(native.prefetch.mock.calls[0]?.[0].texts).not.toBe(texts);
   });
 
   it('routes start and done to the current utterance', () => {
     const { speak, emit } = setup();
     const calls = speak('Unu.');
-    emit(calls.id, 'start');
-    expect(calls.onStart).toHaveBeenCalledTimes(1);
+    emit(calls.id, 'start', '', 640);
+    expect(calls.onStart).toHaveBeenCalledWith({ waitedMs: 640 });
     expect(calls.onDone).not.toHaveBeenCalled();
     emit(calls.id, 'done');
     expect(calls.onDone).toHaveBeenCalledTimes(1);
@@ -113,6 +140,7 @@ describe('speaking', () => {
     ['engine', 'engine'],
     ['language', 'language'],
     ['synthesis', 'synthesis'],
+    ['model', 'model'],
     ['something-new', 'synthesis'],
   ])('maps the native error %s to %s', (native, code) => {
     const { speak, emit } = setup();
@@ -132,6 +160,7 @@ describe('voices', () => {
     quality: 300,
     network: false,
     installed: true,
+    kind: 'system',
     ...extra,
   });
 
@@ -146,6 +175,22 @@ describe('voices', () => {
     ]);
     const ids = (await engine.listVoices()).map(({ id }) => id);
     expect(ids).toEqual(['best', 'a', 'b']);
+  });
+
+  it('tells neural voices from system ones (an unknown kind is a system voice)', async () => {
+    const { engine, native } = setup();
+    native.getVoices.mockResolvedValue([
+      voice('neural:piper:lessac', { kind: 'neural', quality: 1000 }),
+      voice('en-us-x-iol-local'),
+      voice('odd', { kind: 'cloud' }),
+    ]);
+    expect(
+      (await engine.listVoices()).map(({ id, kind }) => [id, kind]),
+    ).toEqual([
+      ['neural:piper:lessac', 'neural'],
+      ['en-us-x-iol-local', 'system'],
+      ['odd', 'system'],
+    ]);
   });
 
   it('rejects with an engine error when there is none', async () => {
@@ -170,4 +215,89 @@ it('passes isSpeaking and openSettings through', async () => {
   expect(await engine.isSpeaking()).toBe(true);
   await engine.openSettings();
   expect(native.openSettings).toHaveBeenCalledTimes(1);
+});
+
+describe('preparing to disk', () => {
+  const PROGRESS = {
+    bookId: 'b1',
+    voiceId: 'neural:kokoro:af_heart',
+    ready: 2,
+    readyMs: 9000,
+    total: 5,
+    rtf: 1.2,
+    error: '',
+    whole: false,
+    charging: false,
+  };
+
+  it('passes the book of a sentence, so its prepared audio can play', () => {
+    const { native, engine } = setup();
+    engine.speak('Unu.', {
+      voiceId: PROGRESS.voiceId,
+      language: 'en-US',
+      rate: 1,
+      pitch: 1,
+      bookId: 'b1',
+      onStart: jest.fn(),
+      onDone: jest.fn(),
+      onError: jest.fn(),
+    });
+    expect(native.speak.mock.lastCall?.[0].bookId).toBe('b1');
+  });
+
+  it('hands the sentences to prepare over, as a copy', () => {
+    const { native, engine } = setup();
+    const texts = ['Unu.', 'Doi.'];
+    engine.prepare({ bookId: 'b1', voiceId: PROGRESS.voiceId, texts });
+    expect(native.prepare).toHaveBeenCalledWith({
+      bookId: 'b1',
+      voiceId: PROGRESS.voiceId,
+      texts,
+      wholeBook: null,
+    });
+    expect(native.prepare.mock.calls[0]?.[0].texts).not.toBe(texts);
+  });
+
+  it('tells its listeners how far it is, until they leave', () => {
+    const { engine, prepared, removeSubscription } = setup();
+    const listener = jest.fn();
+    const leave = engine.onPrepare(listener);
+    prepared(PROGRESS);
+    expect(listener).toHaveBeenCalledWith({ ...PROGRESS, error: null });
+    prepared({ ...PROGRESS, error: 'model' });
+    expect(listener).toHaveBeenLastCalledWith({ ...PROGRESS, error: 'model' });
+    leave();
+    expect(removeSubscription).toHaveBeenCalled();
+  });
+
+  it('prepares a whole book with its notification, and cancels it', () => {
+    const { native, engine } = setup();
+    const wholeBook = {
+      title: 'Carte',
+      working: 'Se pregătește',
+      waiting: 'Așteaptă',
+      channelName: 'Voce',
+    };
+    engine.prepare({
+      bookId: 'b1',
+      voiceId: PROGRESS.voiceId,
+      texts: [],
+      wholeBook,
+    });
+    expect(native.prepare.mock.lastCall?.[0].wholeBook).toEqual(wholeBook);
+    engine.cancelWholeBook();
+    expect(native.cancelWholeBook).toHaveBeenCalled();
+  });
+
+  it('loads the model of a chosen voice', () => {
+    const { native, engine } = setup();
+    engine.warmUp(PROGRESS.voiceId);
+    expect(native.warmUp).toHaveBeenCalledWith(PROGRESS.voiceId);
+  });
+
+  it('removes what was prepared for a book', async () => {
+    const { native, engine } = setup();
+    await engine.removePrepared('b1');
+    expect(native.removePrepared).toHaveBeenCalledWith('b1');
+  });
 });

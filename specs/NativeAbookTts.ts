@@ -14,6 +14,8 @@ export interface NativeVoice {
   /** Speaks only with a connection. */
   network: boolean;
   installed: boolean;
+  /** `system` (the platform engine) | `neural` (Piper, Kokoro; ids `neural:<model>:<speaker>`). */
+  kind: string;
 }
 
 export interface SpeakRequest {
@@ -24,14 +26,66 @@ export interface SpeakRequest {
   language: string;
   rate: number;
   pitch: number;
+  /** The book it belongs to: its prepared audio is played when there is some (M6 step 7). */
+  bookId: string | null;
+}
+
+/** The sentences to synthesize ahead with a neural voice; replaces the previous window. */
+export interface PrefetchRequest {
+  voiceId: string | null;
+  texts: Array<string>;
+}
+
+/** The notification of a whole book being prepared; every text translated. */
+export interface WholeBookNotice {
+  title: string;
+  /** While charging; the percentage follows. */
+  working: string;
+  /** While unplugged. */
+  waiting: string;
+  channelName: string;
+}
+
+/** Sentences of a book to have on disk for a neural voice, in reading order (M6 step 7). */
+export interface PrepareRequest {
+  bookId: string;
+  /** `null` or a system voice: stop preparing. */
+  voiceId: string | null;
+  texts: Array<string>;
+  /**
+   * The whole book, only while charging, with its notification; `null`: what the play needs next.
+   * The two are kept apart, so the play never replaces the whole book's job.
+   */
+  wholeBook: WholeBookNotice | null;
+}
+
+/** How far the last `prepare` is; sent at once, then after each sentence. */
+export interface PrepareEvent {
+  bookId: string;
+  voiceId: string;
+  /** Sentences on disk in a row from the first of the request. */
+  ready: number;
+  /** Their audio, in ms at speed 1. */
+  readyMs: number;
+  total: number;
+  /** Synthesis time over audio length, averaged over the prepared sentences; 0 before the first. */
+  rtf: number;
+  /** Why the first sentence not ready couldn't be prepared (`model` | `synthesis` | `storage`); empty while it may be. */
+  error: string;
+  /** For the whole book: `ready` counts every sentence on disk, not only those in a row. */
+  whole: boolean;
+  /** For the whole book: it is being prepared now (the phone is charging). */
+  charging: boolean;
 }
 
 export interface UtteranceEvent {
   id: string;
   /** `start` | `done` | `error`. */
   type: string;
-  /** Only for `error`: `engine` | `language` | `synthesis`; empty otherwise. */
+  /** Only for `error`: `engine` | `language` | `synthesis` | `model`; empty otherwise. */
   code: string;
+  /** Only for `start`: ms from `speak` to the first audio (0 for the system voice). */
+  waitedMs: number;
 }
 
 export interface PlaybackNotice {
@@ -50,11 +104,24 @@ export interface PlaybackCommandEvent {
   type: string;
 }
 
-/** The system voice: Android `TextToSpeech`, iOS `AVSpeechSynthesizer`. One utterance at a time. */
+/**
+ * The voices: the system one (Android `TextToSpeech`, iOS `AVSpeechSynthesizer`) and, on Android,
+ * the neural ones (sherpa-onnx). One utterance at a time.
+ */
 export interface Spec extends TurboModule {
   getVoices(): Promise<Array<NativeVoice>>;
   /** Replaces whatever is being spoken; what happens to it is reported by `onUtterance`. */
   speak(request: SpeakRequest): void;
+  /** Neural voices only; the system voice ignores it. */
+  prefetch(request: PrefetchRequest): void;
+  /** Replaces what is being prepared; progress comes through `onPrepare`. iOS: nothing. */
+  prepare(request: PrepareRequest): void;
+  /** Stops preparing the whole book. */
+  cancelWholeBook(): void;
+  /** Loads a neural voice's model now; nothing for a system voice. iOS: nothing. */
+  warmUp(voiceId: string): void;
+  /** Removes everything prepared for a book. */
+  removePrepared(bookId: string): Promise<void>;
   stop(): Promise<void>;
   isSpeaking(): Promise<boolean>;
   /** Opens the system's voice settings; rejects when there are none. */
@@ -64,6 +131,7 @@ export interface Spec extends TurboModule {
   hidePlayback(): void;
   readonly onUtterance: CodegenTypes.EventEmitter<UtteranceEvent>;
   readonly onPlaybackCommand: CodegenTypes.EventEmitter<PlaybackCommandEvent>;
+  readonly onPrepare: CodegenTypes.EventEmitter<PrepareEvent>;
 }
 
 export default TurboModuleRegistry.getEnforcing<Spec>('AbookTts');

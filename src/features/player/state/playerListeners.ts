@@ -8,13 +8,14 @@ import {
   selectImportingBookId,
 } from '@/features/book';
 import { selectSettings, settingsChanged } from '@/features/settings';
-import { playbackRequested } from '@/shared/domain';
+import { playbackRequested, voiceSampleRequested } from '@/shared/domain';
 import { logger } from '@/shared/utils';
 import type {
   PlayerAppState,
   PlayerDependencies,
   PlayerDispatch,
 } from '../model/dependencies';
+import { speakVoiceSample } from '../services/speakVoiceSample';
 import { openBook, refreshBook } from './openBook';
 import { forgetBook, peekRuntime, takeOver } from './runtime';
 import { selectSession } from './selectors';
@@ -75,6 +76,26 @@ function followSettings(startListening: StartListening): void {
   });
 }
 
+/** Settings' "Ascultă o mostră": the book pauses, then the sample is spoken (one voice owner). */
+function followSamples(startListening: StartListening): void {
+  startListening({
+    actionCreator: voiceSampleRequested,
+    effect: async (_action, { getState, extra }) => {
+      const session = peekRuntime(extra)?.session;
+      const status = session?.snapshot().status;
+      if (status === 'playing' || status === 'loading') {
+        session?.pause();
+      }
+      const { voiceId, defaultRate, pitch } = selectSettings(getState());
+      await speakVoiceSample(extra.ttsEngine, {
+        voiceId,
+        rate: defaultRate,
+        pitch,
+      });
+    },
+  });
+}
+
 /** The player's reactions to what happens in the app; the store adds its middleware. */
 export function createPlayerListeners(extra: PlayerDependencies) {
   takeOver(extra);
@@ -85,5 +106,6 @@ export function createPlayerListeners(extra: PlayerDependencies) {
   const startListening = listeners.startListening as StartListening;
   followBooks(startListening);
   followSettings(startListening);
+  followSamples(startListening);
   return listeners.middleware;
 }

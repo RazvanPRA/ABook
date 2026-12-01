@@ -2,6 +2,7 @@
 export { createNativePlaybackNotifier } from './createNativePlaybackNotifier';
 export { createNativeTtsEngine } from './createNativeTtsEngine';
 export { pickVoice } from './pickVoice';
+export { bridgeVoiceOf, neuralModelOf, preparedAhead } from './preparedAhead';
 export type { PickedVoice } from './pickVoice';
 export type {
   PlaybackCommand,
@@ -9,4 +10,13 @@ export type {
   PlaybackNotifier,
 } from './playbackNotifier';
 export { TtsError } from './types';
-export type { SpeakOptions, TtsEngine, TtsErrorCode, Voice } from './types';
+export type {
+  PrefetchRequest,
+  PrepareProgress,
+  PrepareRequest,
+  SpeakOptions,
+  TtsEngine,
+  TtsErrorCode,
+  Voice,
+  WholeBookNotice,
+} from './types';

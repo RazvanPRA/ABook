@@ -59,6 +59,8 @@ export function setupSession(
       reports.push({ ...progress, urgency }),
     onChange: snapshot => snapshots.push(snapshot),
   });
+  // As the runtime does
+  engine.onPrepare(session.prepareProgress);
   const start = async (
     book: SessionBook = makeBook(),
     [chapter, sentence]: [number, number] = [0, 0],

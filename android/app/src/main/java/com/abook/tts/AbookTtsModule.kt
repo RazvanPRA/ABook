@@ -1,29 +1,46 @@
+// arch-exception: the TurboModule surface of the spec (one override per method) plus its event emitters (M6 step 11)
 package com.abook.tts
 
+import android.content.ComponentCallbacks2
 import android.content.Intent
+import android.content.res.Configuration
 import com.abook.specs.NativeAbookTtsSpec
+import com.abook.tts.neural.NeuralEngine
+import com.abook.tts.neural.NeuralModel
+import com.abook.tts.neural.NeuralVoices
+import com.abook.tts.neural.PrepareNotice
+import com.abook.tts.neural.PrepareProgress
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReadableMap
 
-/** The Codegen module: translates between JS and `SpeechEngine`. */
+/**
+ * The Codegen module: translates between JS and the two speakers. A `neural:` voice id goes to
+ * `NeuralEngine`, any other to the system voice (`SpeechEngine`); both report through `Events`.
+ */
 class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec(reactContext) {
-  private val engine = SpeechEngine(reactContext.applicationContext, Events())
+  private val events = Events()
+  private val system = SpeechEngine(reactContext.applicationContext, events)
+  private val neural = NeuralEngine(reactContext.applicationContext, events, ::emitPrepare)
   private val focus = SpeechFocus(reactContext.applicationContext) { emitCommand(INTERRUPTION) }
+  private val memory = MemoryWatch()
 
   init {
     PlaybackService.listener = ::emitCommand
+    reactContext.applicationContext.registerComponentCallbacks(memory)
   }
 
   override fun getName() = NAME
 
   override fun getVoices(promise: Promise) =
-      engine.voices { voices ->
-        if (voices == null) {
+      system.voices { voices ->
+        val all = voices?.let(TtsVoices::toArray) ?: Arguments.createArray()
+        NeuralVoices.addTo(all, reactApplicationContext.assets)
+        if (all.size() == 0) {
           promise.reject(SpeechError.ENGINE.code, "No speech engine")
         } else {
-          promise.resolve(TtsVoices.toArray(voices))
+          promise.resolve(all)
         }
       }
 
@@ -32,7 +49,7 @@ class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec
       emitCommand(INTERRUPTION)
       return
     }
-    engine.speak(
+    val utterance =
         Utterance(
             id = request.getString("id").orEmpty(),
             text = request.getString("text").orEmpty(),
@@ -40,15 +57,63 @@ class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec
             language = request.getString("language").orEmpty(),
             rate = request.getDouble("rate").toFloat(),
             pitch = request.getDouble("pitch").toFloat(),
-        ))
+            bookId = if (request.isNull("bookId")) null else request.getString("bookId"),
+        )
+    val (speaker, other) =
+        if (NeuralModel.isNeural(utterance.voiceId)) neural to system else system to neural
+    other.stop {}
+    speaker.speak(utterance)
   }
+
+  override fun prefetch(request: ReadableMap) {
+    val voiceId = if (request.isNull("voiceId")) null else request.getString("voiceId")
+    val texts = request.getArray("texts")?.toArrayList()?.filterIsInstance<String>().orEmpty()
+    neural.prefetch(voiceId, texts)
+  }
+
+  override fun prepare(request: ReadableMap) {
+    val voiceId = if (request.isNull("voiceId")) null else request.getString("voiceId")
+    val texts = request.getArray("texts")?.toArrayList()?.filterIsInstance<String>().orEmpty()
+    val bookId = request.getString("bookId").orEmpty()
+    val notice =
+        if (request.isNull("wholeBook")) null
+        else
+            request.getMap("wholeBook")?.let {
+              PrepareNotice(
+                  bookId = bookId,
+                  title = it.getString("title").orEmpty(),
+                  working = it.getString("working").orEmpty(),
+                  waiting = it.getString("waiting").orEmpty(),
+                  channelName = it.getString("channelName").orEmpty(),
+              )
+            }
+    neural.prepare(bookId, voiceId, texts, notice)
+  }
+
+  override fun cancelWholeBook() = neural.cancelWholeBook()
+
+  override fun warmUp(voiceId: String) = neural.warmUp(voiceId)
+
+  override fun removePrepared(bookId: String, promise: Promise) =
+      neural.removePrepared(bookId) { promise.resolve(null) }
 
   override fun stop(promise: Promise) {
     focus.abandon()
-    engine.stop { promise.resolve(null) }
+    var left = 2
+    val done = {
+      synchronized(this) {
+        left -= 1
+        if (left == 0) promise.resolve(null)
+      }
+    }
+    system.stop(done)
+    neural.stop(done)
   }
 
-  override fun isSpeaking(promise: Promise) = engine.isSpeaking { promise.resolve(it) }
+  override fun isSpeaking(promise: Promise) =
+      neural.isSpeaking { speaking ->
+        if (speaking) promise.resolve(true) else system.isSpeaking { promise.resolve(it) }
+      }
 
   override fun openSettings(promise: Promise) {
     val intent = Intent(ACTION_TTS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -71,10 +136,12 @@ class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec
   override fun hidePlayback() = PlaybackService.hide()
 
   override fun invalidate() {
+    reactApplicationContext.applicationContext.unregisterComponentCallbacks(memory)
     PlaybackService.listener = null
     PlaybackService.hide()
     focus.abandon()
-    engine.shutdown()
+    system.shutdown()
+    neural.shutdown()
     super.invalidate()
   }
 
@@ -83,14 +150,45 @@ class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec
     emitOnPlaybackCommand(Arguments.createMap().apply { putString("type", type) })
   }
 
-  private inner class Events : SpeechEngine.Listener {
-    override fun onStart(id: String) = emit(id, "start")
+  private fun emitPrepare(progress: PrepareProgress) {
+    if (!reactApplicationContext.hasActiveReactInstance()) return
+    emitOnPrepare(
+        Arguments.createMap().apply {
+          putString("bookId", progress.bookId)
+          putString("voiceId", progress.voiceId)
+          putInt("ready", progress.ready)
+          putDouble("readyMs", progress.readyMs.toDouble())
+          putInt("total", progress.total)
+          putDouble("rtf", progress.rtf)
+          putString("error", progress.error?.code.orEmpty())
+          putBoolean("whole", progress.whole)
+          putBoolean("charging", progress.charging)
+        })
+  }
+
+  /** Critical memory pressure frees the neural model (M6 decision 14); it loads again when needed. */
+  private inner class MemoryWatch : ComponentCallbacks2 {
+    @Deprecated("Still delivered; the replacement levels don't say the app is about to be killed")
+    override fun onTrimMemory(level: Int) {
+      @Suppress("DEPRECATION")
+      if (level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) neural.releaseModel()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) = Unit
+
+    @Deprecated("Superseded by onTrimMemory")
+    override fun onLowMemory() = neural.releaseModel()
+  }
+
+  private inner class Events : SpeechListener {
+    override fun onStart(id: String, waitedMs: Long) =
+        emit(id, "start", waitedMs = waitedMs.toDouble())
 
     override fun onDone(id: String) = emit(id, "done")
 
     override fun onError(id: String, error: SpeechError) = emit(id, "error", error.code)
 
-    private fun emit(id: String, type: String, code: String = "") {
+    private fun emit(id: String, type: String, code: String = "", waitedMs: Double = 0.0) {
       // Once JS is gone there is nobody to tell
       if (!reactApplicationContext.hasActiveReactInstance()) return
       emitOnUtterance(
@@ -98,6 +196,7 @@ class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec
             putString("id", id)
             putString("type", type)
             putString("code", code)
+            putDouble("waitedMs", waitedMs)
           })
     }
   }

@@ -14,6 +14,7 @@ import { FailedBanner } from '../FailedBanner';
 import { ImportBanner } from '../ImportBanner';
 import { ListenProgress } from '../ListenProgress';
 import { PrimaryPlayButton } from '../PrimaryPlayButton';
+import { VoicePreparation } from '../VoicePreparation';
 import { styles } from './BookContentView.styles';
 
 interface BookContentViewProps {
@@ -62,6 +63,7 @@ export function BookContentView({
             onRestart={onRestart}
           />
           {progress ? <ListenProgress book={book} progress={progress} /> : null}
+          <VoicePreparation book={book} />
         </View>
         <ChapterList toc={toc} progress={progress} onPlay={playChapter} />
         <BookmarkList

@@ -79,6 +79,9 @@
       "close": "Închide",
       "rate": "Viteză",
       "rateLabel": "Viteză: {{rate}}",
+      "voice": "Voce",
+      "voiceLabel": "Alege vocea",
+      "voiceTitle": "Vocea",
       "sleep": "Somn",
       "sleepLabel": "Oprire automată: {{value}}",
       "sleepTitle": "Oprire automată",
@@ -137,13 +140,57 @@
       }
     },
     "voiceReplaced": "Vocea aleasă nu mai e pe telefon. Citește altă voce.",
+    "preparing": "Se pregătește vocea… {{ready}} din {{needed}} min",
+    "bridging": "Citește Piper până e gata vocea aleasă, de la capitolul următor: {{ready}} din {{needed}} min",
+    "voiceFallback": {
+      "model": "Vocea aleasă nu a putut porni. Citește vocea telefonului.",
+      "slow": "Vocea aleasă nu ține pasul pe acest telefon. Citește vocea telefonului."
+    },
     "mini": {
       "open": "Deschide playerul: {{title}}",
       "progress": "Progres ascultare"
     }
   },
   "settings": {
-    "title": "Setări"
+    "engine": {
+      "label": "Motor",
+      "piper": "Piper · citește pe loc",
+      "kokoro": "Kokoro · pregătit dinainte",
+      "system": "Vocea telefonului",
+      "other": "{{model}}",
+      "preparedHint": "Mai naturală, dar mai lentă decât vorbirea: capitolul se pregătește înainte să pornească, iar toată cartea se poate pregăti cât telefonul se încarcă."
+    },
+    "title": "Setări",
+    "close": "Închide",
+    "voice": {
+      "title": "Voce",
+      "label": "Voce",
+      "named": "{{language}} · {{code}}",
+      "standard": "standard",
+      "languages": {
+        "US": "Engleză (SUA)",
+        "GB": "Engleză (Marea Britanie)",
+        "AU": "Engleză (Australia)",
+        "IN": "Engleză (India)",
+        "other": "Engleză ({{region}})"
+      },
+      "none": "Nicio voce engleză pe telefon. Instalează una din setările de voce ale sistemului."
+    },
+    "rate": "Viteză implicită",
+    "pitch": {
+      "label": "Ton",
+      "lower": "Mai grav",
+      "normal": "Normal",
+      "higher": "Mai înalt"
+    },
+    "sample": "Ascultă o mostră",
+    "reading": {
+      "title": "Citire",
+      "highlight": "Evidențiază fraza citită",
+      "highlightDetail": "Urmărești textul în timp ce asculți",
+      "background": "Redare în fundal",
+      "backgroundDetail": "Continuă cu ecranul blocat"
+    }
   },
   "import": {
     "title": "Importă PDF",
@@ -216,6 +263,20 @@
     }
   },
   "book": {
+    "prepare": {
+      "hint": "Vocea aleasă se pregătește dinainte. Toată cartea se pregătește doar cât telefonul se încarcă.",
+      "action": "Pregătește toată cartea",
+      "working": "Se pregătește vocea pentru toată cartea · {{percent}}%",
+      "waiting": "{{percent}}% pregătit · continuă când pui telefonul la încărcat",
+      "done": "Toată cartea e pregătită pentru vocea aleasă.",
+      "full": "Nu mai e loc pentru vocea pregătită (1 GB). Cărțile ascultate demult se șterg primele.",
+      "stop": "Oprește pregătirea",
+      "notice": {
+        "working": "Se pregătește vocea",
+        "waiting": "Continuă când pui telefonul la încărcat",
+        "channel": "Pregătirea vocii"
+      }
+    },
     "back": "Înapoi",
     "more": "Mai multe opțiuni",
     "close": "Închide",

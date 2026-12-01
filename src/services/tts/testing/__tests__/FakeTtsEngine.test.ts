@@ -38,3 +38,55 @@ it('stays silent after stop, and can be unavailable', async () => {
   engine.available = false;
   await expect(engine.listVoices()).rejects.toMatchObject({ code: 'engine' });
 });
+
+it('records the prefetch windows, the last one as the window', () => {
+  const engine = new FakeTtsEngine();
+  expect(engine.window).toEqual([]);
+  engine.prefetch({ voiceId: 'v', texts: ['Unu.', 'Doi.'] });
+  engine.prefetch({ voiceId: null, texts: [] });
+  expect(engine.windows).toEqual([
+    { voiceId: 'v', texts: ['Unu.', 'Doi.'] },
+    { voiceId: null, texts: [] },
+  ]);
+  expect(engine.window).toEqual([]);
+});
+
+it('starts an utterance once, with the wait it is given', () => {
+  const engine = new FakeTtsEngine();
+  const first = options();
+  engine.speak('Unu.', first);
+  engine.start(900);
+  engine.complete();
+  expect(first.onStart.mock.calls).toEqual([[{ waitedMs: 900 }]]);
+  const second = options();
+  engine.speak('Doi.', second);
+  engine.complete(40);
+  expect(second.onStart.mock.calls).toEqual([[{ waitedMs: 40 }]]);
+  expect(second.onDone).toHaveBeenCalledTimes(1);
+});
+
+it('records preparations, tells progress and removals', async () => {
+  const engine = new FakeTtsEngine();
+  const listener = jest.fn();
+  const leave = engine.onPrepare(listener);
+  const request = { bookId: 'b1', voiceId: 'v', texts: ['Unu.'] };
+  engine.prepare(request);
+  expect(engine.prepares).toEqual([request]);
+  const progress = {
+    bookId: 'b1',
+    voiceId: 'v',
+    ready: 1,
+    readyMs: 900,
+    total: 1,
+    rtf: 1,
+    error: null,
+    whole: false,
+    charging: false,
+  };
+  engine.progress(progress);
+  leave();
+  engine.progress(progress);
+  expect(listener).toHaveBeenCalledTimes(1);
+  await engine.removePrepared('b1');
+  expect(engine.removed).toEqual(['b1']);
+});

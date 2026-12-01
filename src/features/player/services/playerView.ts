@@ -33,3 +33,11 @@ export function playerView(
       return loaded ? 'text' : 'loading';
   }
 }
+
+/** The play is on, or waits to go on by itself (an import, a voice being prepared): Pause stops it. */
+export const isPlayOn = ({
+  status,
+  waiting,
+  preparing,
+}: Pick<SessionSnapshot, 'status' | 'waiting' | 'preparing'>): boolean =>
+  status === 'playing' || waiting || preparing !== null;

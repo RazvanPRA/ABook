@@ -10,37 +10,13 @@ import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import java.util.Locale
 
-/** One sentence, as it comes from JS. */
-data class Utterance(
-    val id: String,
-    val text: String,
-    val voiceId: String?,
-    val language: String,
-    val rate: Float,
-    val pitch: Float,
-)
-
-/** Why an utterance failed; the codes cross the bridge. */
-enum class SpeechError(val code: String) {
-  ENGINE("engine"),
-  LANGUAGE("language"),
-  SYNTHESIS("synthesis"),
-}
-
 /**
  * `TextToSpeech`, created on first use, with what is asked of it meanwhile queued until it is ready.
  * Everything runs on its own thread, because the calls cross processes. An engine that stops
  * answering (updated, killed, disabled) is dropped, so the next call starts a new one.
  */
-class SpeechEngine(private val context: Context, private val listener: Listener) {
-  interface Listener {
-    fun onStart(id: String)
-
-    fun onDone(id: String)
-
-    fun onError(id: String, error: SpeechError)
-  }
-
+class SpeechEngine(private val context: Context, private val listener: SpeechListener) :
+    Speaker {
   private val thread = HandlerThread("AbookTts").apply { start() }
   private val handler = Handler(thread.looper)
   private var tts: TextToSpeech? = null
@@ -49,7 +25,7 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
   /** Raised by `stop`: what was asked to be spoken before it, and still waits, is dropped. */
   private var stops = 0
 
-  fun speak(utterance: Utterance) {
+  override fun speak(utterance: Utterance) {
     handler.post {
       val asked = stops
       withEngine { engine ->
@@ -63,7 +39,7 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
     }
   }
 
-  fun stop(done: () -> Unit) {
+  override fun stop(done: () -> Unit) {
     handler.post {
       stops += 1
       if (ready) tts?.stop()
@@ -76,11 +52,11 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
     handler.post { withEngine { engine -> result(engine?.let(::voicesOf)) } }
   }
 
-  fun isSpeaking(result: (Boolean) -> Unit) {
+  override fun isSpeaking(result: (Boolean) -> Unit) {
     handler.post { result(ready && tts?.isSpeaking == true) }
   }
 
-  fun shutdown() {
+  override fun shutdown() {
     handler.post {
       drop()
       thread.quitSafely()
@@ -146,8 +122,8 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
     ready = false
   }
 
-  private class Progress(private val listener: Listener) : UtteranceProgressListener() {
-    override fun onStart(id: String) = listener.onStart(id)
+  private class Progress(private val listener: SpeechListener) : UtteranceProgressListener() {
+    override fun onStart(id: String) = listener.onStart(id, 0)
 
     override fun onDone(id: String) = listener.onDone(id)
 

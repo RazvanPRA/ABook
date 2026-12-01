@@ -8,8 +8,9 @@ import {
   previousPosition,
 } from '../position';
 import { report, silence, update } from './core';
+import { stopPreparation } from './preparation';
 import { enter, following, reachEnd } from './navigation';
-import { fail } from './speech';
+import { fail } from './voice';
 import { IDLE, type SessionBook, type SessionCore } from './types';
 
 /** A longer pause resumes one sentence earlier, for context. */
@@ -20,7 +21,10 @@ export function close(core: SessionCore): void {
   if (core.book === null) {
     return;
   }
+  stopPreparation(core);
   silence(core);
+  // A neural voice drops what it prepared of this book
+  core.ports.engine.prefetch({ voiceId: null, texts: [] });
   if (core.snapshot.status === 'playing') {
     report(core, 'now');
   }
@@ -29,6 +33,7 @@ export function close(core: SessionCore): void {
   core.cache = null;
   core.wantsPlay = false;
   core.voiceId = undefined;
+  core.fallback = null;
   core.pausedAt = null;
   core.reportedChapter = null;
   update(core, IDLE);
@@ -72,10 +77,11 @@ export function open(core: SessionCore, book: SessionBook, options: OpenAt) {
 export function pause(core: SessionCore): void {
   const { status, waiting } = core.snapshot;
   core.wantsPlay = false;
-  if (status === 'playing' || waiting) {
+  if (status === 'playing' || waiting || core.awaitingPreparation) {
+    core.awaitingPreparation = false;
     silence(core);
     core.pausedAt = core.ports.now();
-    update(core, { status: 'paused', waiting: false });
+    update(core, { status: 'paused', waiting: false, preparing: null });
     report(core, 'now');
   }
 }
