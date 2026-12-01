@@ -172,8 +172,10 @@ Steps, decisions and findings: `.claude/plans/M6-neural-voice.md` (branch `m6-vo
 
 ## M7 – Settings, storage and backup  *(step 9)*
 
+Steps, decisions and findings: `.claude/plans/M7-settings-storage-backup.md` (branch `m7-setari-stocare`).
+
 - `features/settings`: toggles (highlight, headers, background) and text size, with a 500 ms debounce. **The voice section (engine, voice, speed, pitch, "Ascultă o mostră") moved to M6 step 8.**
-- Storage section: PDF bar (from FS) vs AsyncStorage (estimate), deleting the extracted text. The voice model is shown as a fixed size. The audio cache of Kokoro (M6 step 7) appears here too, with its limit and "Șterge audio generat" (Delete generated audio).
+- Storage section: PDF bar (from FS) vs AsyncStorage (estimate), deleting a book's PDF (text kept, the book stays playable; owner, 2026-12-01). The voice model is shown as a fixed size. The audio cache of Kokoro (M6 step 7) appears here too, with its limit and "Șterge audio generat" (Delete generated audio).
 - Backup: JSON export `{ schemaVersion, exportedAt, entries }` via `react-native-share`; import with full validation and migration before a single `multiSet`. A restored `voiceId` that doesn't exist on the device (for example, a neural voice on an older build) falls back as in M5.
 - (M6 step 8) The voice select lists English voices only (`en-US`, M5 decision 5). The "no English voice" state shows only when there is no neural voice **and** no system voice.
 

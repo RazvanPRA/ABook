@@ -1,0 +1,141 @@
+# M7 – Settings, storage and backup
+
+Branch: `m7-setari-stocare`, created from `dev` once `m6-voce-neurala` is merged into it. References: `PLAN.md` (M7), `PROMPT.md` §4 and the Settings row in §8, `05-setari.png`, and the skills `audiobook-storage`, `modular-architecture` and `tts-playback-engine` (audio cache).
+
+## Context and goal
+
+The Settings tab has "Voce" (M6 step 8) and part of "Citire". M7 finishes it:
+- the missing reading settings;
+- the **"Stocare pe dispozitiv"** section: PDFs, text, generated audio and voice models, plus clean-up actions;
+- **backup** export and import. A backup restored on a clean install brings back the library, progress, bookmarks and the chosen voice.
+
+Out of scope: performance, accessibility audit and iOS (M8); cloud sync (the app is offline); including PDFs in the backup.
+
+## Decisions
+
+From `PLAN.md` / `PROMPT.md`:
+1. Backup is JSON `{ schemaVersion, exportedAt, entries }` with every `abk:*` key and no PDFs. It is shared through `react-native-share` (already a dependency, unused so far).
+2. Import validates everything before it writes anything. It runs the existing pure migrations (`storage/migrations`, `(entries) => entries`) up to the current version, then writes in one `setMany`.
+3. A restored `voiceId` that isn't on the device falls back as in M5/M6, with the existing "Vocea aleasă nu mai e pe telefon" notice. No new code is expected, only a test.
+4. The AsyncStorage size is an estimate: the UTF-8 length of the keys and values.
+
+From the owner (2026-12-01):
+5. **"Șterge PDF-ul" per book**, for `ready` books only. The text, progress and bookmarks stay, so the book still plays. "Reia importul" is no longer possible for that book. This replaces "deleting the extracted text".
+6. **The backup includes the chapter text**, so restored books play without their PDFs. A restored book is in the same state as one whose PDF was deleted.
+7. **Restore replaces everything**, after a dialog that shows both libraries ("N cărți pe telefon → M cărți din backup, exportat la …").
+
+From planning, confirmed by the owner at step 1 (2026-12-01):
+8. **Restore write order:** first `setMany` of the backup entries with `abk:books` among them, then `removeMany` of the keys that are not in the backup. If the app crashes between the two, the books that were dropped are only orphans: the boot sweep (`sweepOrphans`) removes their keys and PDFs. A `processing` book in a backup has no PDF, so the boot marks it `failed` (`failUnresumableImports`).
+9. **After a restore the app boots again in place.** `App` keeps a `generation` counter. A restore increments it, which builds a new store and runs `useBootstrap` again (migrations, sweep, hydration). The player already gives up the voice to a new store (`takeOver`, M5). Before writing, the restore stops the player and cancels imports (`cancelImportOf`, `BookRelease`). Plan B: a native restart of the activity.
+10. **Generated audio stays native-owned.** The spec gains `getStorageInfo(): { audioBytes, audioCapBytes, modelBytes }`, `setPreparedCap(bytes)`, `removeAllPrepared()` and `keepPrepared(bookIds)`. The last one removes the audio of books that are no longer in the library, after a restore. `modelBytes` is read from the APK's assets (`openFd().length`; the files are `noCompress`).
+11. **Audio cap setting:** 512 MB / 1 GB / 2 GB / 4 GB, default 1 GB (today's `AudioCache.CAP_BYTES`). It is stored in `Settings.audioCapMb` and added by migration `004-audio-cap` (following the `addMetaField` pattern). It is sent to native at boot and on every change.
+12. **Clearing generated audio goes through the player**, which is the voice's only owner (M5). Settings dispatches `generatedAudioClearRequested` from `shared/domain`, the same way as `voiceSampleRequested`. The player stops the preparation and calls `removeAllPrepared`, and a Kokoro play waits again (or bridges through Piper).
+13. **Storage access stays in `repositories/`.** A new `StorageRepository` reads usage and deletes a PDF. A new `BackupRepository` builds, validates and restores backups. `FileStore` gains `cacheDir()`, `writeText` and `readText`. Sharing (`react-native-share`) and picking (`services/picker`, a new `pickJson`) stay outside storage.
+14. **"Sari peste antete și nr. de pagină"** applies to imports started after the change. `chapterText` gets an option, and the switch's subtitle says so. Books already imported keep their text.
+
+Standing: English code and docs, Romanian UI through `ro.json`. On devices, only the PDFs from `C:\ModDeInvatare\Book-PDF`. Never put book text in fixtures or in the repo; backup tests use `shared/domain/__fixtures__`.
+
+## Design
+
+```
+src/storage/FileStore.ts (+ RNFS, InMemory)  cacheDir, writeText, readText
+src/storage/migrations/004-audio-cap.ts
+src/shared/domain/schemas/backup.ts          backupSchema (envelope)
+src/repositories/storage/                    StorageRepository: readUsage(), removePdf(id)
+src/repositories/backup/                     BackupRepository: exportTo(), read(path), restore(valid)
+  validateEntries.ts                         pure: every key known + its schema; parts manifests complete
+  migrateBackup.ts                           pure: migrations.slice(version)
+src/services/picker/                         pickJson()
+src/services/tts/                            storageInfo, setPreparedCap, removeAllPrepared, keepPrepared
+specs/NativeAbookTts.ts + AbookTtsModule.kt / AudioCache.kt   the four calls; CAP_BYTES → a field
+src/shared/ui/SegmentedBar/                  the storage bar (token colors, accessible summary)
+src/features/settings/
+  components/StorageSection/                 bar, legend, cap select, "Șterge audio generat", PDF list
+  components/BackupSection/                  "Exportă backup", "Importă backup", confirm dialog
+  state/storageThunks.ts, backupThunks.ts
+src/features/player/                         listener for generatedAudioClearRequested; cap sent at boot
+src/app/App.tsx                              generation counter (decision 9); keepPrepared after boot
+```
+
+Backup validation result: `{ ok: true, entries, summary: { books, exportedAt } }` or `{ ok: false, reason: 'json' | 'envelope' | 'newer' | 'entry', key? }`. Each reason has its own `ro.json` message.
+
+## Steps
+
+Each step ends with a green `npm run check` and its own commit. Its section here gets "**Done** (date). Findings: …".
+
+### M7a – Settings
+
+#### 1. Branch and plan
+- This plan, the `PLAN.md` M7 pointer, `PROMPT.md` §4 (`audioCapMb`, decisions 5–8). Confirm decisions 8–14.
+
+**Done** (2026-12-01). Branch `m7-setari-stocare` from `dev` at `50b92eb` (M6 merged, PR #9). `PROMPT.md`: `Settings.audioCapMb`, the backup (chapter text, validate + migrate, restore replaces), "Șterge PDF-ul", the storage screen's four parts, and the Settings row in §7. Findings, checked against the code:
+- `skipHeadersFooters` is stored and shown nowhere in the import: `chapterText` (`features/import/services`) always strips book headers, running heads and page numbers. Decision 14 wires it. A resumed import reads the setting when it resumes; that's acceptable, since a toggle during an import is rare.
+- `settingsFromStored` already fills each missing field with its default, so the app would run without migration 004. The migration is kept anyway, for two reasons: backup validation stays strict (an older backup's settings must migrate, not fail), and a partial read logs a warning on every boot (in dev, its LogBox toast covers the bottom button). `addNullMetaField` only touches metas, so 004 needs its own small settings helper.
+- `AudioCache.CAP_BYTES` (1 GiB) is read in one place, `SynthQueue` (`makeRoom`), so turning it into a field is local.
+- `App` pins `services` and `store` with `useState`, and `useBootstrap` runs once per store: decision 9's `generation` counter fits as the key of an inner component that owns the store. `services` (the PDF host, M3 pitfall) stays pinned outside it.
+- `react-native-share` 12.3.1 is installed and still unused. Its library manifest merges its own `RNShareFileProvider` (`${applicationId}.rnshare.fileprovider`, `share_download_paths`), so the step 7 risk shrinks to checking that those paths cover `cache/`.
+
+#### 2. Reading section completed
+- The headers switch is wired into the import (decision 14). A "Mărimea textului" `ChipGroup` in Settings, sharing the player's font labels (`fontName`; move it to `shared` if both need it).
+- The settings debounce (`settingsWriter`, 500 ms) already exists. Check that a test covers it, and add one if not.
+- **Tests:** an import with the switch off keeps the headers; the text-size chips change `fontScale`; the debounce.
+
+### M7b – Storage
+
+#### 3. Usage reading
+- `FileStore` additions; `StorageRepository.readUsage()`: PDF bytes per book (`size`, `null` = removed) and text bytes per book plus the rest (read in batches per book, never one `getMany` of everything).
+- Native `getStorageInfo` (spec, Codegen, native build) and `TtsEngine.storageInfo`; `FakeTtsEngine` follows.
+- **Tests:** usage over `InMemory*` stores (a missing PDF, several chapter parts); the native mapping.
+
+#### 4. Storage section UI
+- `SegmentedBar` primitive (in the `abook://dev/ui` catalog too); legend rows "Fișiere PDF", "Text, progres, semne (AsyncStorage)", "Audio generat", "Modele de voce" (fixed); refreshed on screen focus.
+- **Tests:** the bar's segments and accessibility label; the section's states (loading, empty library, values).
+
+#### 5. Audio cap and "Șterge audio generat"
+- `audioCapMb` + migration 004; cap `Select`; `setPreparedCap` at boot and on change; the clear action through the player (decision 12), with a confirmation.
+- **Tests:** migration 004; the cap sent on change; clearing while Kokoro plays stops the preparation and the play waits or bridges, with no sentence skipped.
+
+#### 6. Delete a book's PDF
+- Per-book rows (only `ready` books with a PDF): title, size, "Șterge PDF-ul" with a confirmation. `StorageRepository.removePdf`; refused while that book imports. The book screen shows "fără PDF" instead of the size.
+- **Tests:** the PDF is removed and the keys are untouched; the book still opens and plays (fake app); a `processing` / `failed` book is not offered.
+
+### M7c – Backup
+
+#### 7. Format, validation, export
+- `backupSchema`, `validateEntries`, `migrateBackup` (pure), `BackupRepository.exportTo()` → `cache/abook-backup-<date>.json`; "Exportă backup" shares it via `react-native-share` (Android FileProvider checked on the emulator).
+- **Tests:** a round trip export → validate gives the same entries; every rejection reason (bad JSON, newer version, unknown key, invalid meta / chunk / settings, missing chapter part) with **no write** (the `InMemoryKeyValueStore` call log is empty).
+
+#### 8. Import and restore
+- `pickJson`, read and validate, confirmation dialog (decision 7), stop the player and cancel imports, `restore` (decision 8), app re-boot (decision 9), `keepPrepared(order)`.
+- **Tests:** restore over a different library (old books gone after the boot sweep, their PDFs too); a crash between `setMany` and `removeMany` (`failNext`) leaves a valid library after boot; a `processing` book in the backup becomes `failed`; a restored neural `voiceId` missing on the device falls back; a restored `voiceId` that exists is kept.
+
+### M7d – Closing
+
+#### 9. Device verification (emulator; a short phone check of 1–4 min if reachable)
+- Book-PDF only: import *The Clean Coder*, play a few minutes, add a bookmark, choose a voice → export → `adb pull` from `cache/` (the share sheet seen opening) → uninstall, install → push the file to `Download/`, import it → library, progress, bookmark and voice are back, and the book plays without its PDF.
+- Delete a PDF from Settings: the size bar drops and the book still plays. "Șterge audio generat" while Kokoro prepares. Change the cap.
+
+#### 10. Closing
+- `modular-architecture` §10 checklist, summary of units, `PLAN.md` (M7 ✅, risks), `CLAUDE.md` ("Pitfalls found in M7").
+
+## Reused
+
+`settingsWriter` (debounce), `runMigrations` / the migration list, `addMetaField`, `sweepOrphans`, `failUnresumableImports`, `InMemoryKeyValueStore` / `InMemoryFileStore` (`failNext`, call log), `createDocumentsPdfPicker`, `BookRelease`, `cancelImportOf`, `takeOver`, `voiceSampleRequested` (the pattern), `Section`, `Card`, `ListRow`, `Select`, `ChipGroup`, `Button`, `formatBytes`, `readStorageStats` (dev inspector, for the batching approach), `shared/domain/__fixtures__`.
+
+## Risks
+
+| Risk | Step | Plan B |
+| --- | --- | --- |
+| `react-native-share` with `file://` on Android 12+ needs a FileProvider | 7 | declare our own provider in the manifest; `__tests__/native` guards it |
+| A large backup (several MB of text) in one `setMany` / one JSON string | 7, 8 | measure with *Microservices Patterns*; write in batches with `abk:books` last |
+| Re-booting the store in place leaves listeners or the PDF host on old objects | 8 | native activity restart |
+| Reading all values to estimate size is slow on a big library | 3 | per-book batches, cached until a write; estimate from `chapterCount` if needed |
+| Deleting a PDF breaks a path that assumed it exists (retry, book screen size) | 6 | grep the uses of `bookPdfPath` / `fileUri` before the step |
+
+## Definition of done – M7
+
+- [ ] A backup exported and re-imported on a clean install restores the library (without PDFs), progress, bookmarks and the chosen voice, and a restored book plays.
+- [ ] An invalid backup is rejected with a clear message and writes nothing.
+- [ ] The storage section shows PDFs, text, generated audio and models. The audio cap and "Șterge audio generat" work. Deleting a PDF keeps the book playable.
+- [ ] The reading settings are complete (highlight, headers for new imports, background, text size), and settings are saved with a 500 ms debounce.
+- [ ] No circular or internal cross-feature imports; `npm run check` green; one commit per step.
