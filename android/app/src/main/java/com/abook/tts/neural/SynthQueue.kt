@@ -4,7 +4,10 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import com.abook.tts.SpeechError
-import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /** A sentence to synthesize with one voice. */
 data class SynthKey(val model: NeuralModel, val speaker: NeuralSpeaker, val text: String)
@@ -40,7 +43,9 @@ class PrepareJob(
  * job, then (only while charging) the whole book's, so Piper reads live while Kokoro is prepared.
  * Live results are kept while their sentence is wanted or in the window, so a restarted sentence
  * plays at once; a sentence that leaves both is stopped and dropped. Prepared sentences go to
- * `cache`; live work with the same model stops a preparation midway.
+ * `cache`; live work with the same model stops a preparation midway. A preparing thread idle for a
+ * minute frees the models prepared ahead; live models are freed only by `releaseIdleLive`, two
+ * minutes after their last use.
  */
 class SynthQueue(
     context: Context,
@@ -55,11 +60,17 @@ class SynthQueue(
     class Prepare(val job: PrepareJob, val key: SynthKey) : Task
   }
 
-  private val liveExecutor = Executors.newSingleThreadExecutor { Thread(it, "abook-neural-live") }
-  private val prepareExecutor =
-      Executors.newSingleThreadExecutor { Thread(it, "abook-neural-prepare") }
+  /** One thread each; both can also wait to free their models (`releaseIdleLive`, `…Prepared`). */
+  private val liveExecutor = singleThread("abook-neural-live")
+  private val prepareExecutor = singleThread("abook-neural-prepare")
   private val host = ModelHost(context)
   private val lock = Any()
+  /** Frees the models prepared ahead once the preparing thread stays idle; `null`: none waiting. */
+  private var idleRelease: ScheduledFuture<*>? = null
+  /** Frees the live models Kokoro no longer needs, once they stay unused; `null`: none waiting. */
+  private var liveRelease: ScheduledFuture<*>? = null
+  /** When a live sentence was last asked for or synthesized (`elapsedRealtime`). */
+  private var liveUsedAt = 0L
   private var wanted: SynthKey? = null
   private var window: List<SynthKey> = emptyList()
   private val ready = HashMap<SynthKey, Pcm>()
@@ -86,6 +97,7 @@ class SynthQueue(
   fun want(key: SynthKey?) {
     synchronized(lock) {
       wanted = key
+      if (key?.model?.live == true) liveUsedAt = SystemClock.elapsedRealtime()
       key?.let(failed::remove)
       evict()
     }
@@ -139,20 +151,68 @@ class SynthQueue(
   private fun slotOf(job: PrepareJob) = if (job.whole) bookJob else this.job
 
   /** Loads `model` on the thread that uses it, after its current sentence; a failure shows when it is used. */
-  fun warmUp(model: NeuralModel) =
-      (if (model.live) liveExecutor else prepareExecutor).execute {
-        runCatching { host.use(model) {} }
-      }
+  fun warmUp(model: NeuralModel) {
+    (if (model.live) liveExecutor else prepareExecutor).execute {
+      runCatching { host.use(model) {} }
+    }
+    // A warmed-up model prepared ahead gets the full idle time before it may be freed
+    if (!model.live) synchronized(lock) { scheduleIdleRelease(restart = true) }
+  }
 
   /**
-   * The chosen voice prepared ahead (Kokoro) took over from the bridge voice: live models nothing
-   * live asks for any more are freed (M6 step 10, ~1 GB); they load again when asked.
+   * The chosen voice prepared ahead (Kokoro) speaks: live models (Piper, ~0.8 GB) that stay unused
+   * for `LIVE_RELEASE_MS` are freed, and load again when asked (M6 step 10). Not at once, so a voice
+   * changed soon after, which Piper bridges, doesn't wait for Piper to load again (~1.5 s).
    */
-  fun releaseIdleLive() =
-      liveExecutor.execute {
-        val used = synchronized(lock) { (listOfNotNull(wanted) + window).map { it.model }.toSet() }
-        NeuralModel.entries.filter { it.live && it !in used }.forEach { host.release(it) }
-      }
+  fun releaseIdleLive() {
+    synchronized(lock) {
+      if (liveRelease != null) return
+      liveRelease =
+          try {
+            liveExecutor.schedule(::releaseUnusedLive, LIVE_RELEASE_MS, TimeUnit.MILLISECONDS)
+          } catch (_: RejectedExecutionException) {
+            null // shut down: the models are freed by `shutdown`
+          }
+    }
+  }
+
+  private fun releaseUnusedLive() {
+    val used =
+        synchronized(lock) {
+          liveRelease = null
+          val recent = SystemClock.elapsedRealtime() - liveUsedAt < LIVE_RELEASE_MS
+          // Used lately: the next Kokoro sentence asks again
+          if (recent) return
+          (listOfNotNull(wanted) + window).map { it.model }.toSet()
+        }
+    NeuralModel.entries.filter { it.live && it !in used }.forEach { host.release(it) }
+  }
+
+  /**
+   * The preparing thread stayed idle for `IDLE_RELEASE_MS`: the models prepared ahead (Kokoro, ~1 GB
+   * and growing with long sentences) are freed, e.g. while Piper reads alone or the whole book waits
+   * for the charger (M6 step 10). They load again with the next preparation (~4.5 s).
+   */
+  private fun releaseIdlePrepared() {
+    val idle =
+        synchronized(lock) {
+          idleRelease = null
+          runningPrepare == null && nextPrepare() == null
+        }
+    if (idle) NeuralModel.entries.filter { !it.live }.forEach { host.release(it) }
+  }
+
+  /** Called under `lock`. `restart`: wait the full time again even if a release already waits. */
+  private fun scheduleIdleRelease(restart: Boolean) {
+    if (idleRelease != null && !restart) return
+    idleRelease?.cancel(false)
+    idleRelease =
+        try {
+          prepareExecutor.schedule(::releaseIdlePrepared, IDLE_RELEASE_MS, TimeUnit.MILLISECONDS)
+        } catch (_: RejectedExecutionException) {
+          null // shut down: the models are freed by `shutdown`
+        }
+  }
 
   /** Runs on the preparing thread after the current sentence, so no write races a removal. */
   fun afterCurrent(block: () -> Unit) = prepareExecutor.execute(block)
@@ -211,6 +271,12 @@ class SynthQueue(
               else nextLive()?.let { Task.Live(it) }?.also { runningLive = it }
           val prepare =
               if (runningPrepare != null) null else nextPrepare()?.also { runningPrepare = it }
+          if (prepare != null) {
+            idleRelease?.cancel(false)
+            idleRelease = null
+          } else if (runningPrepare == null) {
+            scheduleIdleRelease(restart = false)
+          }
           live to prepare
         }
     live?.let {
@@ -232,6 +298,7 @@ class SynthQueue(
     val forWanted =
         synchronized(lock) {
           runningLive = null
+          if (key.model.live) liveUsedAt = SystemClock.elapsedRealtime()
           when {
             !isNeeded(key) -> Unit
             result is SynthResult.Ready -> ready[key] = result.pcm
@@ -309,6 +376,15 @@ class SynthQueue(
     const val TAG = "AbookNeural"
     /** How much the last prepared sentence moves the average. */
     const val RTF_WEIGHT = 0.2
+    /** How long the preparing thread stays idle before the models prepared ahead are freed. */
+    const val IDLE_RELEASE_MS = 60_000L
+    /** How long a live model stays unused, while Kokoro speaks, before it is freed. */
+    const val LIVE_RELEASE_MS = 120_000L
+
+    fun singleThread(name: String) =
+        ScheduledThreadPoolExecutor(1) { Thread(it, name) }.apply {
+          executeExistingDelayedTasksAfterShutdownPolicy = false
+        }
   }
 }
 
