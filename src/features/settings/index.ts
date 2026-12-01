@@ -1,5 +1,6 @@
 export { SettingsScreen } from './screens/SettingsScreen';
 export type { SettingsScreenProps } from './screens/SettingsScreen';
+export type { RestoreBackup } from './hooks/useBackupImport';
 export { VoicePicker } from './components/VoicePicker';
 export {
   settingsChanged,

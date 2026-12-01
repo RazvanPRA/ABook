@@ -21,5 +21,6 @@ export type {
   BackupFailure,
   BackupRepository,
   BackupSummary,
+  CheckedBackup,
   ExportedBackup,
 } from './backup';

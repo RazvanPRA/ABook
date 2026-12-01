@@ -54,6 +54,8 @@ export class FakeTtsEngine implements TtsEngine {
   };
   /** Every limit sent, in order. */
   readonly caps: number[] = [];
+  /** Every `keepPrepared` list, in order. */
+  readonly kept: string[][] = [];
   /** How many times every book's prepared audio was removed. */
   allRemoved = 0;
   /** How many times the whole book's preparation was cancelled. */
@@ -135,6 +137,10 @@ export class FakeTtsEngine implements TtsEngine {
   setPreparedCap(bytes: number): void {
     this.caps.push(bytes);
     this.storage = { ...this.storage, audioCapBytes: bytes };
+  }
+
+  keepPrepared(bookIds: readonly string[]): void {
+    this.kept.push([...bookIds]);
   }
 
   async removeAllPrepared(): Promise<void> {

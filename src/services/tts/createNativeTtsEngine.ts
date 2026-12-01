@@ -145,6 +145,7 @@ export function createNativeTtsEngine(
     },
     removePrepared: bookId => native.removePrepared(bookId),
     setPreparedCap: bytes => native.setPreparedCap(bytes),
+    keepPrepared: bookIds => native.keepPrepared([...bookIds]),
     removeAllPrepared: () => native.removeAllPrepared(),
     storageInfo: () => storageInfoOf(native),
     async stop() {

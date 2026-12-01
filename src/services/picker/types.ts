@@ -13,3 +13,9 @@ export interface PdfPicker {
   /** The picked PDF, or `null` when the user closed the picker. */
   pickPdf(): Promise<PickedDocument | null>;
 }
+
+/** The system file picker, for a backup file (M7 step 8). */
+export interface BackupPicker {
+  /** The picked file, or `null` when the user closed the picker. */
+  pickBackup(): Promise<PickedDocument | null>;
+}

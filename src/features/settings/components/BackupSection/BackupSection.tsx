@@ -2,11 +2,18 @@ import React from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppText, Button, Card, Section } from '@/shared/ui';
+import type { RestoreBackup } from '../../hooks/useBackupImport';
 import { useBackupExport } from '../../hooks/useBackupExport';
+import { BackupImport } from './BackupImport';
 import { styles } from './BackupSection.styles';
 
-/** "BACKUP": export the library to a JSON file and share it (import comes in M7 step 8). */
-export function BackupSection() {
+export interface BackupSectionProps {
+  /** The app session's restore; missing when the screen is rendered alone. */
+  restore?: RestoreBackup;
+}
+
+/** "BACKUP": export the library to a JSON file and share it; import one and restore it. */
+export function BackupSection({ restore }: BackupSectionProps) {
   const { t } = useTranslation();
   const backup = useBackupExport();
   return (
@@ -30,6 +37,9 @@ export function BackupSection() {
               {t('settings.backup.exportFailed')}
             </AppText>
           ) : null}
+          <View style={styles.actions}>
+            <BackupImport restore={restore} />
+          </View>
         </View>
       </Card>
     </Section>

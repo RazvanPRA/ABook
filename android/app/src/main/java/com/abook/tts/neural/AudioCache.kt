@@ -71,6 +71,19 @@ class AudioCache(context: Context) {
     totalBytes = -1
   }
 
+  /** Everything prepared for books not in `bookIds`. */
+  @Synchronized
+  fun keepOnly(bookIds: Collection<String>) {
+    val kept = bookIds.mapTo(HashSet(), ::safe)
+    val gone = root.listFiles().orEmpty().filter { it.isDirectory && it.name !in kept }
+    if (gone.isEmpty()) return
+    gone.forEach { book ->
+      lengths.keys.removeAll { it.parentFile == book }
+      book.deleteRecursively()
+    }
+    totalBytes = -1
+  }
+
   /** Everything prepared, for every book. */
   @Synchronized
   fun removeAll() {

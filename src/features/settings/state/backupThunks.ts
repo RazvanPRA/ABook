@@ -1,11 +1,13 @@
 import type { ThunkAction, UnknownAction } from '@reduxjs/toolkit';
-import type { BackupRepository } from '@/repositories';
+import type { BackupCheck, BackupRepository } from '@/repositories';
+import type { BackupPicker } from '@/services/picker';
 import type { FileSharer } from '@/services/share';
 import { logger } from '@/shared/utils';
 
 /** What the backup section uses of `extra`. */
 export interface BackupDependencies {
-  backupRepository: Pick<BackupRepository, 'exportTo'>;
+  backupRepository: Pick<BackupRepository, 'exportTo' | 'read'>;
+  backupPicker: BackupPicker;
   fileSharer: FileSharer;
 }
 
@@ -33,4 +35,15 @@ export const exportBackup =
       logger.warn('settings: the backup could not be exported', error);
       return false;
     }
+  };
+
+/**
+ * "Importă backup": the picked file, read and checked whole; nothing is written (M7 decision 2).
+ * `null` when the user closed the picker.
+ */
+export const readPickedBackup =
+  (): BackupThunk<BackupCheck | null> =>
+  async (_dispatch, _getState, extra) => {
+    const picked = await extra.backupPicker.pickBackup();
+    return picked === null ? null : extra.backupRepository.read(picked.uri);
   };

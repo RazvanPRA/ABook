@@ -7,14 +7,20 @@ import { BackupSection } from '../components/BackupSection';
 import { ReadingSection } from '../components/ReadingSection';
 import { StorageSection } from '../components/StorageSection';
 import { VoiceSection } from '../components/VoiceSection';
+import type { RestoreBackup } from '../hooks/useBackupImport';
 
 export interface SettingsScreenProps {
   /** Counts the times the tab was focused (`SettingsRoute`); the storage sizes are read again. */
   visit?: number;
+  /** Writes a checked backup over the library and starts the app again (`app/`). */
+  onRestoreBackup?: RestoreBackup;
 }
 
 /** Settings (05-setari.png): voice, reading, storage and backup. */
-export function SettingsScreen({ visit = 0 }: SettingsScreenProps) {
+export function SettingsScreen({
+  visit = 0,
+  onRestoreBackup,
+}: SettingsScreenProps) {
   const { t } = useTranslation();
   return (
     <View style={styles.screen} testID="screen-settings">
@@ -23,7 +29,7 @@ export function SettingsScreen({ visit = 0 }: SettingsScreenProps) {
         <VoiceSection />
         <ReadingSection />
         <StorageSection visit={visit} />
-        <BackupSection />
+        <BackupSection restore={onRestoreBackup} />
       </ScrollView>
     </View>
   );

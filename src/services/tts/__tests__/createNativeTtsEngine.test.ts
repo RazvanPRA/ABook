@@ -21,6 +21,7 @@ function setup() {
     warmUp: jest.fn((_voiceId: string) => {}),
     removePrepared: jest.fn(async (_bookId: string) => {}),
     setPreparedCap: jest.fn((_bytes: number) => {}),
+    keepPrepared: jest.fn((_bookIds: string[]) => {}),
     removeAllPrepared: jest.fn(async () => {}),
     getStorageInfo: jest.fn(async () => ({
       audioBytes: 5_000_000,
@@ -314,6 +315,8 @@ describe('preparing to disk', () => {
     expect(native.setPreparedCap).toHaveBeenCalledWith(2 * 1024 ** 3);
     await engine.removeAllPrepared();
     expect(native.removeAllPrepared).toHaveBeenCalled();
+    engine.keepPrepared(['b1']);
+    expect(native.keepPrepared).toHaveBeenCalledWith(['b1']);
   });
 
   it('reports the storage of the voices as the native side counts it', async () => {

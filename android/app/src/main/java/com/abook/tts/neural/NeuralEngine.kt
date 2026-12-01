@@ -175,6 +175,11 @@ class NeuralEngine(
     }
   }
 
+  /** Removes the prepared audio of every book not in `bookIds`, once the current sentence is done. */
+  fun keepPrepared(bookIds: List<String>) {
+    queue.afterCurrent { cache.keepOnly(bookIds) }
+  }
+
   override fun stop(done: () -> Unit) {
     handler.post {
       current = null

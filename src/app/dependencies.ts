@@ -16,7 +16,12 @@ import {
   type WebViewTransport,
 } from '@/services/pdf';
 import { createBookRelease, type BookRelease } from '@/services/bookRelease';
-import { createDocumentsPdfPicker, type PdfPicker } from '@/services/picker';
+import {
+  createDocumentsBackupPicker,
+  createDocumentsPdfPicker,
+  type BackupPicker,
+  type PdfPicker,
+} from '@/services/picker';
 import { createNativeFileSharer, type FileSharer } from '@/services/share';
 import {
   createNativePlaybackNotifier,
@@ -37,6 +42,7 @@ import {
 export interface FeatureDependencies extends AppDependencies {
   pdfExtractor: PdfTextExtractor;
   pdfPicker: PdfPicker;
+  backupPicker: BackupPicker;
   fileSharer: FileSharer;
   ttsEngine: TtsEngine;
   playbackNotifier: PlaybackNotifier;
@@ -73,6 +79,7 @@ export const createAppServices = (
         stores.files.readBase64(path, offset, length),
     }),
     pdfPicker: createDocumentsPdfPicker(),
+    backupPicker: createDocumentsBackupPicker(),
     fileSharer: createNativeFileSharer(),
     ttsEngine: createNativeTtsEngine(),
     playbackNotifier: createNativePlaybackNotifier(),
@@ -99,6 +106,7 @@ export const featureDependencies = ({
   storageRepository,
   pdfExtractor,
   pdfPicker,
+  backupPicker,
   fileSharer,
   ttsEngine,
   playbackNotifier,
@@ -111,6 +119,7 @@ export const featureDependencies = ({
   storageRepository,
   pdfExtractor,
   pdfPicker,
+  backupPicker,
   fileSharer,
   ttsEngine,
   playbackNotifier,
