@@ -158,6 +158,11 @@ jest.mock('./specs/NativeAbookTts', () => ({
     cancelWholeBook: jest.fn(),
     warmUp: jest.fn(),
     removePrepared: jest.fn(async () => {}),
+    getStorageInfo: jest.fn(async () => ({
+      audioBytes: 0,
+      audioCapBytes: 0,
+      modelBytes: 0,
+    })),
     stop: jest.fn(async () => {}),
     isSpeaking: jest.fn(async () => false),
     openSettings: jest.fn(async () => {}),

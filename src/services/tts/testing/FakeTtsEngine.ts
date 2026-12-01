@@ -6,6 +6,7 @@ import {
   type SpeakOptions,
   type TtsEngine,
   type TtsErrorCode,
+  type TtsStorageInfo,
   type Voice,
 } from '../types';
 
@@ -45,6 +46,12 @@ export class FakeTtsEngine implements TtsEngine {
   readonly prepares: PrepareRequest[] = [];
   /** Books whose prepared audio was removed. */
   readonly removed: string[] = [];
+  /** What `storageInfo` reports; tests set it. */
+  storage: TtsStorageInfo = {
+    audioBytes: 0,
+    audioCapBytes: 1024 * 1024 * 1024,
+    modelBytes: 0,
+  };
   /** How many times the whole book's preparation was cancelled. */
   wholeCancels = 0;
   /** Voices whose model was asked to load. */
@@ -119,6 +126,10 @@ export class FakeTtsEngine implements TtsEngine {
 
   async removePrepared(bookId: string): Promise<void> {
     this.removed.push(bookId);
+  }
+
+  async storageInfo(): Promise<TtsStorageInfo> {
+    return { ...this.storage };
   }
 
   async stop(): Promise<void> {

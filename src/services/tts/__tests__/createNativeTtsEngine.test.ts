@@ -20,6 +20,11 @@ function setup() {
     cancelWholeBook: jest.fn(),
     warmUp: jest.fn((_voiceId: string) => {}),
     removePrepared: jest.fn(async (_bookId: string) => {}),
+    getStorageInfo: jest.fn(async () => ({
+      audioBytes: 5_000_000,
+      audioCapBytes: 1_073_741_824,
+      modelBytes: 210_000_000,
+    })),
     onPrepare: ((handler: (event: PrepareEvent) => void) => {
       emitPrepare = handler;
       return { remove: removeSubscription };
@@ -299,5 +304,14 @@ describe('preparing to disk', () => {
     const { native, engine } = setup();
     await engine.removePrepared('b1');
     expect(native.removePrepared).toHaveBeenCalledWith('b1');
+  });
+
+  it('reports the storage of the voices as the native side counts it', async () => {
+    const { engine } = setup();
+    await expect(engine.storageInfo()).resolves.toEqual({
+      audioBytes: 5_000_000,
+      audioCapBytes: 1_073_741_824,
+      modelBytes: 210_000_000,
+    });
   });
 });

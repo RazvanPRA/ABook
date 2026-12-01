@@ -13,3 +13,5 @@ export { createLocalProgressRepository } from './progress';
 export type { ProgressByBook, ProgressRepository } from './progress';
 export { createLocalSettingsRepository } from './settings';
 export type { SettingsRepository } from './settings';
+export { createLocalStorageRepository } from './storage';
+export type { BookUsage, StorageRepository, StorageUsage } from './storage';

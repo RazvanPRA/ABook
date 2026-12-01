@@ -27,6 +27,9 @@ class PrepareProgress(
     val charging: Boolean,
 )
 
+/** What the voices keep on the device, in bytes (`getStorageInfo`). */
+class StorageSizes(val audioBytes: Long, val audioCapBytes: Long, val modelBytes: Long)
+
 /**
  * The neural voices (Piper, Kokoro) behind the same events as the system voice. State lives on its
  * own thread; synthesis runs on `SynthQueue`'s. `start` is reported when the audio starts, with how
@@ -39,6 +42,7 @@ class NeuralEngine(
 ) : Speaker {
   private class Pending(val utterance: Utterance, val key: SynthKey, val askedAt: Long)
 
+  private val appContext = context.applicationContext
   private val thread = HandlerThread("abook-neural").apply { start() }
   private val handler = Handler(thread.looper)
   private val player = PcmPlayer(handler)
@@ -164,6 +168,10 @@ class NeuralEngine(
   override fun isSpeaking(result: (Boolean) -> Unit) {
     handler.post { result(current != null) }
   }
+
+  /** Bytes on disk (M7 step 3). Counts the audio folder on first use: call it off the main thread. */
+  fun storageInfo() =
+      StorageSizes(cache.bytesOnDisk(), AudioCache.CAP_BYTES, ModelSize.bytes(appContext))
 
   /** Low memory: the model goes, and loads again on the next sentence. */
   fun releaseModel() {

@@ -94,6 +94,13 @@ Each step ends with a green `npm run check` and its own commit. Its section here
 - Native `getStorageInfo` (spec, Codegen, native build) and `TtsEngine.storageInfo`; `FakeTtsEngine` follows.
 - **Tests:** usage over `InMemory*` stores (a missing PDF, several chapter parts); the native mapping.
 
+**Done** (2026-12-01). Findings:
+- `StorageRepository.readUsage(order)` (`repositories/storage`, in `AppDependencies`) returns `{ books: [{ id, pdfBytes, textBytes }], otherBytes }`. It makes one `getAllKeys` call, then one `getMany` per book, so only one book's text is in JS at a time. `otherBytes` covers settings, the order, the schema version, and the keys of books not asked for (orphans before the sweep). Sizes are UTF-8 bytes counted by a pure `utf8Length`, without `TextEncoder`, so Hermes support doesn't matter; it's checked against `Buffer.byteLength`.
+- `FileStore` needs nothing new for usage (`size` already returns `null` for a missing file). `cacheDir` / `writeText` / `readText` move to step 7, where the backup first uses them.
+- Native: `getStorageInfo()` → `{ audioBytes, audioCapBytes, modelBytes }` runs on its own `abook-storage-info` thread, because the first count walks the audio folder. `AudioCache.bytesOnDisk()` reuses the running total. `ModelSize` sums `assets/tts/` once per process (both models plus espeak-ng-data, about 204 MB on disk here) through `AssetInputStream.available()`, which gives the full length of compressed assets too (`tokens.txt`, the lexicon), where `openFd` would throw. It adds the espeak-ng-data copy in `files/tts/`. `audioCapBytes` is still `AudioCache.CAP_BYTES` until step 5. iOS resolves zeros (never compiled).
+- `:app:compileDebugKotlin` passes, and Codegen generated `getStorageInfo`. The real sizes are first seen on the emulator in step 4, when the section shows them.
+- Lint: `createNativeTtsEngine` went over 40 lines. `storageInfoOf` and `onInterruptionOf` moved out, next to `usableVoices`.
+
 #### 4. Storage section UI
 - `SegmentedBar` primitive (in the `abook://dev/ui` catalog too); legend rows "Fișiere PDF", "Text, progres, semne (AsyncStorage)", "Audio generat", "Modele de voce" (fixed); refreshed on screen focus.
 - **Tests:** the bar's segments and accessibility label; the section's states (loading, empty library, values).
