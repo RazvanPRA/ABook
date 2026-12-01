@@ -166,7 +166,9 @@ describe('the neural voice (M6)', () => {
     );
     expect(queue).toContain('singleThread("abook-neural-live")');
     expect(queue).toContain('singleThread("abook-neural-prepare")');
-    expect(queue).toContain('ScheduledThreadPoolExecutor(1) { Thread(it, name) }');
+    expect(queue).toContain(
+      'ScheduledThreadPoolExecutor(1) { Thread(it, name) }',
+    );
     const host = read(
       'android/app/src/main/java/com/abook/tts/neural/ModelHost.kt',
     );

@@ -313,6 +313,11 @@ Only with Book-PDF, on the owner's phone:
 #### 11. Closing
 - `modular-architecture` §10 checklist, summary of units, `PLAN.md` (M6 ✅, M7 without the voice section, risks), `CLAUDE.md` (M6 pitfalls, `npm run tts:model`).
 
+**Done** (2026-12-01).
+- **§10 checklist:** no circular or cross-feature internal imports (lint); no hard-coded strings or colours (lint); tests added with each step; `npm run check` green. `session/speech.ts` had grown to 212 lines with the bridge: voice picking and `fail` moved to `session/voice.ts`. Three Kotlin files stay over 200 lines, each with an `arch-exception` line: `SynthQueue` (one lock over both queues, the jobs and the release timers), `NeuralEngine` (the engine thread's state for one utterance; its parts already live in `SynthQueue`, `DiskReader`, `BookPreparation`, `PcmPlayer`), `AbookTtsModule` (the spec's surface).
+- **New units.** Native (`com.abook.tts.neural`): `NeuralEngine`, `SynthQueue`, `ModelHost`, `NeuralModels`, `NeuralVoices`, `EspeakData`, `PcmPlayer`, `AacCodec`, `AudioCache`, `DiskReader`, `BookPreparation`, `PrepareService`, `PowerWatch`; `Speaker` extracted from `SpeechEngine`. Services: `preparedAhead` (`neuralModelOf`, `bridgeVoiceOf`). Player: `sentencesAhead`, `lagMonitor`, `preparationLead`, `preparingMinutes`, session `fallback`, `preparation`, `bridge`, `voice`; `VoiceOption`. Book: `wholeBookState`, `wholeBookThunks`, `useWholeBook`, `VoicePreparation`. Settings: `VoicePicker` / `VoicePickerView`, `useVoicePicker`, `useVoiceLabels`, `voiceOptions` (rewritten), `chooseVoice`. Shared: `SheetModal`. Scripts: `fetch-tts-model`.
+- **`PLAN.md`:** M6 ✅ with the postponed 30-minute run, steps ticked, risks for memory and the run. **`CLAUDE.md`:** "Pitfalls found in M6" and `npm run tts:model` under Commands.
+
 ## Reused
 
 `AbookTtsModule`, `SpeechEngine.Listener`, `SpeechFocus`, `PlaybackService`, `PlaybackNotification`, `SPEECH_AUDIO`, `createNativeTtsEngine`, `FakeTtsEngine`, `pickVoice`, `speakSentence` and the session's token, `BookRelease`, `Snackbar`, `playerView`, `SettingsRepository` (`voiceId`, `rate`, `pitch` already stored), `Slider`, `Select`, `MenuSheet`, `TtsDebugScreen` / `useTtsProbe`, `BookRepository.getChapter`.
@@ -336,10 +341,10 @@ Only with Book-PDF, on the owner's phone:
 
 ## Definition of done – M6
 
-- [ ] On the owner's phone, a Book-PDF book plays for 30 minutes with the screen off on Piper, with no audible gap between sentences, at speeds 0.75–2.0.
-- [ ] With Kokoro, a prepared chapter plays with no gap, the next chapter is prepared during playback, and the player shows how much is ready.
-- [ ] Engine, voice, speed and pitch are set in Settings and changed from the player.
-- [ ] With the model missing or failing, playback falls back to the system voice and shows a notice.
-- [ ] No sentence is skipped or doubled with prefetch on quick taps (Jest and phone).
-- [ ] No model or audio file in git; release is `arm64-v8a` only; the APK size is recorded.
-- [ ] No circular or internal cross-feature imports; `npm run check` green; one commit per step.
+- [ ] On the owner's phone, a Book-PDF book plays for 30 minutes with the screen off on Piper, with no audible gap between sentences, at speeds 0.75–2.0. **Postponed by the owner** (2026-12-01); speeds checked in step 5, minutes of Piper on the phone in step 10.
+- [x] With Kokoro, a prepared chapter plays with no gap, the next chapter is prepared during playback, and the player shows how much is ready.
+- [x] Engine, voice, speed and pitch are set in Settings and changed from the player.
+- [x] With the model missing or failing, playback falls back to the system voice and shows a notice (missing: emulator; failing: Jest).
+- [x] No sentence is skipped or doubled with prefetch on quick taps (Jest; the emulator in step 10, the phone in step 4).
+- [x] No model or audio file in git; release is `arm64-v8a` only; the APK size is recorded (289.7 MB).
+- [x] No circular or internal cross-feature imports; `npm run check` green; one commit per step.

@@ -30,6 +30,7 @@ npx react-native-asset # after adding a font to assets/fonts
 npm run pdf:webview    # regenerate the PDF WebView page (also on postinstall and in check)
 npm run dev:pdfs -- --push [--samples]  # test PDFs → .dev-pdfs/ → the app's files/dev-pdfs (abook://dev/pdf)
 # abook://dev/tts (__DEV__): the device's voices and the events of a spoken sentence
+npm run tts:model      # sherpa-onnx AAR + Piper/Kokoro models (pinned SHA-256) → gitignored assets; needed before any native build
 ```
 
 The PDF WebView page (`src/services/pdf/webview/generated/`, 2.4 MB, gitignored) is generated from `src/services/pdf/webview/page` + `pdfjs-dist` by `scripts/build-pdf-webview.js`. Metro, tsc and Jest need it; a test fails when it is stale.
@@ -133,3 +134,14 @@ Branches: `main` ← `dev` ← `m<N>-<name>` (for example `m0-fundatie`, `m0-sch
 - **Jest:** Gesture Handler 3 needs `disableRootViewCheck`; the Reanimated mock needs `useEvent` and `setGestureState`; `useSharedValue` keeps its object between renders.
 - **Emulator checks:** the AsyncStorage database can be read with `adb exec-out run-as com.abook cat databases/AsyncStorage-wal`; `abook://dev/storage` counts keys. Don't touch the emulator during a timed run (a volume key once paused one), and don't edit sources while one runs (Fast Refresh may reload the app).
 - **`npm run emu` from a tool call never returns** (Metro keeps its pipe): start it with `Start-Process` and read `android/build/run-android/`.
+
+## Pitfalls found in M6
+
+- **Neural voices** (Piper live, Kokoro prepared ahead) run in `AbookTts` through sherpa-onnx **1.13.8**, pinned: 2.x dropped espeak-ng, which Piper needs. Models and the AAR are never committed; `npm run tts:model` fetches them, and the build stops without them (`-PwithoutTtsModels` builds without). Decisions and findings: `.claude/plans/M6-neural-voice.md`.
+- **The sherpa-onnx generate callback must be a named class** (`SynthCallback`, kept by R8): a Kotlin 2 lambda has no `invoke([F)` and the JNI aborts the process.
+- **Two synthesis threads** (`abook-neural-live`, `abook-neural-prepare`) and one lock per model in `ModelHost.use`: never call an `OfflineTts` outside `use`. onnxruntime's worker threads inherit the creator's name, so `top -H` shows each name twice.
+- **Release ABIs:** `ndk.abiFilters` on a build type is joined with React Native's `defaultConfig` filter and narrows nothing; release drops the other ABIs with `androidComponents.onVariants(withBuildType("release"))` and `packaging.jniLibs.excludes`.
+- **Release builds:** `run-as` doesn't work, so the app's files are seen only in debug; on release use `logcat` (tag `AbookNeural`) and `dumpsys meminfo` / `dumpsys audio` (the app's `AudioTrack` shows `state:started` while it speaks).
+- **Gradle logs written from PowerShell are UTF-16:** read them with `iconv -f utf-16` or `grep -a`.
+- **The owner's phone:** never pull down or screenshot the notification shade; check the app's notification with `dumpsys notification`. Prefer checks of 1–4 minutes with an expected log line. To run on battery (Doze, "toată cartea" off the charger) use adb over Wi-Fi (`adb tcpip 5555`, then `adb connect <ip>:5555`).
+- **Charging can be simulated** with `adb shell dumpsys battery unplug` / `reset`; Android 12+ refuses a foreground service started from the background, so `PrepareService` stays while unplugged and only pauses.

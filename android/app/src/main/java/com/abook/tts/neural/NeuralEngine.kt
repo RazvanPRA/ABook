@@ -1,3 +1,4 @@
+// arch-exception: the engine thread owns playback, disk reads and progress for one utterance at a time; the parts already live in SynthQueue, DiskReader, BookPreparation and PcmPlayer (M6 step 11)
 package com.abook.tts.neural
 
 import android.content.Context

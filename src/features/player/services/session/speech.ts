@@ -1,17 +1,13 @@
-import {
-  bridgeVoiceOf,
-  pickVoice,
-  type TtsError,
-  type Voice,
-} from '@/services/tts';
+import type { TtsError } from '@/services/tts';
 import type { ChapterChunk } from '@/shared/domain';
 import { nextChapter } from '../position';
 import { sentencesAhead } from '../sentencesAhead';
-import { currentChunk, newToken, report, silence, update } from './core';
-import { fallBack, noteWait, systemVoices } from './fallback';
+import { currentChunk, newToken, report, update } from './core';
+import { fallBack, noteWait } from './fallback';
 import { preparedToSpeak } from './bridge';
 import { preparesAhead } from './preparation';
-import type { SessionCore, SessionError } from './types';
+import type { SessionCore } from './types';
+import { ensureVoice, fail } from './voice';
 
 /** How far into a chapter the next one is read ahead. */
 const PREFETCH_AT = 0.8;
@@ -25,54 +21,6 @@ interface Attempt {
   /** Its wait counts towards falling behind (`noteWait`). */
   readonly counted: boolean;
   readonly onDone: OnSentenceDone;
-}
-
-export function fail(core: SessionCore, error: SessionError): void {
-  silence(core);
-  core.wantsPlay = false;
-  core.pausedAt = null;
-  update(core, { status: 'error', error, waiting: false });
-}
-
-/** The play's voice, and the bridge voice; only system voices after a fallback. */
-function pickVoices(
-  core: SessionCore,
-  voices: readonly Voice[],
-  language: string,
-): void {
-  const savedId = core.ports.settings().voiceId;
-  const fallen = core.fallback !== null;
-  const { voice, replaced } = fallen
-    ? pickVoice(systemVoices(voices), { savedId: null, language })
-    : pickVoice(voices, { savedId, language });
-  core.voiceId = voice?.id;
-  core.bridgeVoiceId = fallen ? null : bridgeVoiceOf(voices);
-  core.pickedFor = savedId;
-  update(core, { voiceReplaced: replaced && voice !== null });
-}
-
-/** Picks the voice of this play; `false` when there is none, which is told in the snapshot. */
-async function ensureVoice(core: SessionCore, token: number): Promise<boolean> {
-  if (core.voiceId !== undefined || core.book === null) {
-    return core.voiceId !== undefined;
-  }
-  const { language } = core.book;
-  try {
-    const voices = await core.ports.engine.listVoices();
-    if (token !== core.token) {
-      return false;
-    }
-    pickVoices(core, voices, language);
-  } catch {
-    if (token === core.token) {
-      fail(core, 'speech');
-    }
-    return false;
-  }
-  if (core.voiceId === undefined) {
-    fail(core, 'voice');
-  }
-  return core.voiceId !== undefined;
 }
 
 function prefetchNext(core: SessionCore, chunk: ChapterChunk): void {

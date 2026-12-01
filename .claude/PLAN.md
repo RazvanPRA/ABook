@@ -132,7 +132,7 @@ Steps, decisions and findings: `.claude/plans/M5-player.md` (branch `m5-player`)
 **On the emulator:** only the PDFs from `C:\ModDeInvatare\Book-PDF` (sample PDFs: M3 plan). Books are read only in `en-US` (owner's decision, 2026-11-24).
 **Done when:** after the app is killed, playback resumes at the same sentence.
 
-## M6 – Neural voice: Piper and Kokoro  *(new; owner's decision, 2026-11-30; `tts-playback-engine` skill)*
+## M6 – Neural voice: Piper and Kokoro ✅  *(new; owner's decision, 2026-11-30; closed 2026-12-01; `tts-playback-engine` skill)*
 
 Steps, decisions and findings: `.claude/plans/M6-neural-voice.md` (branch `m6-voce-neurala`, written at step 1).
 
@@ -154,14 +154,17 @@ Steps, decisions and findings: `.claude/plans/M6-neural-voice.md` (branch `m6-vo
 **Steps (outline):**
 1. ✅ Branch, plan, and an update of `PROMPT.md` and the `tts-playback-engine` skill.
 2. ✅ **Spike** (`abook://dev/tts`): Kokoro and Piper on sentences from Book-PDF, on the phone. Gate result: Piper live + Kokoro prepared ahead (above).
-3. Native neural engine in `AbookTts` for both models: model loaded off the main thread, synthesis queue, `AudioTrack`, the same events.
-4. `prefetch` from the session; cancelled by the generation token on skips and quick taps.
-5. Speed and pitch through `PlaybackParams`; audio focus, the service and the notification unchanged.
-6. Fallback to the system voice, with states and a notice.
-7. Disk cache and background preparation for Kokoro (required).
-8. Voice settings: engine, voice, speed, pitch, sample; quick changes from the player.
-9. APK: model assets, `abiFilters`, size check, licence notices.
-10. Phone verification, then 11. closing.
+3. ✅ Native neural engine in `AbookTts` for both models: model loaded off the main thread, synthesis queue, `AudioTrack`, the same events.
+4. ✅ `prefetch` from the session; cancelled by the generation token on skips and quick taps.
+5. ✅ Speed and pitch through `PlaybackParams`; audio focus, the service and the notification unchanged.
+6. ✅ Fallback to the system voice, with states and a notice.
+7. ✅ Disk cache and background preparation for Kokoro (required).
+8. ✅ Voice settings: engine, voice, speed, pitch, sample; quick changes from the player.
+9. ✅ APK: model assets, `abiFilters`, size check, licence notices.
+10. ✅ Verification (phone, then the emulator when the phone was unreachable). Added on the owner's request: **Piper reads while the chosen Kokoro voice is prepared** and Kokoro takes over at the next chapter; idle models are freed (Kokoro after 60 s idle, Piper 2 min after its last use).
+11. ✅ Closing.
+
+**Closed with one item open:** the 30-minute Piper run with the screen off at 0.75–2.0 was postponed by the owner (short checks only for now); everything else in "Done when" was seen on the phone or the emulator (M6 plan, step 10).
 
 **Tests:** with `FakeTtsEngine`: the `prefetch` contract, cancellation by the generation token, fallback when the model fails or falls behind, no sentence skipped or doubled; Kokoro's lead, wait and cache eviction; the voice settings.
 **On the device:** only the PDFs from `C:\ModDeInvatare\Book-PDF`, on the owner's phone.
@@ -217,4 +220,6 @@ Steps, decisions and findings: `.claude/plans/M6-neural-voice.md` (branch `m6-vo
 | The Piper lessac voice is trained on a research-only dataset (Lessac Blizzard 2013: no voice synthesis products or services) | M6 step 9 | fine for personal use; before any public release swap it for a Piper voice with a permissive dataset, or keep Kokoro only (Apache 2.0) |
 | sherpa-onnx native libraries with RN 0.88 / Gradle 9 / NDK, 16 KB page alignment; 1.13.8 (pinned for espeak-ng) gets no more fixes | M6 step 2 ✅ (aligned, builds) | Kokoro alone runs on 2.x if Piper is ever dropped |
 | espeak-ng (GPL-3), used by Kokoro and Piper for pronunciation | M8, before any store release | personal use only, or a licence review |
-| Pitch without a native knob in Kokoro | M6 step 5 | `PlaybackParams.setPitch` on `AudioTrack` |
+| Pitch without a native knob in Kokoro | M6 step 5 ✅ | `PlaybackParams.setPitch` on `AudioTrack` |
+| Memory: Piper and Kokoro loaded together reach ~2 GB PSS (onnxruntime arenas grow with long sentences) | M6 step 10 ✅ (idle models freed: ~1 GB with one) | `onTrimMemory` frees both; the 30-minute run (postponed) measures memory over time |
+| The 30-minute Piper run with the screen off (M6 "Done when") | postponed by the owner (2026-12-01) | run it before M8, on the phone |

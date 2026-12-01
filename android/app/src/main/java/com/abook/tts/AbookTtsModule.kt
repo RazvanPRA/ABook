@@ -1,3 +1,4 @@
+// arch-exception: the TurboModule surface of the spec (one override per method) plus its event emitters (M6 step 11)
 package com.abook.tts
 
 import android.content.ComponentCallbacks2

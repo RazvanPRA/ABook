@@ -10,7 +10,7 @@ import {
 import { report, silence, update } from './core';
 import { stopPreparation } from './preparation';
 import { enter, following, reachEnd } from './navigation';
-import { fail } from './speech';
+import { fail } from './voice';
 import { IDLE, type SessionBook, type SessionCore } from './types';
 
 /** A longer pause resumes one sentence earlier, for context. */
