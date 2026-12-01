@@ -131,6 +131,14 @@ Each step ends with a green `npm run check` and its own commit. Its section here
 - Per-book rows (only `ready` books with a PDF): title, size, "Șterge PDF-ul" with a confirmation. `StorageRepository.removePdf`; refused while that book imports. The book screen shows "fără PDF" instead of the size.
 - **Tests:** the PDF is removed and the keys are untouched; the book still opens and plays (fake app); a `processing` / `failed` book is not offered.
 
+**Done** (2026-12-01). Findings:
+- Uses of `bookPdfPath` / `fileUri` / `fileSizeBytes`: only the book screen's size chip and the delete dialog's "Se eliberează" assumed a PDF. Resume and retry already check `BookRepository.hasPdf`, and the player reads only AsyncStorage. No meta field and no migration are needed: the book screen already loads `content.hasPdf` from the file system on every mount. `formatBookMeta` takes `hasPdf` and shows "Fără PDF" instead of the size, and the delete dialog drops its size line. A restored book (step 8) gets the same display for free.
+- `StorageRepository.removePdf(id)` removes the file only (no key read or written; a missing file is not an error). The settings thunk `removeBookPdf` accepts only a `ready` book. An import always keeps its book `processing`, so this also covers "refused while that book imports" without settings importing the import feature (import → settings already exists, so the other direction would be a cycle). `bookPdfRemoved` bumps `storageRevision`, so the sizes are read again.
+- UI: `PdfFilesCard` under the storage card, one `ListRow` per ready book with a PDF (title, size, trash `IconButton` labelled "Șterge PDF-ul cărții „…”"), and a `ConfirmDialog` that says what stays and that the import can't be resumed. It renders nothing when no book has a PDF.
+- A book with the same PDF re-imported later is still reported as a duplicate: the fingerprint stays in the meta. That is acceptable, and "Păstrează ambele" works.
+- Emulator: deleting *The Clean Coder*'s PDF from Settings went from 9 PDF files to 8. The book screen shows "244 de pagini · Fără PDF", and "Începe să asculți" plays (Piper `AudioTrack` `state:started`).
+- New units: `removePdf`, `removeBookPdf`, `bookPdfRemoved`, `usePdfFiles`, `PdfFilesCard`. Reused: `ListRow`, `IconButton`, `ConfirmDialog`, `content.hasPdf`, `formatBookMeta`.
+
 ### M7c – Backup
 
 #### 7. Format, validation, export

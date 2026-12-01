@@ -100,6 +100,19 @@ describe('LocalStorageRepository.readUsage', () => {
     }
   });
 
+  it('removes only the PDF: no key is read or written', async () => {
+    const { kv, files, storage } = await setup();
+    const before = kv.snapshot();
+    kv.calls.length = 0;
+    await storage.removePdf(A);
+    expect(await files.exists(files.bookPdfPath(A))).toBe(false);
+    expect(await files.exists(files.bookPdfPath(B))).toBe(true);
+    expect(kv.calls).toEqual([]);
+    expect(kv.snapshot()).toEqual(before);
+    // Gone already: not an error
+    await expect(storage.removePdf(A)).resolves.toBeUndefined();
+  });
+
   it('counts non-ASCII text by its UTF-8 bytes', async () => {
     const { kv, files } = setupRepository();
     await kv.setMany({ [bookKey(A, 'bookmarks')]: '["ș"]' });

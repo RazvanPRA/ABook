@@ -47,6 +47,12 @@ export function useStorageSection(visit: number) {
       audio: size('audio'),
       models: size('models'),
     });
-    return { segments, rows, label, audioBytes: summary.bytes.audio };
+    return {
+      segments,
+      rows,
+      label,
+      audioBytes: summary.bytes.audio,
+      books: summary.books,
+    };
   }, [summary, t, units]);
 }

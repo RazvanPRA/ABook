@@ -54,4 +54,6 @@ export const createLocalStorageRepository = ({
     }
     return { books, otherBytes };
   },
+
+  removePdf: id => files.remove(files.bookPdfPath(id)),
 });

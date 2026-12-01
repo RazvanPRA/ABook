@@ -7,6 +7,8 @@ import { useDeleteTexts } from './useDeleteTexts';
 
 interface BookOverlaysProps {
   book: BookMeta;
+  /** The app's copy of the PDF is on the device: the delete frees its size. */
+  hasPdf: boolean;
   overlay: BookOverlay;
   onDelete: () => void;
   onRestart: () => void;
@@ -15,13 +17,14 @@ interface BookOverlaysProps {
 /** The "⋯" menu and the confirmations of the delete and of listening again. */
 export function BookOverlays({
   book,
+  hasPdf,
   overlay,
   onDelete,
   onRestart,
 }: BookOverlaysProps) {
   const { t } = useTranslation();
   const { open, show, hide } = overlay;
-  const texts = useDeleteTexts(book);
+  const texts = useDeleteTexts(book, hasPdf);
   const confirmed = (action: () => void) => () => {
     hide();
     action();

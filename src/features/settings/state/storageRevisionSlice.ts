@@ -1,5 +1,8 @@
-import { createSlice } from '@reduxjs/toolkit';
-import { generatedAudioCleared } from '@/shared/domain';
+import { createAction, createSlice } from '@reduxjs/toolkit';
+import { generatedAudioCleared, type BookId } from '@/shared/domain';
+
+/** A book's PDF was deleted from Settings (M7 step 6). */
+export const bookPdfRemoved = createAction<BookId>('storage/bookPdfRemoved');
 
 /** Bumped whenever storage changed behind the section's back: the sizes are read again. */
 export interface StorageRevisionState {
@@ -11,9 +14,10 @@ const storageRevisionSlice = createSlice({
   initialState: (): StorageRevisionState => ({ revision: 0 }),
   reducers: {},
   extraReducers: builder => {
-    builder.addCase(generatedAudioCleared, state => {
+    const bump = (state: StorageRevisionState) => {
       state.revision += 1;
-    });
+    };
+    builder.addCase(generatedAudioCleared, bump).addCase(bookPdfRemoved, bump);
   },
 });
 
