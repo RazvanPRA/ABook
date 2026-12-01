@@ -218,6 +218,13 @@
       "removePdfKeeps": "Textul, progresul și semnele rămân: cartea se ascultă în continuare.",
       "removePdfFinal": "Importul ei nu mai poate fi reluat.",
       "removePdfConfirm": "Șterge PDF-ul"
+    },
+    "backup": {
+      "title": "Backup",
+      "detail": "Biblioteca, textul cărților, progresul, semnele și setările, într-un fișier JSON. PDF-urile nu intră în backup.",
+      "export": "Exportă backup",
+      "shareTitle": "Backup ABook",
+      "exportFailed": "Backup-ul nu a putut fi creat. Încearcă din nou."
     }
   },
   "import": {

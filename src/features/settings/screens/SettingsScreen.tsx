@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { color, space } from '@/shared/theme';
 import { ScreenHeader } from '@/shared/ui';
+import { BackupSection } from '../components/BackupSection';
 import { ReadingSection } from '../components/ReadingSection';
 import { StorageSection } from '../components/StorageSection';
 import { VoiceSection } from '../components/VoiceSection';
@@ -12,7 +13,7 @@ export interface SettingsScreenProps {
   visit?: number;
 }
 
-/** Settings (05-setari.png): voice, reading and storage. Backup comes in M7 step 7. */
+/** Settings (05-setari.png): voice, reading, storage and backup. */
 export function SettingsScreen({ visit = 0 }: SettingsScreenProps) {
   const { t } = useTranslation();
   return (
@@ -22,6 +23,7 @@ export function SettingsScreen({ visit = 0 }: SettingsScreenProps) {
         <VoiceSection />
         <ReadingSection />
         <StorageSection visit={visit} />
+        <BackupSection />
       </ScrollView>
     </View>
   );

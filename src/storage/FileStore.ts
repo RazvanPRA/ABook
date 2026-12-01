@@ -26,6 +26,12 @@ export interface FileStore {
    * integer. Used to send a PDF to the extractor in chunks, never whole.
    */
   readBase64(path: string, offset: number, length: number): Promise<string>;
+  /** The app's cache directory: files the system may clear, such as an exported backup. */
+  cacheDir(): string;
+  /** Writes `text` as UTF-8, replacing the file; the parent directory must exist. */
+  writeText(path: string, text: string): Promise<void>;
+  /** The file as UTF-8 text (a path or a URI the platform can read); rejects when it is missing. */
+  readText(path: string): Promise<string>;
 }
 
 /** Throws unless `offset` and `length` are non-negative integers (a programming error). */

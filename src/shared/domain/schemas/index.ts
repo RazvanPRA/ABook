@@ -27,6 +27,8 @@ export type {
   ChapterEntry,
   ChapterPartsManifest,
 } from './chapterChunk';
+export { backupSchema } from './backup';
+export type { Backup } from './backup';
 export { progressSchema } from './progress';
 export type { Progress } from './progress';
 export { bookmarkSchema, bookmarksSchema } from './bookmark';
