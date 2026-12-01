@@ -9,7 +9,19 @@ Applies together with `modular-architecture` and `audiobook-storage`.
 
 ## Engine contract
 
-`services/tts/TtsEngine.ts` exposes `listVoices(lang)`, `speak(text, { voiceId, rate, pitch, onStart, onDone, onError })`, `stop()` and `isSpeaking()`. `NativeTtsEngine` is the implementation, over the app's own TurboModule `AbookTts` (Codegen spec `specs/NativeAbookTts.ts`; Android `TextToSpeech`, iOS `AVSpeechSynthesizer` with an `AVAudioSession` `playback` category). Do not use `react-native-tts`: it does not build with Gradle 9 (verified in M0). It is wired in `app/dependencies.ts`; features see only `TtsEngine`. No Expo packages. Tests use `FakeTtsEngine`, which completes utterances on demand.
+`services/tts/types.ts` exposes `listVoices()`, `speak(text, { voiceId, language, rate, pitch, onStart({ waitedMs }), onDone, onError })`, `prefetch({ voiceId, texts })`, `stop()` and `isSpeaking()`. `createNativeTtsEngine` is the implementation, over the app's own TurboModule `AbookTts` (Codegen spec `specs/NativeAbookTts.ts`; Android `TextToSpeech` plus the neural voice, iOS `AVSpeechSynthesizer` with an `AVAudioSession` `playback` category). Do not use `react-native-tts`: it does not build with Gradle 9 (verified in M0). It is wired in `app/dependencies.ts`; features see only `TtsEngine`. No Expo packages. Tests use `FakeTtsEngine`, which completes utterances on demand and records the prefetch windows.
+
+## Neural voice (M6)
+
+- Two neural voices through sherpa-onnx's official Android library **1.13.8** (the last release with espeak-ng; 2.x can't run Piper), inside `AbookTts`, behind the same `onStart` / `onDone` / `onError` events: **Piper** `en_US-lessac-medium`, read live, and **Kokoro v1.0** int8, prepared ahead into a disk cache because it is slower than speech (RTF ~1.2 on a Pixel 8 Pro). `numThreads` 2. No third-party RN wrapper, no cloud voice.
+- Kokoro never synthesizes live while playing: the next chapter is prepared while one plays, the whole book only while charging; Play waits until the prepared lead covers the chapter, and an underrun pauses with a notice instead of a gap. Cached audio is keyed by model, speaker and text, not by speed or pitch, and is removed through `BookRelease`.
+- The sherpa-onnx generate callback must be a named class implementing `(FloatArray) -> Int` (its JNI looks up `invoke([F)Ljava/lang/Integer;`; a Kotlin 2 lambda aborts the process), kept by R8 in release.
+- `Voice.kind` is `'system' | 'neural'`; neural ids are `neural:<model>:<speaker>` and their `quality` ranks above every system voice, so `pickVoice` prefers them. A neural voice is listed only when its model assets are present.
+- `prefetch` replaces the window of sentences to synthesize ahead; texts that leave it are dropped. The system engine ignores it. The session sends the next k = 3 sentences of the loaded chapters after each `speak` (so a seek, a restart or a voice change replace it); a pause keeps it and closing the book clears it. Prefetch never decides what is spoken: tokens work as before.
+- Synthesis runs at speed 1.0; rate and pitch are applied at playback (`PlaybackParams`).
+- `onStart` carries `waitedMs` (speak → first audio; 0 for the system voice). Error code `model`: the model is missing or failed to load.
+- Fallback (`session/fallback.ts`, `lagMonitor.ts`): on `model`, the best system voice restarts the sentence at once; when a live voice falls behind (3 sentences in a row over 700 ms waited, counting only a sentence that follows one that ended, so not the first after play, a seek, a pause or a load), the slow sentence ends and the system voice reads from the next one. Kokoro (`preparedAhead`) never falls back for waiting. It lasts until the book closes or another voice is chosen; `voiceFallback` in the snapshot is the notice, cleared like `voiceReplaced`.
+- The model loads on the first neural `speak` or `prefetch`, never at startup, and is released on `invalidate` and on critical memory trim. The model files are not in git (`npm run tts:model`).
 
 ## Core model
 

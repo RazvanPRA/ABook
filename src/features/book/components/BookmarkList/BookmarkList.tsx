@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Bookmark } from '@/shared/domain';
-import { BookSection } from '../BookSection';
+import { Section } from '@/shared/ui';
 import { BookmarkRow } from './BookmarkRow';
 
 interface BookmarkListProps {
@@ -21,7 +21,7 @@ export function BookmarkList({
     return null;
   }
   return (
-    <BookSection title={t('book.bookmarks.title')}>
+    <Section title={t('book.bookmarks.title')}>
       {bookmarks.map(bookmark => (
         <BookmarkRow
           key={bookmark.id}
@@ -30,6 +30,6 @@ export function BookmarkList({
           onRemove={onRemove}
         />
       ))}
-    </BookSection>
+    </Section>
   );
 }

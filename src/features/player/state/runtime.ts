@@ -67,6 +67,7 @@ function connect(
 ): () => void {
   const { session, writer, notice } = runtime;
   const offInterruption = extra.ttsEngine.onInterruption(session.pause);
+  const offPrepare = extra.ttsEngine.onPrepare(session.prepareProgress);
   const offCommand = extra.playbackNotifier.onCommand(command => {
     if (command === 'play') {
       session.play();
@@ -82,13 +83,15 @@ function connect(
     runtime.request += 1;
     if (reason === 'deleted') {
       writer.refuse(id);
+      // A restart keeps the text, so its prepared audio stays good
+      await extra.ttsEngine.removePrepared(id).catch(() => {});
     }
     session.discard(id);
     dispatch(openingChanged(null));
     await writer.drain(id);
   });
   return () => {
-    [offInterruption, offCommand, offRelease].forEach(off => off());
+    [offInterruption, offPrepare, offCommand, offRelease].forEach(off => off());
     session.close();
     notice.hide();
     writer.flush();

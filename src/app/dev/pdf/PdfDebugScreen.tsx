@@ -4,18 +4,13 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { AppText, Button, ScreenHeader } from '@/shared/ui';
 import { CatalogSection } from '../CatalogSection';
 import { styles } from '../catalog.styles';
+import { stringParam } from '../routeParams';
 import { JsTicker } from './JsTicker';
 import { ProbeResultSection } from './ProbeResultSection';
 import { pageText, type ProbeResult } from './runPdfProbe';
 import { usePdfProbe } from './usePdfProbe';
 
 type Probe = ReturnType<typeof usePdfProbe>;
-
-/** A string query param of the deep link (`abook://dev/pdf?file=…&page=…`). */
-function stringParam(params: object | undefined, key: string): string | null {
-  const value: unknown = params ? Reflect.get(params, key) : undefined;
-  return typeof value === 'string' && value !== '' ? value : null;
-}
 
 /**
  * Dev-only extractor check (abook://dev/pdf): speed, JS-thread gaps, what the cleanup removed.

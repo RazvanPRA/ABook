@@ -5,8 +5,9 @@ import { space } from '@/shared/theme';
 import { MenuSheet } from '@/shared/ui';
 import { OptionButton } from './OptionButton';
 import { usePlayerOptions } from './usePlayerOptions';
+import { VoiceOption } from './VoiceOption';
 
-/** Speed, sleep timer and text size. */
+/** Speed, voice, sleep timer and text size. */
 export const PlayerOptions = memo(function PlayerOptionsView() {
   const { t } = useTranslation();
   const { menu, actions, rate, sleep, font } = usePlayerOptions();
@@ -17,6 +18,7 @@ export const PlayerOptions = memo(function PlayerOptionsView() {
         accessibilityLabel={rate.spoken}
         onPress={actions.rate}
       />
+      <VoiceOption />
       <OptionButton
         icon="moon"
         label={sleep.label}

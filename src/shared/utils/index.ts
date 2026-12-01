@@ -6,6 +6,7 @@ export { formatDecimal } from './formatDecimal';
 export { formatDuration } from './formatDuration';
 export type { DurationUnits } from './formatDuration';
 export { formatPercent } from './formatPercent';
+export { formatRate } from './formatRate';
 export { FINGERPRINT_HEAD_BYTES, pdfFingerprint } from './pdfFingerprint';
 export { logger } from './logger';
 export { romanianPlural } from './romanianPlural';

@@ -72,9 +72,35 @@ RCT_EXPORT_MODULE(AbookTts)
       @"quality" : @(voice.quality),
       @"network" : @NO,
       @"installed" : @YES,
+      @"kind" : @"system",
     }];
   }
   resolve(voices);
+}
+
+// No neural voice on iOS yet (M8): nothing to synthesize ahead
+- (void)prefetch:(JS::NativeAbookTts::PrefetchRequest &)request
+{
+}
+
+// Nor anything prepared to disk (M6 step 7)
+- (void)prepare:(JS::NativeAbookTts::PrepareRequest &)request
+{
+}
+
+- (void)cancelWholeBook
+{
+}
+
+- (void)warmUp:(NSString *)voiceId
+{
+}
+
+- (void)removePrepared:(NSString *)bookId
+               resolve:(RCTPromiseResolveBlock)resolve
+                reject:(RCTPromiseRejectBlock)reject
+{
+  resolve(nil);
 }
 
 - (void)speak:(JS::NativeAbookTts::SpeakRequest &)request
@@ -216,7 +242,7 @@ RCT_EXPORT_MODULE(AbookTts)
 - (void)emit:(nullable NSString *)utteranceId type:(NSString *)type code:(NSString *)code
 {
   if (utteranceId != nil) {
-    [self emitOnUtterance:@{@"id" : utteranceId, @"type" : type, @"code" : code}];
+    [self emitOnUtterance:@{@"id" : utteranceId, @"type" : type, @"code" : code, @"waitedMs" : @0}];
   }
 }
 

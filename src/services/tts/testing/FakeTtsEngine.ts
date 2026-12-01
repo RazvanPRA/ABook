@@ -1,5 +1,8 @@
 import {
   TtsError,
+  type PrefetchRequest,
+  type PrepareProgress,
+  type PrepareRequest,
   type SpeakOptions,
   type TtsEngine,
   type TtsErrorCode,
@@ -11,12 +14,14 @@ export const RO_VOICE: Voice = {
   name: 'ro-1',
   language: 'ro-RO',
   quality: 400,
+  kind: 'system',
 };
 export const EN_VOICE: Voice = {
   id: 'en-1',
   name: 'en-1',
   language: 'en-US',
   quality: 400,
+  kind: 'system',
 };
 
 export interface FakeUtterance {
@@ -25,7 +30,7 @@ export interface FakeUtterance {
 }
 
 /**
- * A `TtsEngine` for tests. Utterances end only on demand: `complete()` and `fail()` act on the
+ * A `TtsEngine` for tests; it records the prefetch windows. Utterances end only on demand: `complete()` and `fail()` act on the
  * current one. `lateDone(n)` calls the n-th utterance's `onDone` even after it was replaced, as a
  * badly timed engine would.
  */
@@ -34,10 +39,22 @@ export class FakeTtsEngine implements TtsEngine {
   /** Without an engine, listing the voices rejects. */
   available = true;
   readonly utterances: FakeUtterance[] = [];
+  /** Every `prefetch` request, in order. */
+  readonly windows: PrefetchRequest[] = [];
+  /** Every `prepare` request, in order. */
+  readonly prepares: PrepareRequest[] = [];
+  /** Books whose prepared audio was removed. */
+  readonly removed: string[] = [];
+  /** How many times the whole book's preparation was cancelled. */
+  wholeCancels = 0;
+  /** Voices whose model was asked to load. */
+  readonly warmed: string[] = [];
+  private prepareListeners: ((progress: PrepareProgress) => void)[] = [];
   stops = 0;
   settingsOpened = 0;
   private listeners: (() => void)[] = [];
   private current: FakeUtterance | null = null;
+  private started = false;
 
   get spoken(): string[] {
     return this.utterances.map(({ text }) => text);
@@ -61,7 +78,47 @@ export class FakeTtsEngine implements TtsEngine {
 
   speak(text: string, options: SpeakOptions): void {
     this.current = { text, options };
+    this.started = false;
     this.utterances.push(this.current);
+  }
+
+  /** The texts of the last `prefetch`, `[]` before any. */
+  get window(): readonly string[] {
+    return this.windows[this.windows.length - 1]?.texts ?? [];
+  }
+
+  prefetch(request: PrefetchRequest): void {
+    this.windows.push(request);
+  }
+
+  prepare(request: PrepareRequest): void {
+    this.prepares.push(request);
+  }
+
+  onPrepare(listener: (progress: PrepareProgress) => void): () => void {
+    this.prepareListeners.push(listener);
+    return () => {
+      this.prepareListeners = this.prepareListeners.filter(
+        known => known !== listener,
+      );
+    };
+  }
+
+  /** Tells the listeners how far a preparation is, as the native side would. */
+  progress(progress: PrepareProgress): void {
+    this.prepareListeners.forEach(listener => listener(progress));
+  }
+
+  warmUp(voiceId: string): void {
+    this.warmed.push(voiceId);
+  }
+
+  cancelWholeBook(): void {
+    this.wholeCancels += 1;
+  }
+
+  async removePrepared(bookId: string): Promise<void> {
+    this.removed.push(bookId);
   }
 
   async stop(): Promise<void> {
@@ -88,14 +145,19 @@ export class FakeTtsEngine implements TtsEngine {
     this.settingsOpened += 1;
   }
 
-  start(): void {
-    this.current?.options.onStart();
+  /** The current utterance starts, after waiting `waitedMs` for its audio; once per utterance. */
+  start(waitedMs = 0): void {
+    if (this.current !== null && !this.started) {
+      this.started = true;
+      this.current.options.onStart({ waitedMs });
+    }
   }
 
-  complete(): void {
+  /** Starts it if it hasn't (after `waitedMs`), then ends it. */
+  complete(waitedMs = 0): void {
     const done = this.current;
+    this.start(waitedMs);
     this.current = null;
-    done?.options.onStart();
     done?.options.onDone();
   }
 

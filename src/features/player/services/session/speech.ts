@@ -1,47 +1,26 @@
-import { pickVoice, type TtsError } from '@/services/tts';
+import type { TtsError } from '@/services/tts';
 import type { ChapterChunk } from '@/shared/domain';
 import { nextChapter } from '../position';
-import { currentChunk, newToken, report, silence, update } from './core';
-import type { SessionCore, SessionError } from './types';
+import { sentencesAhead } from '../sentencesAhead';
+import { currentChunk, newToken, report, update } from './core';
+import { fallBack, noteWait } from './fallback';
+import { preparedToSpeak } from './bridge';
+import { preparesAhead } from './preparation';
+import type { SessionCore } from './types';
+import { ensureVoice, fail } from './voice';
 
 /** How far into a chapter the next one is read ahead. */
 const PREFETCH_AT = 0.8;
 
 type OnSentenceDone = (core: SessionCore) => void;
 
-export function fail(core: SessionCore, error: SessionError): void {
-  silence(core);
-  core.wantsPlay = false;
-  core.pausedAt = null;
-  update(core, { status: 'error', error, waiting: false });
-}
-
-/** Picks the voice of this play; `false` when there is none, which is told in the snapshot. */
-async function ensureVoice(core: SessionCore, token: number): Promise<boolean> {
-  if (core.voiceId !== undefined || core.book === null) {
-    return core.voiceId !== undefined;
-  }
-  const { language } = core.book;
-  try {
-    const voices = await core.ports.engine.listVoices();
-    if (token !== core.token) {
-      return false;
-    }
-    const savedId = core.ports.settings().voiceId;
-    const { voice, replaced } = pickVoice(voices, { savedId, language });
-    core.voiceId = voice?.id;
-    core.pickedFor = savedId;
-    update(core, { voiceReplaced: replaced && voice !== null });
-  } catch {
-    if (token === core.token) {
-      fail(core, 'speech');
-    }
-    return false;
-  }
-  if (core.voiceId === undefined) {
-    fail(core, 'voice');
-  }
-  return core.voiceId !== undefined;
+interface Attempt {
+  readonly token: number;
+  /** A failed first attempt is tried once more. */
+  readonly first: boolean;
+  /** Its wait counts towards falling behind (`noteWait`). */
+  readonly counted: boolean;
+  readonly onDone: OnSentenceDone;
 }
 
 function prefetchNext(core: SessionCore, chunk: ChapterChunk): void {
@@ -49,7 +28,9 @@ function prefetchNext(core: SessionCore, chunk: ChapterChunk): void {
   if (
     position === null ||
     core.book === null ||
-    (position.sentence + 1) / chunk.sentences.length < PREFETCH_AT
+    // A voice prepared ahead needs the next chapter from the start
+    ((position.sentence + 1) / chunk.sentences.length < PREFETCH_AT &&
+      !preparesAhead(core))
   ) {
     return;
   }
@@ -59,13 +40,55 @@ function prefetchNext(core: SessionCore, chunk: ChapterChunk): void {
   }
 }
 
+/** The voice of the current sentence: the play's, or the one reading while it is prepared. */
+const speakingVoice = (core: SessionCore): string | null =>
+  (core.bridgedChapter !== null ? core.bridgeVoiceId : core.voiceId) ?? null;
+
+/** Lets a neural voice prepare the next sentences while this one plays; replaces the last window. */
+function prepareAhead(core: SessionCore): void {
+  const { position } = core.snapshot;
+  const { book, cache } = core;
+  if (position === null || book === null || cache === null) {
+    return;
+  }
+  core.ports.engine.prefetch({
+    voiceId: speakingVoice(core),
+    texts: sentencesAhead({
+      toc: book.toc,
+      from: position,
+      peek: chapter => cache.peek(chapter),
+    }),
+  });
+}
+
+/**
+ * A broken model gives way: the bridge voice's to waiting, the play's to the system voice. Anything
+ * else is tried once more, then told.
+ */
+function failed(
+  core: SessionCore,
+  { text, attempt, error }: { text: string; attempt: Attempt; error: TtsError },
+): void {
+  if (error.code === 'model' && core.bridgedChapter !== null) {
+    core.bridgeVoiceId = null;
+    core.bridgedChapter = null;
+    startSpeaking(core, attempt.onDone).catch(() => fail(core, 'speech'));
+  } else if (error.code === 'model' && fallBack(core, 'model')) {
+    startSpeaking(core, attempt.onDone).catch(() => fail(core, 'speech'));
+  } else if (attempt.first) {
+    speakSentence(core, text, { ...attempt, first: false });
+  } else {
+    fail(core, error.code === 'language' ? 'voice' : 'speech');
+  }
+}
+
 /** Speaks one sentence; a failure is tried once more before it is reported. */
 function speakSentence(
   core: SessionCore,
   text: string,
-  attempt: { token: number; first: boolean; onDone: OnSentenceDone },
+  attempt: Attempt,
 ): void {
-  const { token, first, onDone } = attempt;
+  const { token, counted, onDone } = attempt;
   const { rate, pitch } = core.ports.settings();
   let startedAt = core.ports.now();
   const guarded =
@@ -76,24 +99,23 @@ function speakSentence(
       }
     };
   core.ports.engine.speak(text, {
-    voiceId: core.voiceId ?? null,
+    voiceId: speakingVoice(core),
     language: core.book?.language ?? '',
+    bookId: core.book?.id ?? null,
     rate,
     pitch,
-    onStart: guarded(() => {
+    onStart: guarded(({ waitedMs }: { waitedMs: number }) => {
       startedAt = core.ports.now();
+      noteWait(core, { waitedMs, counted });
     }),
     onDone: guarded(() => {
       const milliseconds = core.ports.now() - startedAt;
       core.meter.record({ characters: text.length, milliseconds, rate });
+      core.chained = true;
       onDone(core);
     }),
     onError: guarded((error: TtsError) => {
-      if (first) {
-        speakSentence(core, text, { token, first: false, onDone });
-      } else {
-        fail(core, error.code === 'language' ? 'voice' : 'speech');
-      }
+      failed(core, { text, attempt, error });
     }),
   });
 }
@@ -104,12 +126,15 @@ export async function startSpeaking(
   onDone: OnSentenceDone,
 ): Promise<void> {
   const token = newToken(core);
+  const counted = core.chained;
+  core.chained = false;
   core.restoring = false;
   update(core, {
     status: 'playing',
     error: null,
     waiting: false,
     incomplete: false,
+    preparing: null,
   });
   // Synchronous once the voice is known, so quick taps don't interleave
   if (core.voiceId === undefined && !(await ensureVoice(core, token))) {
@@ -124,7 +149,12 @@ export async function startSpeaking(
     fail(core, 'text');
     return;
   }
+  if (!preparedToSpeak(core, chunk, counted)) {
+    prefetchNext(core, chunk);
+    return;
+  }
   report(core, 'soon');
   prefetchNext(core, chunk);
-  speakSentence(core, text, { token, first: true, onDone });
+  speakSentence(core, text, { token, first: true, counted, onDone });
+  prepareAhead(core);
 }

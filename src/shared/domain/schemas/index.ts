@@ -36,6 +36,7 @@ export {
   FONT_SCALES,
   PITCH_RANGE,
   RATE_RANGE,
+  RATES,
   settingsSchema,
 } from './settings';
 export type { FontScale, Settings } from './settings';

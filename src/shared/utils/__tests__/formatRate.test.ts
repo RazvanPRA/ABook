@@ -1,4 +1,5 @@
-import { formatRate, RATES } from '../formatRate';
+import { RATES } from '@/shared/domain';
+import { formatRate } from '../formatRate';
 
 it('keeps at least one decimal', () => {
   expect(RATES.map(formatRate)).toEqual([

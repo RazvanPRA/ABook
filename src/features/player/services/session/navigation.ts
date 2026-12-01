@@ -16,7 +16,8 @@ import {
 } from '../position';
 import { isSleepDue, SLEEP_OFF } from '../sleepTimer';
 import { currentChunk, newToken, report, silence, update } from './core';
-import { fail, startSpeaking } from './speech';
+import { startSpeaking } from './speech';
+import { fail } from './voice';
 import type { SessionCore } from './types';
 
 /** Where to go: a sentence, or the first one of a page. */

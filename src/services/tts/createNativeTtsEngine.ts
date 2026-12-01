@@ -21,11 +21,18 @@ const isUsable = (voice: NativeVoice) => voice.installed && !voice.network;
 const byQuality = (a: Voice, b: Voice) =>
   b.quality - a.quality || a.id.localeCompare(b.id);
 
-const toVoice = ({ id, name, language, quality }: NativeVoice): Voice => ({
+const toVoice = ({
   id,
   name,
   language,
   quality,
+  kind,
+}: NativeVoice): Voice => ({
+  id,
+  name,
+  language,
+  quality,
+  kind: kind === 'neural' ? 'neural' : 'system',
 });
 
 interface Utterance {
@@ -34,9 +41,12 @@ interface Utterance {
 }
 
 /** Hands an event to the utterance it belongs to. */
-function deliver({ options }: Utterance, { type, code }: UtteranceEvent): void {
+function deliver(
+  { options }: Utterance,
+  { type, code, waitedMs }: UtteranceEvent,
+): void {
   if (type === 'start') {
-    options.onStart();
+    options.onStart({ waitedMs });
   } else if (type === 'done') {
     options.onDone();
   } else if (type === 'error') {
@@ -95,9 +105,22 @@ export function createNativeTtsEngine(
     listVoices: () => usableVoices(native),
     speak(text, options) {
       const id = utterance.begin(options);
-      const { voiceId, language, rate, pitch } = options;
-      native.speak({ id, text, voiceId, language, rate, pitch });
+      const { voiceId, language, rate, pitch, bookId = null } = options;
+      native.speak({ id, text, voiceId, language, rate, pitch, bookId });
     },
+    prefetch: ({ voiceId, texts }) =>
+      native.prefetch({ voiceId, texts: [...texts] }),
+    prepare: ({ bookId, voiceId, texts, wholeBook = null }) =>
+      native.prepare({ bookId, voiceId, texts: [...texts], wholeBook }),
+    cancelWholeBook: () => native.cancelWholeBook(),
+    warmUp: voiceId => native.warmUp(voiceId),
+    onPrepare(listener) {
+      const subscription = native.onPrepare(({ error, ...progress }) =>
+        listener({ ...progress, error: error ? toErrorCode(error) : null }),
+      );
+      return () => subscription.remove();
+    },
+    removePrepared: bookId => native.removePrepared(bookId),
     async stop() {
       utterance.drop();
       await native.stop();

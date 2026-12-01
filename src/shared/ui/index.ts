@@ -28,6 +28,8 @@ export { MenuSheet } from './MenuSheet';
 export type { MenuItem, MenuSheetProps } from './MenuSheet';
 export { PressableRow } from './PressableRow';
 export type { PressableRowProps } from './PressableRow';
+export { SheetModal, sheet } from './SheetModal';
+export type { SheetModalProps } from './SheetModal';
 export { ProgressBar } from './ProgressBar';
 export type { ProgressBarProps, ProgressTone } from './ProgressBar';
 export { ScreenHeader } from './ScreenHeader';
@@ -36,8 +38,6 @@ export type {
   ScreenHeaderProps,
   ScreenHeaderVariant,
 } from './ScreenHeader';
-export { ScreenPlaceholder } from './ScreenPlaceholder';
-export type { ScreenPlaceholderProps } from './ScreenPlaceholder';
 export { SearchField } from './SearchField';
 export type { SearchFieldProps } from './SearchField';
 export { Skeleton } from './Skeleton';
@@ -48,6 +48,8 @@ export { Snackbar } from './Snackbar';
 export type { SnackbarProps } from './Snackbar';
 export { Switch } from './Switch';
 export type { SwitchProps } from './Switch';
+export { Section } from './Section';
+export type { SectionProps } from './Section';
 export { Select } from './Select';
 export type { SelectOption, SelectProps } from './Select';
 export { TextField } from './TextField';

@@ -1,7 +1,8 @@
 import { BackHandler } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { deleteBook, selectBookContent } from '@/features/book';
-import { RO_VOICE } from '@/services/tts/testing';
+import type { Voice } from '@/services/tts';
+import { EN_VOICE, RO_VOICE } from '@/services/tts/testing';
 import {
   playbackRequested,
   toChapterIndex,
@@ -15,6 +16,13 @@ import { A, playerApp, sentence, settle } from '../__fixtures__/playerApp';
 import { renderPlayerApp } from '../__fixtures__/renderPlayer';
 
 const TITLE = makeMeta(A).title;
+const PIPER: Voice = {
+  id: 'neural:piper:lessac',
+  name: 'Piper · Lessac',
+  language: 'en-US',
+  quality: 1000,
+  kind: 'neural',
+};
 const at = (chapter: number, index: number, page: number) =>
   makeProgress({
     chapter: toChapterIndex(chapter),
@@ -344,10 +352,125 @@ describe('states', () => {
     expect(screen.queryByText(notice)).toBeNull();
   });
 
+  it('a neural voice that fails gives way, and says so for a while', async () => {
+    const app = await setup({}, ({ tts }) => {
+      tts.voices = [PIPER, EN_VOICE];
+    });
+    await app.run(() => app.tts.fail('model'));
+    const notice = /Vocea aleasă nu a putut porni/;
+    expect(screen.getByText(notice)).toBeOnTheScreen();
+    expect(app.tts.last?.options.voiceId).toBe(EN_VOICE.id);
+    expect(app.tts.speaking).toBe(sentence(0, 0));
+    await app.run(() => jest.advanceTimersByTime(6000));
+    expect(screen.queryByText(notice)).toBeNull();
+  });
+
+  it('a neural voice that falls behind is told over a replaced one', async () => {
+    const app = await setup({}, ({ store, tts }) => {
+      tts.voices = [PIPER, EN_VOICE];
+      store.dispatch({
+        type: 'settings/settingsChanged',
+        payload: { voiceId: 'gone' },
+      });
+    });
+    expect(screen.getByText(/nu mai e pe telefon/)).toBeOnTheScreen();
+    for (const waitedMs of [0, 900, 900, 900]) {
+      await app.run(() => app.tts.complete(waitedMs));
+    }
+    expect(screen.getByText(/nu ține pasul/)).toBeOnTheScreen();
+    expect(screen.queryByText(/nu mai e pe telefon/)).toBeNull();
+  });
+
+  it('a voice prepared ahead tells how far it is, then plays', async () => {
+    const kokoro = { ...PIPER, id: 'neural:kokoro:af_heart', quality: 900 };
+    const app = await setup({}, ({ tts }) => {
+      tts.voices = [kokoro, EN_VOICE];
+    });
+    expect(
+      screen.getByText(/Se pregătește vocea… 0 din [0-9]+ min/),
+    ).toBeOnTheScreen();
+    expect(app.tts.speaking).toBeNull();
+    const asked = app.tts.prepares.at(-1);
+    await app.run(() =>
+      app.tts.progress({
+        bookId: asked?.bookId ?? '',
+        voiceId: kokoro.id,
+        ready: asked?.texts.length ?? 0,
+        readyMs: 600_000,
+        total: asked?.texts.length ?? 0,
+        rtf: 1.2,
+        error: null,
+        whole: false,
+        charging: false,
+      }),
+    );
+    expect(screen.queryByText(/Se pregătește vocea/)).toBeNull();
+    expect(app.tts.speaking).toBe(sentence(0, 0));
+  });
+
+  it('Piper reads while the chosen Kokoro voice is prepared, and says so', async () => {
+    const kokoro = { ...PIPER, id: 'neural:kokoro:af_heart', quality: 900 };
+    const app = await setup({ chapters: 2 }, ({ tts, store }) => {
+      tts.voices = [kokoro, PIPER, EN_VOICE];
+      store.dispatch({
+        type: 'settings/settingsChanged',
+        payload: { voiceId: kokoro.id },
+      });
+    });
+    const asked = app.tts.prepares.at(-1);
+    await app.run(() =>
+      app.tts.progress({
+        bookId: asked?.bookId ?? '',
+        voiceId: kokoro.id,
+        ready: 0,
+        readyMs: 0,
+        total: asked?.texts.length ?? 0,
+        rtf: 1.2,
+        error: null,
+        whole: false,
+        charging: false,
+      }),
+    );
+    expect(app.tts.speaking).toBe(sentence(0, 0));
+    expect(app.tts.last?.options.voiceId).toBe(PIPER.id);
+    expect(
+      screen.getByText(/Citește Piper până e gata vocea aleasă/),
+    ).toBeOnTheScreen();
+    expect(app.button('Pauză')).toBeOnTheScreen();
+  });
+
+  it('waiting for a voice prepared ahead can be paused', async () => {
+    const kokoro = { ...PIPER, id: 'neural:kokoro:af_heart', quality: 900 };
+    const app = await setup({}, ({ tts }) => {
+      tts.voices = [kokoro, EN_VOICE];
+    });
+    await app.run(() => fireEvent.press(app.button('Pauză')));
+    expect(screen.queryByText(/Se pregătește vocea/)).toBeNull();
+    expect(app.button('Redă')).toBeOnTheScreen();
+  });
+
+  it('the voice sheet changes the voice of Settings and restarts the sentence', async () => {
+    const app = await setup({}, ({ tts }) => {
+      tts.voices = [PIPER, EN_VOICE];
+    });
+    expect(app.tts.last?.options.voiceId).toBe(PIPER.id);
+    await app.run(() => fireEvent.press(app.button('Alege vocea')));
+    await app.run(() =>
+      fireEvent.press(screen.getByRole('combobox', { name: 'Motor' })),
+    );
+    await app.run(() =>
+      fireEvent.press(screen.getByRole('radio', { name: 'Vocea telefonului' })),
+    );
+    expect(app.tts.last?.options.voiceId).toBe(EN_VOICE.id);
+    expect(app.tts.speaking).toBe(sentence(0, 0));
+  });
+
   it('the book deleted while its player is open', async () => {
     const app = await setup();
     await app.run(() => app.store.dispatch(deleteBook(A)));
     await app.run(settle);
+    // Its prepared audio goes with it
+    expect(app.tts.removed).toEqual([A]);
     expect(
       screen.getByRole('header', { name: 'Nicio carte aleasă' }),
     ).toBeOnTheScreen();

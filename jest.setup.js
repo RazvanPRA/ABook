@@ -153,6 +153,11 @@ jest.mock('./specs/NativeAbookTts', () => ({
   default: {
     getVoices: jest.fn(async () => []),
     speak: jest.fn(),
+    prefetch: jest.fn(),
+    prepare: jest.fn(),
+    cancelWholeBook: jest.fn(),
+    warmUp: jest.fn(),
+    removePrepared: jest.fn(async () => {}),
     stop: jest.fn(async () => {}),
     isSpeaking: jest.fn(async () => false),
     openSettings: jest.fn(async () => {}),
@@ -160,6 +165,7 @@ jest.mock('./specs/NativeAbookTts', () => ({
     hidePlayback: jest.fn(),
     onUtterance: jest.fn(() => ({ remove: () => {} })),
     onPlaybackCommand: jest.fn(() => ({ remove: () => {} })),
+    onPrepare: jest.fn(() => ({ remove: () => {} })),
   },
 }));
 
