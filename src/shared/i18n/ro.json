@@ -210,7 +210,14 @@
       "clearSpace": "Se eliberează {{size}}, pentru toate cărțile.",
       "clearAgain": "Vocea Kokoro îl pregătește din nou când asculți. Până atunci, redarea poate aștepta.",
       "clearConfirm": "Șterge",
-      "cancel": "Renunță"
+      "cancel": "Renunță",
+      "pdfs": "PDF-urile cărților",
+      "removePdf": "Șterge PDF-ul cărții „{{title}}”",
+      "removePdfTitle": "Ștergi PDF-ul cărții „{{title}}”?",
+      "removePdfSpace": "Se eliberează {{size}}.",
+      "removePdfKeeps": "Textul, progresul și semnele rămân: cartea se ascultă în continuare.",
+      "removePdfFinal": "Importul ei nu mai poate fi reluat.",
+      "removePdfConfirm": "Șterge PDF-ul"
     }
   },
   "import": {
@@ -304,6 +311,7 @@
     "loading": "Se încarcă cartea",
     "cover": "Copertă: {{title}}",
     "offline": "Offline",
+    "noPdf": "Fără PDF",
     "unknownAuthor": "Autor necunoscut",
     "languages": {
       "en-US": "Engleză"

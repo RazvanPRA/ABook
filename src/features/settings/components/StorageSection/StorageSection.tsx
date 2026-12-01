@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Card, Section, SegmentedBar, Skeleton } from '@/shared/ui';
 import { size } from '@/shared/theme';
 import { AudioCacheControls } from '../AudioCacheControls';
+import { PdfFilesCard } from '../PdfFilesCard';
 import { StorageLegendRow } from '../StorageLegendRow';
 import { styles } from './StorageSection.styles';
 import { useStorageSection } from './useStorageSection';
@@ -43,6 +44,7 @@ export function StorageSection({ visit }: StorageSectionProps) {
           <AudioCacheControls audioBytes={storage.audioBytes} />
         ) : null}
       </Card>
+      {storage ? <PdfFilesCard books={storage.books} /> : null}
     </Section>
   );
 }

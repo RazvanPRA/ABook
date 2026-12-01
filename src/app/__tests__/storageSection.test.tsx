@@ -12,14 +12,20 @@ import {
 } from '@/features/settings';
 import { SOURCE_SIZE } from '@/repositories/__fixtures__/books';
 import type { TtsStorageInfo } from '@/services/tts';
-import { DEFAULT_SETTINGS } from '@/shared/domain';
+import {
+  DEFAULT_SETTINGS,
+  playbackRequested,
+  type BookId,
+} from '@/shared/domain';
+import { BOOK_IDS } from '@/shared/domain/__fixtures__/books';
 import { logger } from '@/shared/utils';
 import { fakeApp } from '../__fixtures__/fakeApp';
-import { A, B, playerApp, settle } from '../__fixtures__/playerApp';
+import { A, B, playerApp, sentence, settle } from '../__fixtures__/playerApp';
 import { I18nProvider } from '../providers/I18nProvider';
 import { StoreProvider } from '../providers/StoreProvider';
 
 const MB = 1024 * 1024;
+const C = BOOK_IDS[2] as BookId;
 const VOICES: TtsStorageInfo = {
   audioBytes: 300 * MB,
   audioCapBytes: 1024 * MB,
@@ -163,6 +169,56 @@ describe('Settings › Stocare pe dispozitiv', () => {
     await settle();
     expect(app.tts.allRemoved).toBe(1);
     expect(valueOf('Audio generat')).toBe('0 B');
+  });
+
+  it('lists the PDF of each ready book only', async () => {
+    const app = await playerApp(
+      { id: A, meta: { title: 'Gata' } },
+      {
+        id: B,
+        meta: { title: 'Eșuată', status: 'failed', failure: 'corrupt' },
+      },
+      { id: C, meta: { title: 'În import', status: 'processing' } },
+    );
+    await show(app);
+    expect(screen.getByText('PDF-urile cărților')).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', { name: 'Șterge PDF-ul cărții „Gata”' }),
+    ).toBeOnTheScreen();
+    for (const title of ['Eșuată', 'În import']) {
+      expect(
+        screen.queryByRole('button', {
+          name: `Șterge PDF-ul cărții „${title}”`,
+        }),
+      ).toBeNull();
+    }
+  });
+
+  it('deletes a PDF after a confirmation, keeps every key, and the book still plays', async () => {
+    const app = await playerApp({ id: A, meta: { title: 'Gata' } });
+    const keys = app.kv.snapshot();
+    await show(app);
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Șterge PDF-ul cărții „Gata”' }),
+    );
+    expect(
+      screen.getByText(
+        'Textul, progresul și semnele rămân: cartea se ascultă în continuare.',
+      ),
+    ).toBeOnTheScreen();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Șterge PDF-ul' }),
+    );
+    await settle();
+
+    expect(await app.files.exists(app.files.bookPdfPath(A))).toBe(false);
+    expect(app.kv.snapshot()).toEqual(keys);
+    expect(valueOf('Fișiere PDF')).toBe('0 B');
+    expect(screen.queryByText('PDF-urile cărților')).toBeNull();
+
+    app.store.dispatch(playbackRequested({ bookId: A }));
+    await settle();
+    expect(app.tts.spoken[0]).toBe(sentence(0, 0));
   });
 
   it('still shows the PDFs and text when the voices cannot tell their sizes', async () => {

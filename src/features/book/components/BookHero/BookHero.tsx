@@ -6,10 +6,16 @@ import { space } from '@/shared/theme';
 import { AppText, BookCover, Chip } from '@/shared/ui';
 import { useBookMetaChips } from './useBookMetaChips';
 
+export interface BookHeroProps {
+  book: BookMeta;
+  /** The app's copy of the PDF is on the device. */
+  hasPdf: boolean;
+}
+
 /** Cover, title, author and metadata chips (mockup 03). */
-export function BookHero({ book }: { book: BookMeta }) {
+export function BookHero({ book, hasPdf }: BookHeroProps) {
   const { t } = useTranslation();
-  const chips = useBookMetaChips(book);
+  const chips = useBookMetaChips(book, hasPdf);
   const { id, title, author } = book;
   return (
     <View style={styles.root}>

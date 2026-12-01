@@ -21,4 +21,9 @@ export interface StorageUsage {
 export interface StorageRepository {
   /** Reads one book's keys at a time, never every value at once. */
   readUsage(order: readonly BookId[]): Promise<StorageUsage>;
+  /**
+   * Removes the book's PDF only: its keys (text, progress, bookmarks) stay, so it still plays
+   * (M7 decision 5). A missing PDF is not an error.
+   */
+  removePdf(id: BookId): Promise<void>;
 }

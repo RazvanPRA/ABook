@@ -8,16 +8,23 @@ export interface BookMetaWords {
   /** Of the voice: the same for every book. */
   readonly language: string;
   readonly offline: string;
+  /** In place of the size, once the PDF was deleted (or for a restored book). */
+  readonly noPdf: string;
 }
 
-/** The chips under the title: pages (once known), size, voice language, "Offline". */
+export type BookMetaFacts = Pick<BookMeta, 'pageCount' | 'fileSizeBytes'> & {
+  /** The app's copy of the PDF is on the device (`BookContent.hasPdf`). */
+  readonly hasPdf: boolean;
+};
+
+/** The chips under the title: pages (once known), size or "Fără PDF", voice language, "Offline". */
 export function formatBookMeta(
-  book: Pick<BookMeta, 'pageCount' | 'fileSizeBytes'>,
+  book: BookMetaFacts,
   words: BookMetaWords,
 ): string[] {
   return [
     ...(book.pageCount > 0 ? [words.pages(book.pageCount)] : []),
-    formatBytes(book.fileSizeBytes, words.bytes),
+    book.hasPdf ? formatBytes(book.fileSizeBytes, words.bytes) : words.noPdf,
     words.language,
     words.offline,
   ];
