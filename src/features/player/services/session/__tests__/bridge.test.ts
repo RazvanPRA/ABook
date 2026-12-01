@@ -1,4 +1,5 @@
 import type { PrepareProgress, Voice } from '@/services/tts';
+import { isPlayOn } from '../../playerView';
 import { RO_VOICE } from '@/services/tts/testing';
 import { sentenceText as s } from '../../../__fixtures__/chapters';
 import {
@@ -170,5 +171,20 @@ describe('the bridge voice', () => {
     expect(setup.voice()).toBe(PIPER.id);
     expect(setup.asked()).toMatchObject({ voiceId: null, texts: [] });
     expect(setup.session.snapshot().preparing).toBeNull();
+  });
+
+  it('stays paused while Kokoro goes on preparing: the button shows play, and play resumes', async () => {
+    const setup = await setupBridge();
+    await setup.prepared(0);
+    expect(setup.voice()).toBe(PIPER.id);
+    setup.session.pause();
+    expect(setup.status()).toBe('paused');
+    // Kokoro's preparation keeps reporting while the play is paused (M7 step 9, on the emulator)
+    await setup.prepared(1);
+    expect(setup.session.snapshot().preparing).toBeNull();
+    expect(isPlayOn(setup.session.snapshot())).toBe(false);
+    setup.session.play();
+    await settle();
+    expect(setup.status()).toBe('playing');
   });
 });

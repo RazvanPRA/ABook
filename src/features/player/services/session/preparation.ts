@@ -169,7 +169,11 @@ export function noteProgress(
   }
   job.progress = progress;
   if (core.bridgedChapter !== null) {
-    update(core, { preparing: preparingOf(core) });
+    // Paused, the preparation goes on but isn't shown: `preparing` would turn the button to pause
+    // (`isPlayOn`), and pressing it would pause a paused play (M7 step 9)
+    if (core.wantsPlay) {
+      update(core, { preparing: preparingOf(core) });
+    }
     return false;
   }
   if (!core.awaitingPreparation || !core.wantsPlay) {
