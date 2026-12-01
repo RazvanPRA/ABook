@@ -1,0 +1,143 @@
+# M8 – Performance, accessibility and polish
+
+Branch: `m8-performanta`, created from `dev` after `m7-setari-stocare` is merged into it (PR on request). References: `PLAN.md` (M8 and the risks), `PROMPT.md` §8 (targets, accessibility, *Definition of done*) and §7 (screens), `.claude/design/*.png`, the skills `modular-architecture`, `tts-playback-engine`, `audiobook-storage`, `pdf-import-pipeline`.
+
+## Context and goal
+
+M0–M7 built the whole app and checked it mostly on the emulator, in **debug** builds. PROMPT §8's targets apply to a **release build on a real Android phone**, and they haven't been measured there yet. M8:
+- measures startup, smoothness, import, memory, backup and the neural voice in release, on the owner's phone (Pixel 8 Pro), and fixes whatever misses the targets;
+- does the accessibility pass (TalkBack, enlarged font, contrast, targets);
+- compares the 6 screens with the mockups, in all their states;
+- closes the risks left for M8 and ticks the app's *Definition of done*.
+
+Out of scope: **iOS** (postponed to M9, which needs a Mac: compiling `AbookTts.mm`, WKWebView + pdf.js, background playback, the neural voice on iOS); new features; a store release.
+
+## Decisions
+
+From the owner (2026-12-01):
+1. **iOS is postponed explicitly** to a new milestone M9, which needs a Mac and an iPhone. M8 is Android only. The iOS risks in `PLAN.md` move to M9.
+2. **Short measurements, extrapolated.** Battery, CPU and gaps are measured in repeated 3–4 min windows on the phone (`dumpsys batterystats`, `dumpsys cpuinfo` / `top`, `waitedMs` in logcat) and extrapolated to an hour. The 30-minute Piper run (from M6) and the 1-hour run stay **optional**, for the owner to run themselves; the plan gives the command and the expected log line.
+3. **`files/tts/` is cleaned up automatically, once per install:** at native startup, everything in `files/tts/` except `espeak-ng-data` is deleted, guarded by a flag (SharedPreferences), before `EspeakData` copies anything.
+4. **Licences: personal use, documented.** An in-app "Licențe" page (Settings) shows the notices (`NOTICES.txt`: sherpa-onnx, ONNX Runtime, espeak-ng GPL-3, Kokoro, Piper lessac + its research-only dataset; the fonts' OFL). `PLAN.md` records that a store release needs a review (replacing Piper lessac, GPL-3).
+
+From planning:
+5. **Measure first, fix only what misses.** Step 3 sets the baseline in release on the phone. Steps 4–7 fix only what misses a target, and each fix is measured again.
+6. **Measurement tools that stay in release:** native/adb measurements (`am start -W`, `dumpsys gfxinfo … framestats`, `dumpsys meminfo`, `batterystats`) and one JS marker, a logcat line `AbookPerf` (first useful screen, import stalls > 100 ms, backup timings), active only behind a flag sent through a deep link / intent extra, never on by default. No new dependency.
+7. **Book-PDF only on the device.** What it can't cover (200 books, scanned / protected / corrupt) stays in Jest and is reported as not verified on a device. A larger library on the phone comes only from re-importing the two books ("Păstrează ambele").
+8. **Short phone checks (1–4 min)** with an expected log line, as in M6/M7. Never pull down the notification shade on the phone (`dumpsys notification`).
+
+Targets (PROMPT §8): startup < 1.5 s to the first useful screen; 60 fps (janky frames < 5%) scrolling the library and the player text; no JS stall > 100 ms while importing `Microservices-Patterns.pdf`; ≤ 3 chapters in memory and the PDF never fully in JS; backup export / restore without a frozen UI (progress shown if > 1 s).
+
+## Design (expected)
+
+```
+.claude/scripts/perf-*.ps1           startup (am start -W ×10), gfxinfo, meminfo, batterystats windows → android/build/perf/
+src/shared/utils/perfLog.ts          AbookPerf marker (off by default, flag from abook://dev/perf or an intent extra)
+src/app/                             first-useful-screen marker; deferred post-boot work (if step 4 needs it)
+src/repositories/backup/             export: structure + key checks only; import: validation in batches with a yield
+src/features/settings/               backup progress; "Licențe" page (LicensesScreen or a section)
+android/…/tts/neural/StaleTtsFiles.kt  one-time clean-up of files/tts/ (decision 3)
+scripts/a11y-audit.js                parses `uiautomator dump`: clickable with no label, target < 48 dp, missing state
+```
+
+The exact units are settled in each step, after the measurements.
+
+## Steps
+
+Each step ends with a green `npm run check` and its own commit. Its section here gets "**Done** (date). Findings: …".
+
+### M8a – Measurement
+
+#### 1. Branch and plan
+- Branch from `dev` (with M7 merged). This plan, the `PLAN.md` pointer, iOS moved to M9 in `PLAN.md` (milestone + risks), the decisions above.
+
+**Done** (2026-12-01). Findings: M7 was already merged into `origin/dev` (PR #10); local `dev` was 11 commits behind and was fast-forwarded before branching. `PLAN.md` now has an M9 – iOS section (compiling `AbookTts.mm`, WKWebView + pdf.js, background playback, the neural voice on iOS, VoiceOver), and the three iOS risks point to M9. The M8 section keeps only Android work: TalkBack (VoiceOver moved to M9), and battery measured in short windows. Python isn't installed on this PC, so edit with the Edit tool or Node scripts.
+
+#### 2. Measurement tools
+- `perfLog` + the first-useful-screen marker (Library rendered with data, or the empty state); the import stall ticker from M3 (16 ms, logs only stalls > 100 ms) moved behind the flag.
+- `perf-*.ps1` scripts: cold startup ×10 (median, p90), `gfxinfo` reset → scroll by `adb shell input swipe` → janky frames, `meminfo` during playback, `batterystats` reset → window → per-uid estimate. Results in `android/build/perf/` (gitignored).
+- Release build on the phone (arm64, debug signing, as in M6).
+- **Tests:** the marker is off by default and logs once; the scripts' parsing (pure JS functions, if any).
+
+#### 3. Baseline on the phone (release)
+- Startup (cold / warm), library scroll (the books on the phone, re-imported up to ~10), player text scroll (a long chapter of *Microservices Patterns*), importing the 522-page book (stalls, total time), memory while playing (Piper, Kokoro, system; chapters in the cache), backup export and import (5–6 MB), release APK size.
+- **Result:** a table "measured / target / OK?" in this plan. It decides which of steps 4–7 have work.
+
+### M8b – Performance fixes
+
+#### 4. Startup
+- Only if > 1.5 s: delay the post-boot work (`listVoices`, `storageInfo`, `keepPrepared`, `setPreparedCap`) until after the first frame, check that boot stays at a single `getMany` (PROMPT §8), lazy screens / modules not needed for the Library (the WebView page is already on demand).
+- **Tests:** the boot order (deferred work runs after hydration, not before); measured again.
+
+#### 5. Backup without a frozen UI (M7 risk)
+- Export: structure and key checks only (`backupKey` + the parts manifest), with the full schemas kept for import. Import: `validateEntries` in batches with `await` between them. A progress line ("Se verifică backup-ul…") in `BackupSection` / `BackupImport`.
+- **Tests:** export prunes the same things as before (except invalid values, which import still refuses); validation in batches gives the same result as in one pass; an invalid backup still writes nothing (call log).
+
+#### 6. Import, scroll and memory
+- Fixes only for what step 3 found: stalls > 100 ms (cleanup / segmentation in smaller batches), janky frames in the library or the player (memoization, `getItemType`, stable callbacks), memory (≤ 3 chapters, checked with a counter in the cache).
+- **Highlight (M5 risk):** an animated or rounded highlight is tried (overlay from `onTextLayout`) **only if** it stays ≤ 16 ms a frame on the phone. Otherwise the risk is closed as "plain styles kept".
+- **Tests:** the LRU cache never holds more than 3 chapters; the memoization comparators.
+
+#### 7. Neural voice in release + the `files/tts/` clean-up
+- Windows of 3–4 min each: Piper, Kokoro (prepared chapter), system, at 1.0× and 2.0×, screen off: CPU %, the battery estimate per window, `waitedMs` > 0 between sentences (gaps), PSS memory at the start and end. Extrapolated to an hour, in a table. The optional 30-min / 1-h command is in this plan.
+- `StaleTtsFiles` (decision 3): runs before `EspeakData`, deletes everything under `files/tts/` except `espeak-ng-data`, then sets the flag. `ModelSize` unchanged.
+- **Checks:** emulator: the 245 MB disappear after the first start, `espeak-ng-data` stays, Piper speaks; logcat line `AbookNeural` with the freed size.
+
+### M8c – Accessibility
+
+#### 8. Audit
+- TalkBack on the emulator, every screen and state: `uiautomator dump` + `scripts/a11y-audit.js` (a clickable without `content-desc`, a target < 48 dp, `checked` / `selected` missing on toggles and tabs). Open each screen twice (clipped labels, M4 pitfall).
+- Font scale 1.3 and 2.0 (`adb shell settings put system font_scale …`): nothing clipped or overlapping; headers capped at 1.4×.
+- Contrast: the M1 test is extended to every token pair actually used (text / textMuted / textRead / accent on bg, surface, surfaceRaised; the danger and success pairs).
+- **The current sentence announced only on request** (PROMPT §8): no live region on the player text; an accessibility action (e.g. "Citește fraza curentă" → `AccessibilityInfo.announceForAccessibility`) on the player header, if it doesn't exist.
+- **Result:** a list of findings per screen in this plan.
+
+#### 9. Accessibility fixes
+- The findings from step 8, each with a test (role / state / label / `maxFontSizeMultiplier`).
+- A short TalkBack check on the phone (1–4 min): Library → book → play → pause, by gestures.
+
+### M8d – Polish and closing
+
+#### 10. Mockup comparison
+- Screenshots on the emulator (`adb shell screencap` + `adb pull`) for the 6 screens and every state in the PROMPT §7 table, next to `01–05-*.png`. The Library with books has no mockup: it is checked against the components (card, `ProgressBar`, `BookCover`). Differences in spacing, typography, colors and texts are listed, fixed in batches, and screenshotted again.
+- States Book-PDF can't produce on the device (scanned, protected, corrupt, 200 books) are checked through the screen tests and noted as such.
+
+#### 11. Licences and device risks
+- The "Licențe" page (decision 4): Settings row → a screen with the notices. The text comes from one source (`assets/licenses/`), available to JS without native reads (e.g. a module generated at build time, checked by a test like the PDF WebView page).
+- On the phone, with Book-PDF: two interrupted imports (kill during both, relaunch → both resume), "Reia importul" on a `failed` book, deleting a book frees all its space (PDF + keys + generated audio).
+- **Tests:** the page renders every notice; the generated module isn't stale.
+
+#### 12. Closing
+- `modular-architecture` §10 checklist, summary of units by layer, PROMPT's *Definition of done* ticked (with where each item was seen), `PLAN.md` (M8 ✅, the closed risks, M9 iOS), `CLAUDE.md` ("Pitfalls found in M8").
+
+## Reused
+
+The M3 stall ticker, `readStorageStats` / `readUsage` (batching), `validateEntries` / `pruneEntries` / `backupKey`, `settingsWriter`, `useBootstrap` (boot order), the player's LRU cache, `EspeakData` / `ModelSize`, the M1 contrast test, `uiautomator dump` (M1), `run-android.ps1` and its logs, `dumpsys` / `logcat AbookNeural` (M6), `Section`, `Card`, `ListRow`, `ScreenHeader`.
+
+## Risks
+
+| Risk | Step | Plan B |
+| --- | --- | --- |
+| The phone isn't connected when a measurement is due | 3, 7, 9, 11 | measure on the emulator what doesn't depend on the CPU (memory, chapter count, stalls relative to debug), mark the phone's targets "not measured" |
+| Release startup > 1.5 s because of the native init (sherpa-onnx, fonts, splash) | 4 | load native libraries lazily (on the first play); measure `Application.onCreate` separately |
+| Faster backup checks let an invalid value through on export | 5 | import keeps the full checks, so the backup is refused with a clear message, never written half-way |
+| 3–4 min windows hide a slow leak (memory, onnxruntime arenas) | 7 | PSS at the start and end of each window; the optional 30-min run |
+| The clean-up deletes something the code still needs | 7 | an explicit allow-list (`espeak-ng-data`); the emulator check that Piper and Kokoro still speak |
+| The mockup comparison opens big UI changes | 10 | only gaps in tokens, spacing and texts; anything bigger goes to the owner |
+
+## Definition of done – M8
+
+- [ ] Release on the phone: startup < 1.5 s, library and player scroll at 60 fps, no JS stall > 100 ms while importing the 522-page book, ≤ 3 chapters in memory. *(steps 3–6)*
+- [ ] Backup export and import show progress and don't freeze the UI. *(step 5)*
+- [ ] Battery / CPU / gaps for Piper, Kokoro and the system voice measured in short windows and extrapolated; release APK size recorded. *(step 7)*
+- [ ] `files/tts/` holds only `espeak-ng-data` after the first start. *(step 7)*
+- [ ] TalkBack, font 2.0× and contrast pass on every screen; the current sentence is announced only on request. *(steps 8–9)*
+- [ ] The 6 screens match the mockups in all their states (or the differences are agreed with the owner). *(step 10)*
+- [ ] The "Licențe" page exists; `PLAN.md` records what a store release would need. *(step 11)*
+- [ ] PROMPT's *Definition of done* ticked; iOS moved to M9; `npm run check` green; one commit per step. *(step 12)*
+
+## Verification (per step)
+
+- `npm run check` green before each commit (in the background with output to a file if the emulator runs).
+- Emulator: `npm run emu` started with `Start-Process`, logs in `android/build/run-android/`.
+- Phone: a release build installed by adb (or adb over Wi-Fi for windows on battery), `perf-*.ps1` scripts, logcat `AbookPerf` / `AbookNeural`, checks of 1–4 min with an expected log line; Book-PDF only.

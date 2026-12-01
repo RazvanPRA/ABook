@@ -186,13 +186,23 @@ Steps, decisions and findings: `.claude/plans/M7-settings-storage-backup.md` (br
 
 ## M8 – Performance, accessibility and polish  *(step 10)*
 
+Steps, decisions and findings: `.claude/plans/M8-performance-accessibility-polish.md` (branch `m8-performanta`, from `dev` after M7 is merged).
+
+**Owner's decisions (2026-12-01):** **Android only**, and iOS moves to **M9** (needs a Mac and an iPhone; see M9 below). Battery, CPU and gaps are measured in **short windows (3–4 min) and extrapolated** to an hour; the 30-minute / 1-hour runs stay optional, run by the owner. A **one-time clean-up of `files/tts/`** (everything except `espeak-ng-data`) at native startup. **Licences for personal use, documented:** a "Licențe" page in Settings, and a store release needs a review (replace Piper lessac, GPL-3).
+
 - Measurements in a release build on a mid-range Android: startup < 1.5 s (the voice model is loaded on the first play, not at startup), 60 fps while scrolling, JS thread free during import (measured on the 522-page `Microservices_Patterns.pdf`), memory (at most 3 chapters, PDF never fully in JS; the loaded model measured separately).
-- **Neural voice in release:** battery and CPU over 1 hour of listening against the system voice; APK size; no gaps at 2.0×.
-- Checks with TalkBack/VoiceOver, contrast, enlarged font.
-- Background playback on iOS on a real device; the `AbookTts` TurboModule configures the audio session for background playback. On iOS, the neural voice (sherpa-onnx xcframework) is either added or explicitly left out, in which case iOS keeps the system voice.
+- **Neural voice in release:** battery and CPU against the system voice, measured in 3–4 min windows and extrapolated to 1 hour of listening; APK size; no gaps at 2.0×.
+- Checks with TalkBack, contrast, enlarged font (VoiceOver in M9).
 - Comparison with the mockups, for all 6 screens and all states.
 - Licence notices (sherpa-onnx, Kokoro, espeak-ng) checked before any store release.
 - Ticking the PROMPT *Definition of done* (final section).
+
+## M9 – iOS  *(new; owner's decision, 2026-12-01; needs a Mac and an iPhone)*
+
+- Compiling `AbookTts.mm` (written in M5, never compiled) and the app on iOS.
+- WKWebView + pdf.js: `import()` from blob URLs and the fake worker.
+- Background playback on iOS on a real device; the `AbookTts` TurboModule configures the audio session for background playback. On iOS, the neural voice (sherpa-onnx xcframework) is either added or explicitly left out, in which case iOS keeps the system voice.
+- VoiceOver, contrast and enlarged font on iOS.
 
 ---
 
@@ -208,10 +218,10 @@ Steps, decisions and findings: `.claude/plans/M7-settings-storage-backup.md` (br
 | A button label shown twice loses its last word on Android (RN 0.88 text measuring) | **Found in M4** (emulator): `Button` adds a no-break space. Other one-line texts next to an icon may need the same | recheck after an RN upgrade |
 | 200 books scrolling, two interrupted imports, "Reia importul" and the failure reasons were not seen on a device (only Book-PDF is used there) | M8 | covered in Jest (M4) |
 | `react-native-tts` | **Confirmed in M0:** doesn't compile with Gradle 9 (`jcenter()`), so it was removed | **M5: custom TurboModule** `AbookTts` (Android `TextToSpeech`, iOS `AVSpeechSynthesizer`) behind `TtsEngine` |
-| `AbookTts` on iOS written but never compiled | M8, on a Mac and a device | — |
-| Playback with the screen locked (iOS) | M5/M8, on a device | `AVAudioSession` with the `playback` category in the TurboModule |
+| `AbookTts` on iOS written but never compiled | M9 (Mac and a device; owner, 2026-12-01) | — |
+| Playback with the screen locked (iOS) | M9 (Mac and a device) | `AVAudioSession` with the `playback` category in the TurboModule |
 | pdf.js as a local asset in RN CLI (no Expo asset bundler) | **Solved in the M3 spike (step 7):** inline HTML generated at build time (2.38 MB), passed as `source={{ html }}`, the same on both platforms; the WebView is mounted on demand, not at startup | HTML in `android/app/src/main/assets` + iOS bundle |
-| WKWebView: `import()` from blob URLs and the fake worker on iOS | M8, on a device | `baseUrl` + a real Worker, or a classic-script build of pdf.js |
+| WKWebView: `import()` from blob URLs and the fake worker on iOS | M9 (Mac and a device) | `baseUrl` + a real Worker, or a classic-script build of pdf.js |
 | Missing `ro-RO` voices on the emulator | **Moot since M5:** books are read only in `en-US` | — |
 | Mockups: 5 of 6 screens are in `.claude/design/` (the Library with books is missing) | before M4 | ask for the missing mockup or derive it from existing components (card, `ProgressBar`, `BookCover`) |
 | Native `Slider` (`@react-native-community/slider`): on Android the node is ≈ 18 dp tall (below the 44 pt target), and the empty track is barely visible | **Found in M1** (emulator); moved to M5 (step 12), where the page slider needs it | custom slider with Gesture Handler + Reanimated, with the same API as `shared/ui/Slider` |
@@ -226,7 +236,7 @@ Steps, decisions and findings: `.claude/plans/M7-settings-storage-backup.md` (br
 | espeak-ng (GPL-3), used by Kokoro and Piper for pronunciation | M8, before any store release | personal use only, or a licence review |
 | Pitch without a native knob in Kokoro | M6 step 5 ✅ | `PlaybackParams.setPitch` on `AudioTrack` |
 | Memory: Piper and Kokoro loaded together reach ~2 GB PSS (onnxruntime arenas grow with long sentences) | M6 step 10 ✅ (idle models freed: ~1 GB with one) | `onTrimMemory` frees both; the 30-minute run (postponed) measures memory over time |
-| The 30-minute Piper run with the screen off (M6 "Done when") | postponed by the owner (2026-12-01) | run it before M8, on the phone |
+| The 30-minute Piper run with the screen off (M6 "Done when") | postponed by the owner (2026-12-01); M8 measures short windows and extrapolates | optional, run by the owner on the phone |
 | Export and import of a large backup block the JS thread (debug emulator, 9 books / 5.8 MB: export → share sheet 6.3 s, pick → dialog 7–9 s; mostly the full schema check of every chunk) | M8, in a release build on the phone | export checks only structure and keys (full checks stay on import); validate in batches with a yield; show progress |
 | A restore stops the player and cancels imports, then rebuilds the store in place: a listener or service left on the old store would write after the restore | M7 step 8 ✅ (emulator; `takeOver`, `flushSettings`, `bookRelease`) | native activity restart |
-| Stale files left in the app's storage by earlier builds (the M6 spike's model copies in `files/tts/`, 245 MB on the emulator) are invisible in the storage section | M8 | a one-time clean-up of `files/tts/` except `espeak-ng-data` (owner to decide) |
+| Stale files left in the app's storage by earlier builds (the M6 spike's model copies in `files/tts/`, 245 MB on the emulator) are invisible in the storage section | M8 step 7 (owner, 2026-12-01: automatic, once per install) | a one-time clean-up of `files/tts/` except `espeak-ng-data` |
