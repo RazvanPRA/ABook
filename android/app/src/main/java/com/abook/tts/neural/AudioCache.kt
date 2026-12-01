@@ -16,6 +16,8 @@ class AudioCache(context: Context) {
   private val lengths = HashMap<File, HashMap<String, Long>>()
   /** Bytes on disk; counted on first use, -1 until then. */
   private var totalBytes = -1L
+  /** Every book's prepared audio together stays under this (`Settings.audioCapMb`, M7 step 5). */
+  @Volatile var capBytes = DEFAULT_CAP_BYTES
 
   /** The length of `key`'s prepared audio, `null` when it isn't on disk. */
   @Synchronized
@@ -69,15 +71,23 @@ class AudioCache(context: Context) {
     totalBytes = -1
   }
 
+  /** Everything prepared, for every book. */
+  @Synchronized
+  fun removeAll() {
+    lengths.clear()
+    root.deleteRecursively()
+    totalBytes = -1
+  }
+
   /**
-   * Makes room under `capBytes` by removing the other books, the least recently played first;
-   * `false` when `bookId` alone is over it.
+   * Makes room under `capBytes` by removing the other books (every book when `bookId` is `null`),
+   * the least recently played first; `false` when `bookId` alone is over it.
    */
   @Synchronized
-  fun makeRoom(bookId: String, capBytes: Long): Boolean {
+  fun makeRoom(bookId: String?, capBytes: Long): Boolean {
     if (bytes() <= capBytes) return true
-    val others =
-        root.listFiles().orEmpty().filter { it.isDirectory && it.name != safe(bookId) }
+    val keep = bookId?.let(::safe)
+    val others = root.listFiles().orEmpty().filter { it.isDirectory && it.name != keep }
     for (book in others.sortedBy { it.lastModified() }) {
       if (bytes() <= capBytes) break
       Log.i(TAG, "evicting " + book.name + " to stay under the cap")
@@ -134,8 +144,8 @@ class AudioCache(context: Context) {
       }
 
   companion object {
-    /** Prepared audio of every book together (M6 step 7); a setting in M7. */
-    const val CAP_BYTES = 1L shl 30
+    /** Prepared audio of every book together until the setting arrives (M6 step 7: 1 GB). */
+    const val DEFAULT_CAP_BYTES = 1L shl 30
     private const val TAG = "AbookNeural"
     private const val EXTENSION = ".m4a"
 

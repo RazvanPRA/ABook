@@ -22,3 +22,16 @@ export const playbackRequested =
 export const voiceSampleRequested = createAction(
   'playback/voiceSampleRequested',
 );
+
+/**
+ * Settings' "Șterge audio generat". The player, the voice's only owner (M7 decision 12), stops what
+ * is prepared ahead, removes every book's generated audio and prepares the current play again.
+ */
+export const generatedAudioClearRequested = createAction(
+  'playback/generatedAudioClearRequested',
+);
+
+/** The generated audio is gone (after `generatedAudioClearRequested`): sizes may be read again. */
+export const generatedAudioCleared = createAction(
+  'playback/generatedAudioCleared',
+);

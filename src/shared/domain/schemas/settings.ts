@@ -14,6 +14,9 @@ export const FONT_SCALE_NAMES = {
   2: 'large',
 } as const;
 
+/** Limits for Kokoro's generated audio of all books (M7 decision 11), in MB. */
+export const AUDIO_CAPS_MB = [512, 1024, 2048, 4096] as const;
+
 /** `abk:settings`. */
 export const settingsSchema = z.object({
   voiceId: z.string().min(1).nullable(),
@@ -23,10 +26,12 @@ export const settingsSchema = z.object({
   skipHeadersFooters: z.boolean(),
   backgroundPlayback: z.boolean(),
   fontScale: z.literal(FONT_SCALES),
+  audioCapMb: z.literal(AUDIO_CAPS_MB),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
 export type FontScale = Settings['fontScale'];
+export type AudioCapMb = Settings['audioCapMb'];
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   voiceId: null,
@@ -36,4 +41,5 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   skipHeadersFooters: true,
   backgroundPlayback: true,
   fontScale: 1,
+  audioCapMb: 1024,
 });

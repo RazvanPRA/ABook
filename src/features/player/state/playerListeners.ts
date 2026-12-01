@@ -7,8 +7,17 @@ import {
   bookUpserted,
   selectImportingBookId,
 } from '@/features/book';
-import { selectSettings, settingsChanged } from '@/features/settings';
-import { playbackRequested, voiceSampleRequested } from '@/shared/domain';
+import {
+  selectSettings,
+  settingsChanged,
+  settingsHydrated,
+} from '@/features/settings';
+import {
+  generatedAudioCleared,
+  generatedAudioClearRequested,
+  playbackRequested,
+  voiceSampleRequested,
+} from '@/shared/domain';
 import { logger } from '@/shared/utils';
 import type {
   PlayerAppState,
@@ -55,7 +64,16 @@ function followBooks(startListening: StartListening): void {
   });
 }
 
+/** The native side keeps the generated audio under the limit (M7 decision 11). */
+const sendAudioCap = (extra: PlayerDependencies, megabytes: number) =>
+  extra.ttsEngine.setPreparedCap(megabytes * 1024 * 1024);
+
 function followSettings(startListening: StartListening): void {
+  startListening({
+    actionCreator: settingsHydrated,
+    effect: (_action, { getState, extra }) =>
+      sendAudioCap(extra, selectSettings(getState()).audioCapMb),
+  });
   startListening({
     actionCreator: settingsChanged,
     effect: (_action, { getState, getOriginalState, extra }) => {
@@ -71,6 +89,27 @@ function followSettings(startListening: StartListening): void {
       }
       if (now.backgroundPlayback !== before.backgroundPlayback) {
         runtime?.notice.update(runtime.session.snapshot());
+      }
+      if (now.audioCapMb !== before.audioCapMb) {
+        sendAudioCap(extra, now.audioCapMb);
+      }
+    },
+  });
+}
+
+/**
+ * Settings' "Șterge audio generat": every book's generated audio goes, then the current play is
+ * prepared again (M7 decision 12). Settings hears when it is done.
+ */
+function followAudioClears(startListening: StartListening): void {
+  startListening({
+    actionCreator: generatedAudioClearRequested,
+    effect: async (_action, { dispatch, extra }) => {
+      try {
+        await extra.ttsEngine.removeAllPrepared();
+        peekRuntime(extra)?.session.preparedAudioRemoved();
+      } finally {
+        dispatch(generatedAudioCleared());
       }
     },
   });
@@ -107,5 +146,6 @@ export function createPlayerListeners(extra: PlayerDependencies) {
   followBooks(startListening);
   followSettings(startListening);
   followSamples(startListening);
+  followAudioClears(startListening);
   return listeners.middleware;
 }

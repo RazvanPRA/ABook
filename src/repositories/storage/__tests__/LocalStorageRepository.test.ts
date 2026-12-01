@@ -1,4 +1,5 @@
 import { toChapterIndex, type BookId } from '@/shared/domain';
+import { utf8ByteLength } from '@/shared/utils';
 import { bookIdFromKey, bookKey, rootKey } from '@/storage';
 import {
   BOOK_IDS,
@@ -9,7 +10,6 @@ import {
   setupRepository,
 } from '../../__fixtures__/books';
 import { createLocalStorageRepository } from '../LocalStorageRepository';
-import { utf8Length } from '../utf8Length';
 
 const [A, B, C] = BOOK_IDS as [BookId, BookId, BookId];
 
@@ -20,7 +20,7 @@ function bytesOf(
 ): number {
   return Object.entries(entries)
     .filter(([key]) => belongs(key))
-    .reduce((sum, [key, value]) => sum + utf8Length(key + value), 0);
+    .reduce((sum, [key, value]) => sum + utf8ByteLength(key + value), 0);
 }
 
 async function setup() {

@@ -52,6 +52,10 @@ export class FakeTtsEngine implements TtsEngine {
     audioCapBytes: 1024 * 1024 * 1024,
     modelBytes: 0,
   };
+  /** Every limit sent, in order. */
+  readonly caps: number[] = [];
+  /** How many times every book's prepared audio was removed. */
+  allRemoved = 0;
   /** How many times the whole book's preparation was cancelled. */
   wholeCancels = 0;
   /** Voices whose model was asked to load. */
@@ -126,6 +130,16 @@ export class FakeTtsEngine implements TtsEngine {
 
   async removePrepared(bookId: string): Promise<void> {
     this.removed.push(bookId);
+  }
+
+  setPreparedCap(bytes: number): void {
+    this.caps.push(bytes);
+    this.storage = { ...this.storage, audioCapBytes: bytes };
+  }
+
+  async removeAllPrepared(): Promise<void> {
+    this.allRemoved += 1;
+    this.storage = { ...this.storage, audioBytes: 0 };
   }
 
   async storageInfo(): Promise<TtsStorageInfo> {

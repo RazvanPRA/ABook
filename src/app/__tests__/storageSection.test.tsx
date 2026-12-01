@@ -1,8 +1,18 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react-native';
-import { SettingsScreen } from '@/features/settings';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
+import {
+  selectSettings,
+  SettingsScreen,
+  settingsHydrated,
+} from '@/features/settings';
 import { SOURCE_SIZE } from '@/repositories/__fixtures__/books';
 import type { TtsStorageInfo } from '@/services/tts';
+import { DEFAULT_SETTINGS } from '@/shared/domain';
 import { logger } from '@/shared/utils';
 import { fakeApp } from '../__fixtures__/fakeApp';
 import { A, B, playerApp, settle } from '../__fixtures__/playerApp';
@@ -99,6 +109,60 @@ describe('Settings › Stocare pe dispozitiv', () => {
     app.tts.storage = { ...VOICES, audioBytes: 512 * MB };
     await revisit(1);
     expect(valueOf('Audio generat')).toBe('512 MB');
+  });
+
+  it('sends the limit to the voices at boot and whenever it changes', async () => {
+    const app = fakeApp();
+    app.store.dispatch(
+      settingsHydrated({ ...DEFAULT_SETTINGS, audioCapMb: 512 }),
+    );
+    expect(app.tts.caps).toEqual([512 * MB]);
+    await show(app);
+
+    expect(
+      screen.getByRole('combobox', { name: 'Limită audio generat' }),
+    ).toBeOnTheScreen();
+    await fireEvent.press(
+      screen.getByRole('combobox', { name: 'Limită audio generat' }),
+    );
+    await fireEvent.press(screen.getByRole('radio', { name: '2 GB' }));
+    expect(selectSettings(app.store.getState()).audioCapMb).toBe(2048);
+    expect(app.tts.caps.at(-1)).toBe(2048 * MB);
+  });
+
+  it('offers no clean-up while there is no generated audio', async () => {
+    const app = fakeApp();
+    app.tts.storage = { ...VOICES, audioBytes: 0 };
+    await show(app);
+    expect(
+      screen.getByRole('button', { name: 'Șterge audio generat' }),
+    ).toBeDisabled();
+  });
+
+  it('clears the generated audio after a confirmation, then reads the sizes again', async () => {
+    const app = fakeApp();
+    app.tts.storage = VOICES;
+    await show(app);
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Șterge audio generat' }),
+    );
+    expect(
+      screen.getByText('Se eliberează 300 MB, pentru toate cărțile.'),
+    ).toBeOnTheScreen();
+    // The backdrop has the cancel's name too: either one closes the dialog
+    const [cancel] = screen.getAllByRole('button', { name: 'Renunță' });
+    if (cancel) {
+      await fireEvent.press(cancel);
+    }
+    expect(app.tts.allRemoved).toBe(0);
+
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Șterge audio generat' }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Șterge' }));
+    await settle();
+    expect(app.tts.allRemoved).toBe(1);
+    expect(valueOf('Audio generat')).toBe('0 B');
   });
 
   it('still shows the PDFs and text when the voices cannot tell their sizes', async () => {

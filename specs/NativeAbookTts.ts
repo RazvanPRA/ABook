@@ -132,6 +132,13 @@ export interface Spec extends TurboModule {
   warmUp(voiceId: string): void;
   /** Removes everything prepared for a book. */
   removePrepared(bookId: string): Promise<void>;
+  /**
+   * The limit for every book's prepared audio, in bytes (M7 step 5). Lowering it removes the least
+   * recently played books' audio until it fits. iOS: nothing.
+   */
+  setPreparedCap(bytes: number): void;
+  /** Removes everything prepared, for every book, after stopping the whole book's preparation. */
+  removeAllPrepared(): Promise<void>;
   /** Sizes for the Settings storage section; read off the main thread. iOS: zeros. */
   getStorageInfo(): Promise<StorageInfo>;
   stop(): Promise<void>;

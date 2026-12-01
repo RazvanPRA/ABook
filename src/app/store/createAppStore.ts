@@ -7,7 +7,7 @@ import {
   libraryReducer,
 } from '@/features/library';
 import { createPlayerListeners, playerReducer } from '@/features/player';
-import { settingsReducer } from '@/features/settings';
+import { settingsReducer, storageRevisionReducer } from '@/features/settings';
 import type { FeatureDependencies } from '../dependencies';
 
 /**
@@ -25,6 +25,7 @@ export const createAppStore = (dependencies: FeatureDependencies) =>
       import: importReducer,
       player: playerReducer,
       settings: settingsReducer,
+      storageRevision: storageRevisionReducer,
     },
     middleware: getDefaultMiddleware =>
       getDefaultMiddleware({

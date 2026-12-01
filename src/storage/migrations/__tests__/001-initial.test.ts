@@ -1,7 +1,7 @@
 import { rootKey } from '../../keys';
 import { InMemoryKeyValueStore } from '../../testing';
 import { initialMigration } from '../001-initial';
-import { CURRENT_SCHEMA_VERSION, MIGRATIONS, runMigrations } from '..';
+import { MIGRATIONS, runMigrations } from '..';
 
 const entries = { [rootKey('books')]: '[]', [rootKey('settings')]: '{}' };
 
@@ -18,12 +18,12 @@ describe('001-initial', () => {
     expect(initialMigration.migrate(once)).toEqual(once);
   });
 
-  it('stamps existing data with the current version without rewriting it', async () => {
+  it('stamps existing data with its version without rewriting it', async () => {
     const kv = new InMemoryKeyValueStore(entries);
-    await runMigrations(kv, MIGRATIONS);
+    await runMigrations(kv, [initialMigration]);
     expect(kv.snapshot()).toEqual({
       ...entries,
-      [rootKey('schemaVersion')]: String(CURRENT_SCHEMA_VERSION),
+      [rootKey('schemaVersion')]: '1',
     });
     const dataWrites = kv.calls.filter(
       c =>
