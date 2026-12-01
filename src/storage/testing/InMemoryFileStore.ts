@@ -78,10 +78,16 @@ export class InMemoryFileStore implements FileStore {
   async copy(from: string, to: string) {
     this.record('copy', to);
     const content = this.files.get(from);
-    if (content === undefined || !this.dirs.has(parentOf(to))) {
-      throw new Error(`ENOENT: ${content === undefined ? from : parentOf(to)}`);
+    const text = this.texts.get(from);
+    const missing = content === undefined && text === undefined;
+    if (missing || !this.dirs.has(parentOf(to))) {
+      throw new Error(`ENOENT: ${missing ? from : parentOf(to)}`);
     }
-    this.files.set(to, content);
+    if (text === undefined) {
+      this.files.set(to, content ?? new Uint8Array());
+    } else {
+      this.texts.set(to, text);
+    }
   }
 
   async exists(path: string) {

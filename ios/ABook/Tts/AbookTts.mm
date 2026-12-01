@@ -107,6 +107,10 @@ RCT_EXPORT_MODULE(AbookTts)
 {
 }
 
+- (void)keepPrepared:(NSArray *)bookIds
+{
+}
+
 - (void)removeAllPrepared:(RCTPromiseResolveBlock)resolve
                    reject:(RCTPromiseRejectBlock)reject
 {

@@ -224,7 +224,28 @@
       "detail": "Biblioteca, textul cărților, progresul, semnele și setările, într-un fișier JSON. PDF-urile nu intră în backup.",
       "export": "Exportă backup",
       "shareTitle": "Backup ABook",
-      "exportFailed": "Backup-ul nu a putut fi creat. Încearcă din nou."
+      "exportFailed": "Backup-ul nu a putut fi creat. Încearcă din nou.",
+      "import": "Importă backup",
+      "reading": "Se verifică backup-ul",
+      "books": {
+        "one": "o carte",
+        "few": "{{count}} cărți",
+        "other": "{{count}} de cărți"
+      },
+      "restoreTitle": "Restaurezi backup-ul?",
+      "restoreLibraries": "Pe telefon: {{device}} → din backup: {{backup}}, exportat la {{date}}.",
+      "restoreReplaces": "Biblioteca de pe telefon, progresul, semnele și setările se înlocuiesc cu cele din backup.",
+      "restoreNoPdf": "PDF-urile nu sunt în backup: cărțile restaurate se ascultă fără ele.",
+      "restoreConfirm": "Restaurează",
+      "cancel": "Renunță",
+      "restoring": "Se restaurează biblioteca",
+      "failed": {
+        "file": "Fișierul nu a putut fi citit.",
+        "json": "Fișierul nu e un backup ABook.",
+        "envelope": "Fișierul nu e un backup ABook.",
+        "newer": "Backup-ul e dintr-o versiune mai nouă a aplicației. Actualizează aplicația și încearcă din nou.",
+        "entry": "Backup-ul e deteriorat, așa că nu s-a schimbat nimic."
+      }
     }
   },
   "import": {

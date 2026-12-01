@@ -136,10 +136,15 @@ describe('LocalBackupRepository.read', () => {
     await expect(backups.read(path)).resolves.toEqual({
       ok: true,
       entries: storedEntries(kv.snapshot()),
-      summary: { books: 2, exportedAt: EXPORTED_AT.toISOString() },
+      summary: { bookIds: [B, A], exportedAt: EXPORTED_AT.toISOString() },
     });
     expect(kv.calls).toEqual([]);
-    expect(files.calls).toEqual([]);
+    // Only a copy in the cache, removed again: the library's files are untouched
+    expect(files.calls.map(call => call.path)).toEqual([
+      '/cache/abook-restore.json',
+      '/cache/abook-restore.json',
+    ]);
+    expect(await files.exists('/cache/abook-restore.json')).toBe(false);
   });
 
   it('reports a file it cannot read', async () => {
@@ -226,7 +231,7 @@ describe('checkBackup', () => {
     expect(checkBackup(envelope({}))).toEqual({
       ok: true,
       entries: {},
-      summary: { books: 0, exportedAt: NOW },
+      summary: { bookIds: [], exportedAt: NOW },
     });
   });
 

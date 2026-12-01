@@ -137,6 +137,8 @@ export interface Spec extends TurboModule {
    * recently played books' audio until it fits. iOS: nothing.
    */
   setPreparedCap(bytes: number): void;
+  /** Removes the prepared audio of every book not in `bookIds` (a restored library, M7 step 8). */
+  keepPrepared(bookIds: Array<string>): void;
   /** Removes everything prepared, for every book, after stopping the whole book's preparation. */
   removeAllPrepared(): Promise<void>;
   /** Sizes for the Settings storage section; read off the main thread. iOS: zeros. */

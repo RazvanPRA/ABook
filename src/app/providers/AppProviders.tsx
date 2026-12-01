@@ -4,27 +4,25 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { color, ThemeProvider } from '@/shared/theme';
 import type { AppServices } from '../dependencies';
-import type { AppStore } from '../store';
 import { I18nProvider } from './I18nProvider';
 import { PdfExtractorHost } from './PdfExtractorHost';
 import { ServicesProvider } from './ServicesProvider';
-import { StoreProvider } from './StoreProvider';
 
-/** Composition of app-wide providers: state and services outside, UI context inside. */
+/**
+ * App-wide providers that outlive a session: services outside, UI context inside, and the PDF host,
+ * which keeps its WebView across a restore. Each `AppSession` adds its own store.
+ */
 export function AppProviders({
-  store,
   services,
   children,
-}: PropsWithChildren<{ store: AppStore; services: AppServices }>) {
+}: PropsWithChildren<{ services: AppServices }>) {
   return (
-    <StoreProvider store={store}>
-      <ServicesProvider services={services}>
-        <UiProviders>
-          {children}
-          <PdfExtractorHost transport={services.pdfTransport} />
-        </UiProviders>
-      </ServicesProvider>
-    </StoreProvider>
+    <ServicesProvider services={services}>
+      <UiProviders>
+        {children}
+        <PdfExtractorHost transport={services.pdfTransport} />
+      </UiProviders>
+    </ServicesProvider>
   );
 }
 

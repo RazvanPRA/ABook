@@ -176,6 +176,7 @@ jest.mock('./specs/NativeAbookTts', () => ({
     warmUp: jest.fn(),
     removePrepared: jest.fn(async () => {}),
     setPreparedCap: jest.fn(),
+    keepPrepared: jest.fn(),
     removeAllPrepared: jest.fn(async () => {}),
     getStorageInfo: jest.fn(async () => ({
       audioBytes: 0,
@@ -216,7 +217,7 @@ jest.mock('@react-native-documents/picker', () => {
   return {
     pick: jest.fn(() => Promise.reject(new Error('pick is not mocked'))),
     keepLocalCopy: jest.fn(),
-    types: { pdf: 'application/pdf' },
+    types: { pdf: 'application/pdf', json: 'application/json' },
     errorCodes,
     isErrorWithCode: error =>
       typeof error === 'object' && error !== null && 'code' in error,

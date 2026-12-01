@@ -1,4 +1,4 @@
-import { backupSchema } from '@/shared/domain';
+import { backupSchema, type BookId } from '@/shared/domain';
 import { MIGRATIONS, type Entries, type Migration } from '@/storage';
 import { validateEntries } from './validateEntries';
 
@@ -6,10 +6,13 @@ import { validateEntries } from './validateEntries';
 export type BackupFailure = 'file' | 'json' | 'envelope' | 'newer' | 'entry';
 
 export interface BackupSummary {
-  /** Books in the backup's library. */
-  readonly books: number;
+  /** The backup's library, in order. */
+  readonly bookIds: readonly BookId[];
   readonly exportedAt: string;
 }
+
+/** A backup that passed every check: what `restore` takes. */
+export type CheckedBackup = Extract<BackupCheck, { ok: true }>;
 
 export type BackupCheck =
   | { ok: true; entries: Entries; summary: BackupSummary }
@@ -63,6 +66,6 @@ export function checkBackup(
   );
   const check = validateEntries(entries);
   return check.ok
-    ? { ok: true, entries, summary: { books: check.order.length, exportedAt } }
+    ? { ok: true, entries, summary: { bookIds: check.order, exportedAt } }
     : { ok: false, reason: 'entry', key: check.key };
 }

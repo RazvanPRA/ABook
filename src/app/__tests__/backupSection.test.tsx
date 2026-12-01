@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { SettingsScreen } from '@/features/settings';
+import { SettingsScreen, type RestoreBackup } from '@/features/settings';
+import { NOW } from '@/shared/domain/__fixtures__/rawValues';
 import { CURRENT_SCHEMA_VERSION } from '@/storage';
 import { logger } from '@/shared/utils';
 import { A, playerApp, settle } from '../__fixtures__/playerApp';
@@ -9,11 +10,11 @@ import { StoreProvider } from '../providers/StoreProvider';
 
 type App = Awaited<ReturnType<typeof playerApp>>;
 
-async function show(app: App) {
+async function show(app: App, restore?: RestoreBackup) {
   await render(
     <StoreProvider store={app.store}>
       <I18nProvider>
-        <SettingsScreen />
+        <SettingsScreen onRestoreBackup={restore} />
       </I18nProvider>
     </StoreProvider>,
   );
@@ -49,6 +50,78 @@ describe('Settings › Backup', () => {
     expect(backup.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(Object.keys(backup.entries)).toContain(`abk:book:${A}:meta`);
     expect(screen.queryByText(/nu a putut fi creat/)).toBeNull();
+  });
+
+  it.each([
+    ['a file that is not JSON', 'nu e json', 'Fișierul nu e un backup ABook.'],
+    [
+      'a backup from a newer app',
+      JSON.stringify({ schemaVersion: 99, exportedAt: NOW, entries: {} }),
+      'Backup-ul e dintr-o versiune mai nouă a aplicației. Actualizează aplicația și încearcă din nou.',
+    ],
+    [
+      'a damaged backup',
+      JSON.stringify({
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        exportedAt: NOW,
+        entries: { 'abk:altceva': '1' },
+      }),
+      'Backup-ul e deteriorat, așa că nu s-a schimbat nimic.',
+    ],
+  ])(
+    'refuses %s with its message, changing nothing',
+    async (_name, text, message) => {
+      const app = await playerApp({ id: A });
+      const restore = jest.fn(async () => {});
+      app.files.addText('/picked/backup.json', text);
+      app.backupPicker.next({
+        name: 'b.json',
+        uri: '/picked/backup.json',
+        sizeBytes: 1,
+      });
+      const stored = app.kv.snapshot();
+      await show(app, restore);
+      await fireEvent.press(
+        screen.getByRole('button', { name: 'Importă backup' }),
+      );
+      await settle();
+      expect(screen.getByText(message)).toBeOnTheScreen();
+      expect(restore).not.toHaveBeenCalled();
+      expect(app.kv.snapshot()).toEqual(stored);
+    },
+  );
+
+  it('does nothing when the picker is closed', async () => {
+    const app = await playerApp({ id: A });
+    const restore = jest.fn(async () => {});
+    app.backupPicker.next(null);
+    await show(app, restore);
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Importă backup' }),
+    );
+    await settle();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('Restaurezi backup-ul?')).toBeNull();
+    expect(app.backupPicker.picks).toBe(1);
+  });
+
+  it('hands a checked backup to the app once confirmed', async () => {
+    const app = await playerApp({ id: A });
+    const restore = jest.fn(async () => {});
+    const { path } = await app.services.backupRepository.exportTo(new Date());
+    app.backupPicker.next({ name: 'b.json', uri: path, sizeBytes: 1 });
+    await show(app, restore);
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Importă backup' }),
+    );
+    await settle();
+    await fireEvent.press(screen.getByRole('button', { name: 'Restaurează' }));
+    expect(restore).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ok: true,
+        summary: expect.objectContaining({ bookIds: [A] }),
+      }),
+    );
   });
 
   it('says so when the share sheet cannot open', async () => {
