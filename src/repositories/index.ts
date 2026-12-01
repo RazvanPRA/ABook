@@ -15,3 +15,11 @@ export { createLocalSettingsRepository } from './settings';
 export type { SettingsRepository } from './settings';
 export { createLocalStorageRepository } from './storage';
 export type { BookUsage, StorageRepository, StorageUsage } from './storage';
+export { createLocalBackupRepository } from './backup';
+export type {
+  BackupCheck,
+  BackupFailure,
+  BackupRepository,
+  BackupSummary,
+  ExportedBackup,
+} from './backup';

@@ -1,3 +1,4 @@
+import type { BackupRepository } from './backup';
 import type { BookRepository } from './book';
 import type { ProgressRepository } from './progress';
 import type { SettingsRepository } from './settings';
@@ -9,6 +10,7 @@ import type { StorageRepository } from './storage';
  */
 export interface AppDependencies {
   bookRepository: BookRepository;
+  backupRepository: BackupRepository;
   progressRepository: ProgressRepository;
   settingsRepository: SettingsRepository;
   storageRepository: StorageRepository;
