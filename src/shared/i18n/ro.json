@@ -96,12 +96,7 @@
       "sleepShort": "{{count}} min",
       "font": "Aa",
       "fontTitle": "Mărimea textului",
-      "fontLabel": "Mărimea textului: {{value}}",
-      "fonts": {
-        "small": "Mică",
-        "medium": "Medie",
-        "large": "Mare"
-      }
+      "fontLabel": "Mărimea textului: {{value}}"
     },
     "empty": {
       "title": "Nicio carte aleasă",
@@ -188,8 +183,16 @@
       "title": "Citire",
       "highlight": "Evidențiază fraza citită",
       "highlightDetail": "Urmărești textul în timp ce asculți",
+      "headers": "Sari peste antete și nr. de pagină",
+      "headersDetail": "Elimină textul repetat de pe fiecare pagină. Se aplică la importurile noi.",
       "background": "Redare în fundal",
-      "backgroundDetail": "Continuă cu ecranul blocat"
+      "backgroundDetail": "Continuă cu ecranul blocat",
+      "fontScale": "Mărimea textului"
+    },
+    "fontScale": {
+      "small": "Mică",
+      "medium": "Medie",
+      "large": "Mare"
     }
   },
   "import": {

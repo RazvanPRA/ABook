@@ -20,6 +20,8 @@ export interface ImportContext {
   readonly getForm: () => ImportForm;
   readonly newBookId: () => BookId;
   readonly now: () => Date;
+  /** "Sari peste antete și nr. de pagină", read once when the extraction starts (M7 decision 14). */
+  readonly skipHeadersFooters: () => boolean;
   /** The user cancelled: the pipeline stops at its next step (`throwIfCancelled`). */
   readonly isCancelled: () => boolean;
   /** The book is being deleted: its import must not start. */
