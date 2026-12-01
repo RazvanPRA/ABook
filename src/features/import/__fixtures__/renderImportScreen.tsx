@@ -1,3 +1,4 @@
+import { settingsReducer } from '@/features/settings';
 import React from 'react';
 import { configureStore } from '@reduxjs/toolkit';
 import { render } from '@testing-library/react-native';
@@ -29,7 +30,11 @@ export function createScreenStore(pdf: FakePdf = { pages: book(30) }) {
     pdfPicker: picker,
   };
   const store = configureStore({
-    reducer: { import: importReducer, library: libraryReducer },
+    reducer: {
+      import: importReducer,
+      library: libraryReducer,
+      settings: settingsReducer,
+    },
     middleware: getDefault => getDefault({ thunk: { extraArgument: extra } }),
   });
   return { store, repo, extractor, picker };

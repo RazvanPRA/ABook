@@ -48,7 +48,7 @@ export function BookContentView({
   return (
     <View style={[styles.root, { paddingBottom: bottom }]}>
       <ScrollView contentContainerStyle={styles.content}>
-        <BookHero book={book} />
+        <BookHero book={book} hasPdf={content.hasPdf} />
         {book.status === 'processing' ? (
           <ImportBanner book={book} savedChapters={toc.length} />
         ) : null}

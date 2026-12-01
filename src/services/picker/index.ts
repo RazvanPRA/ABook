@@ -1,6 +1,8 @@
-// Public API of services/picker: the system PDF picker behind an interface.
+// Public API of services/picker: the system file picker behind interfaces.
 export {
+  createDocumentsBackupPicker,
   createDocumentsPdfPicker,
+  FALLBACK_BACKUP_NAME,
   FALLBACK_PDF_NAME,
 } from './createDocumentsPdfPicker';
-export type { PdfPicker, PickedDocument } from './types';
+export type { BackupPicker, PdfPicker, PickedDocument } from './types';

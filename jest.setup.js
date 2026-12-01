@@ -55,6 +55,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 // Files are byte buffers; tests seed them with __writeFile(path, bytes | size), a size meaning zeros.
 jest.mock('@dr.pogodin/react-native-fs', () => {
   const ROOT = '/data/user/0/com.abook/files';
+  const CACHE = '/data/user/0/com.abook/cache';
   const files = new Map();
   const dirs = new Set();
   const parentOf = path => path.slice(0, path.lastIndexOf('/'));
@@ -69,10 +70,12 @@ jest.mock('@dr.pogodin/react-native-fs', () => {
     files.clear();
     dirs.clear();
     mkdirp(ROOT);
+    mkdirp(CACHE);
   };
   reset();
   return {
     DocumentDirectoryPath: ROOT,
+    CachesDirectoryPath: CACHE,
     __reset: reset,
     __writeFile: (path, content) => {
       mkdirp(parentOf(path));
@@ -118,6 +121,20 @@ jest.mock('@dr.pogodin/react-native-fs', () => {
         .subarray(position, position + length)
         .toString('base64');
     },
+    writeFile: async (path, data, encoding) => {
+      if (encoding !== 'utf8') {
+        throw new Error('mock writeFile supports utf8 only, got ' + encoding);
+      }
+      if (!dirs.has(parentOf(path))) return missing(parentOf(path));
+      files.set(path, Buffer.from(data, 'utf8'));
+    },
+    readFile: async (path, encoding) => {
+      if (encoding !== 'utf8') {
+        throw new Error('mock readFile supports utf8 only, got ' + encoding);
+      }
+      if (!files.has(path)) return missing(path);
+      return files.get(path).toString('utf8');
+    },
     readdir: async path => {
       if (!dirs.has(path)) return missing(path);
       const children = [...files.keys(), ...dirs].filter(
@@ -158,6 +175,14 @@ jest.mock('./specs/NativeAbookTts', () => ({
     cancelWholeBook: jest.fn(),
     warmUp: jest.fn(),
     removePrepared: jest.fn(async () => {}),
+    setPreparedCap: jest.fn(),
+    keepPrepared: jest.fn(),
+    removeAllPrepared: jest.fn(async () => {}),
+    getStorageInfo: jest.fn(async () => ({
+      audioBytes: 0,
+      audioCapBytes: 0,
+      modelBytes: 0,
+    })),
     stop: jest.fn(async () => {}),
     isSpeaking: jest.fn(async () => false),
     openSettings: jest.fn(async () => {}),
@@ -167,6 +192,12 @@ jest.mock('./specs/NativeAbookTts', () => ({
     onPlaybackCommand: jest.fn(() => ({ remove: () => {} })),
     onPrepare: jest.fn(() => ({ remove: () => {} })),
   },
+}));
+
+// react-native-share opens a native sheet; tests use services/share/testing or inject `open`.
+jest.mock('react-native-share', () => ({
+  __esModule: true,
+  default: { open: jest.fn(async () => ({ success: true, message: '' })) },
 }));
 
 jest.mock('react-native-bootsplash', () => ({
@@ -186,7 +217,7 @@ jest.mock('@react-native-documents/picker', () => {
   return {
     pick: jest.fn(() => Promise.reject(new Error('pick is not mocked'))),
     keepLocalCopy: jest.fn(),
-    types: { pdf: 'application/pdf' },
+    types: { pdf: 'application/pdf', json: 'application/json' },
     errorCodes,
     isErrorWithCode: error =>
       typeof error === 'object' && error !== null && 'code' in error,

@@ -1,5 +1,10 @@
 import { errorCodes } from '@react-native-documents/picker';
-import { createDocumentsPdfPicker, FALLBACK_PDF_NAME } from '..';
+import {
+  createDocumentsBackupPicker,
+  createDocumentsPdfPicker,
+  FALLBACK_BACKUP_NAME,
+  FALLBACK_PDF_NAME,
+} from '..';
 
 type Pick = NonNullable<Parameters<typeof createDocumentsPdfPicker>[0]>;
 
@@ -57,5 +62,38 @@ describe('createDocumentsPdfPicker', () => {
     await expect(picker(() => Promise.reject(plain)).pickPdf()).rejects.toBe(
       plain,
     );
+  });
+});
+
+describe('createDocumentsBackupPicker', () => {
+  it('asks for a JSON file, also when the provider labels it generically', async () => {
+    const pick = jest.fn(async () => [
+      file({ name: 'abook-backup-2026-12-01.json', size: 5_756_878 }),
+    ]);
+    const result = await createDocumentsBackupPicker(
+      pick as unknown as Pick,
+    ).pickBackup();
+    expect(pick).toHaveBeenCalledWith({
+      type: ['application/json', 'application/octet-stream'],
+    });
+    expect(result).toMatchObject({
+      name: 'abook-backup-2026-12-01.json',
+      sizeBytes: 5_756_878,
+    });
+  });
+
+  it('falls back on a backup name, and returns null when closed', async () => {
+    const named = await createDocumentsBackupPicker(
+      jest.fn(async () => [file({ name: null })]) as unknown as Pick,
+    ).pickBackup();
+    expect(named?.name).toBe(FALLBACK_BACKUP_NAME);
+    const cancelled = Object.assign(new Error('closed'), {
+      code: errorCodes.OPERATION_CANCELED,
+    });
+    await expect(
+      createDocumentsBackupPicker(
+        jest.fn(() => Promise.reject(cancelled)) as unknown as Pick,
+      ).pickBackup(),
+    ).resolves.toBeNull();
   });
 });

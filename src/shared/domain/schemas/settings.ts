@@ -7,6 +7,15 @@ export const RATES = [0.75, 0.9, 1, 1.25, 1.5, 2] as const;
 /** Pitch bounds accepted by the system TTS engines on both platforms. */
 export const PITCH_RANGE = { min: 0.5, max: 2 } as const;
 export const FONT_SCALES = [0, 1, 2] as const;
+/** The name of each text size, for i18n keys and chip values (`settings.fontScale.*`). */
+export const FONT_SCALE_NAMES = {
+  0: 'small',
+  1: 'medium',
+  2: 'large',
+} as const;
+
+/** Limits for Kokoro's generated audio of all books (M7 decision 11), in MB. */
+export const AUDIO_CAPS_MB = [512, 1024, 2048, 4096] as const;
 
 /** `abk:settings`. */
 export const settingsSchema = z.object({
@@ -17,10 +26,12 @@ export const settingsSchema = z.object({
   skipHeadersFooters: z.boolean(),
   backgroundPlayback: z.boolean(),
   fontScale: z.literal(FONT_SCALES),
+  audioCapMb: z.literal(AUDIO_CAPS_MB),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
 export type FontScale = Settings['fontScale'];
+export type AudioCapMb = Settings['audioCapMb'];
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   voiceId: null,
@@ -30,4 +41,5 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   skipHeadersFooters: true,
   backgroundPlayback: true,
   fontScale: 1,
+  audioCapMb: 1024,
 });

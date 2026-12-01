@@ -1,17 +1,6 @@
 import type { Entries } from '../KeyValueStore';
 import { isMetaKey } from '../keys';
-
-/** A stored meta as a plain object, or `null` when the value isn't a JSON object. */
-function parseObject(raw: string): Record<string, unknown> | null {
-  try {
-    const value: unknown = JSON.parse(raw);
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-      ? { ...value }
-      : null;
-  } catch {
-    return null;
-  }
-}
+import { parseObject } from './parseObject';
 
 /**
  * Gives every stored meta that lacks `field` a `null` one. Values that aren't JSON objects are left

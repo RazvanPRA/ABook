@@ -17,7 +17,8 @@ export interface ChapterWriter {
 
 export interface WriterOptions {
   readonly bookId: BookId;
-  readonly bookHeaders: ReadonlySet<string>;
+  /** `null`: the user keeps headers and page numbers (`chapterText`). */
+  readonly bookHeaders: ReadonlySet<string> | null;
   /** Chapters saved before a resume; new chapters continue their indexes. */
   readonly saved: readonly Chapter[];
 }

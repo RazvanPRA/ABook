@@ -27,6 +27,9 @@ class PrepareProgress(
     val charging: Boolean,
 )
 
+/** What the voices keep on the device, in bytes (`getStorageInfo`). */
+class StorageSizes(val audioBytes: Long, val audioCapBytes: Long, val modelBytes: Long)
+
 /**
  * The neural voices (Piper, Kokoro) behind the same events as the system voice. State lives on its
  * own thread; synthesis runs on `SynthQueue`'s. `start` is reported when the audio starts, with how
@@ -39,6 +42,7 @@ class NeuralEngine(
 ) : Speaker {
   private class Pending(val utterance: Utterance, val key: SynthKey, val askedAt: Long)
 
+  private val appContext = context.applicationContext
   private val thread = HandlerThread("abook-neural").apply { start() }
   private val handler = Handler(thread.looper)
   private val player = PcmPlayer(handler)
@@ -152,6 +156,30 @@ class NeuralEngine(
     }
   }
 
+  /** The limit for every book's prepared audio; a lower one removes the least recently played. */
+  fun setPreparedCap(bytes: Long) {
+    cache.capBytes = bytes
+    queue.afterCurrent { cache.makeRoom(null, bytes) }
+    queue.capChanged()
+  }
+
+  /**
+   * Removes every book's prepared audio, once the sentence being prepared ends; `done` then. The
+   * whole book stops; the play's job keeps going, and the player asks for it again (M7 decision 12).
+   */
+  fun removeAllPrepared(done: () -> Unit) {
+    handler.post { books.start(null, null) }
+    queue.afterCurrent {
+      cache.removeAll()
+      done()
+    }
+  }
+
+  /** Removes the prepared audio of every book not in `bookIds`, once the current sentence is done. */
+  fun keepPrepared(bookIds: List<String>) {
+    queue.afterCurrent { cache.keepOnly(bookIds) }
+  }
+
   override fun stop(done: () -> Unit) {
     handler.post {
       current = null
@@ -164,6 +192,10 @@ class NeuralEngine(
   override fun isSpeaking(result: (Boolean) -> Unit) {
     handler.post { result(current != null) }
   }
+
+  /** Bytes on disk (M7 step 3). Counts the audio folder on first use: call it off the main thread. */
+  fun storageInfo() =
+      StorageSizes(cache.bytesOnDisk(), cache.capBytes, ModelSize.bytes(appContext))
 
   /** Low memory: the model goes, and loads again on the next sentence. */
   fun releaseModel() {

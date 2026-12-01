@@ -135,6 +135,26 @@ describe.each(implementations)('%s (FileStore contract)', (_name, create) => {
     await expect(store.readBase64(SOURCE, 0, -1)).rejects.toThrow(RangeError);
     await expect(store.readBase64(SOURCE, 0.5, 10)).rejects.toThrow(RangeError);
   });
+
+  it('writes and reads UTF-8 text in the cache directory, replacing the file', async () => {
+    const path = `${store.cacheDir()}/abook-backup.json`;
+    await store.writeText(path, '{"titlu":"Amintiri — ș"}');
+    await store.writeText(path, '{"titlu":"Ion — ț"}');
+    expect(await store.readText(path)).toBe('{"titlu":"Ion — ț"}');
+    expect(await store.size(path)).toBe(22); // '—' is 3 bytes, 'ț' 2
+    expect(await store.list(store.cacheDir())).toEqual(['abook-backup.json']);
+    await store.remove(path);
+    expect(await store.exists(path)).toBe(false);
+  });
+
+  it('rejects text into a missing directory, and a missing text file', async () => {
+    await expect(
+      store.writeText(`${store.cacheDir()}/nu/exista.json`, '{}'),
+    ).rejects.toThrow();
+    await expect(
+      store.readText(`${store.cacheDir()}/lipsa.json`),
+    ).rejects.toThrow();
+  });
 });
 
 describe('reactNativeFsFileStore', () => {

@@ -103,6 +103,27 @@ RCT_EXPORT_MODULE(AbookTts)
   resolve(nil);
 }
 
+- (void)setPreparedCap:(double)bytes
+{
+}
+
+- (void)keepPrepared:(NSArray *)bookIds
+{
+}
+
+- (void)removeAllPrepared:(RCTPromiseResolveBlock)resolve
+                   reject:(RCTPromiseRejectBlock)reject
+{
+  resolve(nil);
+}
+
+// No neural voices on iOS: nothing prepared, no models
+- (void)getStorageInfo:(RCTPromiseResolveBlock)resolve
+                reject:(RCTPromiseRejectBlock)reject
+{
+  resolve(@{ @"audioBytes" : @0, @"audioCapBytes" : @0, @"modelBytes" : @0 });
+}
+
 - (void)speak:(JS::NativeAbookTts::SpeakRequest &)request
 {
   NSString *utteranceId = request.id_();

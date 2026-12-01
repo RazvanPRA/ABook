@@ -78,6 +78,16 @@ export interface PrepareEvent {
   charging: boolean;
 }
 
+/** What the voices keep on the device (M7 step 3), in bytes. */
+export interface StorageInfo {
+  /** Kokoro's prepared audio of every book. */
+  audioBytes: number;
+  /** The limit the prepared audio is kept under. */
+  audioCapBytes: number;
+  /** The shipped neural models with their espeak-ng data; fixed for an install. */
+  modelBytes: number;
+}
+
 export interface UtteranceEvent {
   id: string;
   /** `start` | `done` | `error`. */
@@ -122,6 +132,17 @@ export interface Spec extends TurboModule {
   warmUp(voiceId: string): void;
   /** Removes everything prepared for a book. */
   removePrepared(bookId: string): Promise<void>;
+  /**
+   * The limit for every book's prepared audio, in bytes (M7 step 5). Lowering it removes the least
+   * recently played books' audio until it fits. iOS: nothing.
+   */
+  setPreparedCap(bytes: number): void;
+  /** Removes the prepared audio of every book not in `bookIds` (a restored library, M7 step 8). */
+  keepPrepared(bookIds: Array<string>): void;
+  /** Removes everything prepared, for every book, after stopping the whole book's preparation. */
+  removeAllPrepared(): Promise<void>;
+  /** Sizes for the Settings storage section; read off the main thread. iOS: zeros. */
+  getStorageInfo(): Promise<StorageInfo>;
   stop(): Promise<void>;
   isSpeaking(): Promise<boolean>;
   /** Opens the system's voice settings; rejects when there are none. */

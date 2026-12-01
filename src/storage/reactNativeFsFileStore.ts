@@ -10,14 +10,17 @@ import {
 /** The part of `@dr.pogodin/react-native-fs` the adapter uses; injectable for tests. */
 export type FsApi = Pick<
   typeof RNFS,
+  | 'CachesDirectoryPath'
   | 'DocumentDirectoryPath'
   | 'copyFile'
   | 'exists'
   | 'mkdir'
   | 'read'
+  | 'readFile'
   | 'readdir'
   | 'stat'
   | 'unlink'
+  | 'writeFile'
 >;
 
 /** `FileStore` over `@dr.pogodin/react-native-fs`, rooted in the app's document directory. */
@@ -48,5 +51,8 @@ export const createReactNativeFsFileStore = (fs: FsApi = RNFS): FileStore => {
       const available = Math.min(length, size - offset);
       return available > 0 ? fs.read(path, available, offset, 'base64') : '';
     },
+    cacheDir: () => fs.CachesDirectoryPath,
+    writeText: (path, text) => fs.writeFile(path, text, 'utf8'),
+    readText: path => fs.readFile(path, 'utf8'),
   };
 };

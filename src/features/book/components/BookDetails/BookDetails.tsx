@@ -63,6 +63,7 @@ export function BookDetails({
           />
           <BookOverlays
             book={view.loaded.book}
+            hasPdf={view.loaded.content.hasPdf}
             overlay={overlay}
             onDelete={remove}
             onRestart={restart}

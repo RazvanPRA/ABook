@@ -3,11 +3,24 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { color, space } from '@/shared/theme';
 import { ScreenHeader } from '@/shared/ui';
+import { BackupSection } from '../components/BackupSection';
 import { ReadingSection } from '../components/ReadingSection';
+import { StorageSection } from '../components/StorageSection';
 import { VoiceSection } from '../components/VoiceSection';
+import type { RestoreBackup } from '../hooks/useBackupImport';
 
-/** Settings (05-setari.png): voice and reading. Storage and backup come in M7. */
-export function SettingsScreen() {
+export interface SettingsScreenProps {
+  /** Counts the times the tab was focused (`SettingsRoute`); the storage sizes are read again. */
+  visit?: number;
+  /** Writes a checked backup over the library and starts the app again (`app/`). */
+  onRestoreBackup?: RestoreBackup;
+}
+
+/** Settings (05-setari.png): voice, reading, storage and backup. */
+export function SettingsScreen({
+  visit = 0,
+  onRestoreBackup,
+}: SettingsScreenProps) {
   const { t } = useTranslation();
   return (
     <View style={styles.screen} testID="screen-settings">
@@ -15,6 +28,8 @@ export function SettingsScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <VoiceSection />
         <ReadingSection />
+        <StorageSection visit={visit} />
+        <BackupSection restore={onRestoreBackup} />
       </ScrollView>
     </View>
   );

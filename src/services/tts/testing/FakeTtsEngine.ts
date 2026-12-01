@@ -6,23 +6,11 @@ import {
   type SpeakOptions,
   type TtsEngine,
   type TtsErrorCode,
+  type TtsStorageInfo,
   type Voice,
 } from '../types';
 
-export const RO_VOICE: Voice = {
-  id: 'ro-1',
-  name: 'ro-1',
-  language: 'ro-RO',
-  quality: 400,
-  kind: 'system',
-};
-export const EN_VOICE: Voice = {
-  id: 'en-1',
-  name: 'en-1',
-  language: 'en-US',
-  quality: 400,
-  kind: 'system',
-};
+import { EN_VOICE, RO_VOICE } from './voices';
 
 export interface FakeUtterance {
   readonly text: string;
@@ -45,6 +33,18 @@ export class FakeTtsEngine implements TtsEngine {
   readonly prepares: PrepareRequest[] = [];
   /** Books whose prepared audio was removed. */
   readonly removed: string[] = [];
+  /** What `storageInfo` reports; tests set it. */
+  storage: TtsStorageInfo = {
+    audioBytes: 0,
+    audioCapBytes: 1024 * 1024 * 1024,
+    modelBytes: 0,
+  };
+  /** Every limit sent, in order. */
+  readonly caps: number[] = [];
+  /** Every `keepPrepared` list, in order. */
+  readonly kept: string[][] = [];
+  /** How many times every book's prepared audio was removed. */
+  allRemoved = 0;
   /** How many times the whole book's preparation was cancelled. */
   wholeCancels = 0;
   /** Voices whose model was asked to load. */
@@ -119,6 +119,24 @@ export class FakeTtsEngine implements TtsEngine {
 
   async removePrepared(bookId: string): Promise<void> {
     this.removed.push(bookId);
+  }
+
+  setPreparedCap(bytes: number): void {
+    this.caps.push(bytes);
+    this.storage = { ...this.storage, audioCapBytes: bytes };
+  }
+
+  keepPrepared(bookIds: readonly string[]): void {
+    this.kept.push([...bookIds]);
+  }
+
+  async removeAllPrepared(): Promise<void> {
+    this.allRemoved += 1;
+    this.storage = { ...this.storage, audioBytes: 0 };
+  }
+
+  async storageInfo(): Promise<TtsStorageInfo> {
+    return { ...this.storage };
   }
 
   async stop(): Promise<void> {

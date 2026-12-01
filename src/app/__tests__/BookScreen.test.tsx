@@ -176,6 +176,24 @@ describe('BookScreen: ready', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
+  it('says "Fără PDF" for a ready book whose PDF was deleted, and still plays it', async () => {
+    const { requests } = await show({ pdf: false });
+    expect(screen.getByText('Fără PDF')).toBeOnTheScreen();
+    expect(screen.queryByText('1,1 MB')).toBeNull();
+    expect(screen.queryByTestId('book-banner')).toBeNull();
+    await press(/Începe/);
+    expect(requests()).toEqual([{ bookId: A }]);
+
+    await press('Mai multe opțiuni');
+    await fireEvent.press(
+      screen.getByRole('menuitem', { name: 'Șterge de pe dispozitiv' }),
+    );
+    expect(screen.queryByText(/^Se eliberează/)).toBeNull();
+    expect(
+      screen.getByText('Cartea, progresul și semnele ei se șterg definitiv.'),
+    ).toBeOnTheScreen();
+  });
+
   it('starts a book never played', async () => {
     const { requests, onPlay } = await show();
     expect(screen.queryByRole('progressbar')).toBeNull();
