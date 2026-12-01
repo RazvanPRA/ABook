@@ -1,3 +1,4 @@
+// arch-exception: one lock guards the live and preparing queues, the jobs and the model release timers; splitting them would spread that lock across files (M6 step 11)
 package com.abook.tts.neural
 
 import android.content.Context
