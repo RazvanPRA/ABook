@@ -187,6 +187,12 @@ Each step ends with a green `npm run check` and its own commit. Its section here
 #### 10. Closing
 - `modular-architecture` §10 checklist, summary of units, `PLAN.md` (M7 ✅, risks), `CLAUDE.md` ("Pitfalls found in M7").
 
+**Done** (2026-12-01).
+- `modular-architecture` §10: every TypeScript file M7 touched is within its limits. `FakeTtsEngine.ts` reached 204 lines after the M7 methods, so the sample voices moved to `testing/voices.ts` (191). The only exceptions are the three Kotlin `arch-exception`s from M6 (`SynthQueue`, `NeuralEngine`, `AbookTtsModule`); M7 added a few methods to them. Lint (boundaries, `import/no-cycle`, hex and key literals, `max-*`) passes. Every user-visible string is in `ro.json`. Each new unit is in its layer and exported through its `index.ts`.
+- Units by layer (details in each step's notes). **storage:** `cacheDir` / `writeText` / `readText`, migration `004-audio-cap` + `addSettingsField` / `parseObject`. **repositories:** `StorageRepository` (`readUsage`, `removePdf`), `BackupRepository` (`exportTo`, `read`, `restore`) with the pure `backupKey`, `validateEntries`, `pruneEntries`, `checkBackup` / `migrateBackup`. **services:** `services/share` (`FileSharer`), `BackupPicker`, `TtsEngine.storageInfo` / `setPreparedCap` / `removeAllPrepared` / `keepPrepared` (Kotlin: `AudioCache.capBytes` / `removeAll` / `keepOnly`, `ModelSize`). **shared:** `SegmentedBar`, `backupSchema`, `AUDIO_CAPS_MB`, `FONT_SCALE_NAMES`, `generatedAudioClearRequested` / `generatedAudioCleared`. **features:** settings (`FontScaleRow`, `StorageSection`, `StorageLegendRow`, `AudioCacheControls`, `PdfFilesCard`, `BackupSection`, `BackupImport`, `storageRevision`, the storage and backup thunks and hooks), import (`skipHeadersFooters`), book ("Fără PDF"), player (`followAudioClears`, `restartPreparation`, the paused-bridge fix). **app:** `AppSession`, `BackupRestoreProvider`, `restoreLibrary`, `SettingsRoute`.
+- `PLAN.md`: M7 ✅ with its result, plus three risks (backup speed in a release build, the in-place restore, stale files in `files/tts/`). `CLAUDE.md`: "Pitfalls found in M7", and the services / repositories lists brought up to date.
+- Left for later: release-build timings of export and import on the phone; deleting a PDF and changing the limit were not repeated after the reinstall (checked in steps 5–6).
+
 ## Reused
 
 `settingsWriter` (debounce), `runMigrations` / the migration list, `addMetaField`, `sweepOrphans`, `failUnresumableImports`, `InMemoryKeyValueStore` / `InMemoryFileStore` (`failNext`, call log), `createDocumentsPdfPicker`, `BookRelease`, `cancelImportOf`, `takeOver`, `voiceSampleRequested` (the pattern), `Section`, `Card`, `ListRow`, `Select`, `ChipGroup`, `Button`, `formatBytes`, `readStorageStats` (dev inspector, for the batching approach), `shared/domain/__fixtures__`.
@@ -203,8 +209,8 @@ Each step ends with a green `npm run check` and its own commit. Its section here
 
 ## Definition of done – M7
 
-- [ ] A backup exported and re-imported on a clean install restores the library (without PDFs), progress, bookmarks and the chosen voice, and a restored book plays.
-- [ ] An invalid backup is rejected with a clear message and writes nothing.
-- [ ] The storage section shows PDFs, text, generated audio and models. The audio cap and "Șterge audio generat" work. Deleting a PDF keeps the book playable.
-- [ ] The reading settings are complete (highlight, headers for new imports, background, text size), and settings are saved with a 500 ms debounce.
-- [ ] No circular or internal cross-feature imports; `npm run check` green; one commit per step.
+- [x] A backup exported and re-imported on a clean install restores the library (without PDFs), progress, bookmarks and the chosen voice, and a restored book plays. *(emulator, step 9)*
+- [x] An invalid backup is rejected with a clear message and writes nothing. *(steps 7–8: one message per reason; tests check the call log)*
+- [x] The storage section shows PDFs, text, generated audio and models. The audio cap and "Șterge audio generat" work. Deleting a PDF keeps the book playable. *(steps 4–6, 9)*
+- [x] The reading settings are complete (highlight, headers for new imports, background, text size), and settings are saved with a 500 ms debounce. *(step 2)*
+- [x] No circular or internal cross-feature imports; `npm run check` green; one commit per step. *(steps 1–10: 10 commits)*
