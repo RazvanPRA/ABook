@@ -44,7 +44,7 @@ The PDF WebView page (`src/services/pdf/webview/generated/`, 2.4 MB, gitignored)
 ```
 src/app/           navigation/ (RootStack + Tabs, abook:// linking), providers/, App.tsx
 src/features/<f>/  library, import, book, player, settings; only index.ts is public
-src/services/      pdf, text, tts (no Redux, no UI)
+src/services/      pdf, text, tts, picker, share, bookRelease (no Redux, no UI)
 src/repositories/  interfaces + Local* implementations; the only ones, with storage/, that touch storage
 src/storage/       AsyncStorage / react-native-fs adapters, keys, migrations
 src/shared/        ui (primitives), theme (tokens), i18n (ro.json), domain (BookId…), utils
@@ -91,7 +91,7 @@ Branches: `main` ← `dev` ← `m<N>-<name>` (for example `m0-fundatie`, `m0-sch
 
 ## Pitfalls found in M2
 
-- **Storage access:** only through repositories (`src/repositories/{book,progress,settings,boot}`), built in `app/dependencies.ts`. Features get `AppDependencies` as the RTK thunk `extra`, never an implementation. Keys come only from `storage/keys.ts`: lint rejects `'abk:…'` / `` `abk:…` `` literals elsewhere in code.
+- **Storage access:** only through repositories (`src/repositories/{book,progress,settings,boot,storage,backup}`), built in `app/dependencies.ts`. Features get `AppDependencies` as the RTK thunk `extra`, never an implementation. Keys come only from `storage/keys.ts`: lint rejects `'abk:…'` / `` `abk:…` `` literals elsewhere in code.
 - **Two lint rules share `no-restricted-syntax`** (hex colors and storage keys). In flat config a later block **replaces** the rule's options for the files it matches, so `eslint.config.js` has one block per file group with exactly the selectors that apply. Don't add a third block for the same rule without merging.
 - **Fakes for storage tests:** `src/storage/testing` (`InMemoryKeyValueStore`, `InMemoryFileStore`): call log for write order, `failNext(op, { skip })` to crash on the n-th call. Domain samples (`BOOK_IDS`, `makeMeta`) live in `shared/domain/__fixtures__`, so feature tests may use them (`boundaries` forbids value imports from `repositories/` in features, tests included). Files under `__tests__/` are always suites, so shared test data goes in `__fixtures__/`.
 - **RNFS in Jest:** `@dr.pogodin/react-native-fs` reads native constants on import and ships no mock. `jest.setup.js` has an in-memory mock (`__writeFile`, `__reset` via `jest.requireMock`).
@@ -145,3 +145,15 @@ Branches: `main` ← `dev` ← `m<N>-<name>` (for example `m0-fundatie`, `m0-sch
 - **Gradle logs written from PowerShell are UTF-16:** read them with `iconv -f utf-16` or `grep -a`.
 - **The owner's phone:** never pull down or screenshot the notification shade; check the app's notification with `dumpsys notification`. Prefer checks of 1–4 minutes with an expected log line. To run on battery (Doze, "toată cartea" off the charger) use adb over Wi-Fi (`adb tcpip 5555`, then `adb connect <ip>:5555`).
 - **Charging can be simulated** with `adb shell dumpsys battery unplug` / `reset`; Android 12+ refuses a foreground service started from the background, so `PrepareService` stays while unplugged and only pauses.
+
+## Pitfalls found in M7
+
+- **A restore re-boots the app in place.** `App` pins the services and owns a `generation` counter; `AppSession` (keyed by it) owns the store, `useBootstrap` and the navigator. Anything per store goes in the session. Services, UI providers and the PDF host live outside it, so they survive a restore. Only the first session opens the start link. Orchestration: `app/restore/restoreLibrary` (flush settings, `bookRelease.release(id, 'restarted')` + `cancelImportOf` per book, `restore`, `keepPrepared`). Decisions and findings: `.claude/plans/M7-settings-storage-backup.md`.
+- **A new storage key or a new `Settings` field breaks backups unless handled.** `repositories/backup/backupKey.ts` lists every key kind and its schema, and an unknown key rejects the whole backup. A new `Settings` field needs a migration (`addSettingsField`): `settingsFromStored` fills missing fields, but backup validation is strict, so older backups must migrate, not fail.
+- **The export prunes, the import refuses.** `pruneEntries` leaves out whatever `validateEntries` would refuse (logged), so an export always restores. Its test once caught a missing chapter part being treated as a missing meta.
+- **Backups and files:** the version lives only in the envelope (`abk:schemaVersion` among the entries is an unknown key). A picked backup is a `content://` URI: `BackupRepository.read` copies it into the cache, then reads it. `react-native-share` serves the app's cache through its own FileProvider. The picker asks for `application/json` plus `application/octet-stream`. `InMemoryFileStore` keeps text files as strings (`addText`, `textOf`).
+- **Generated audio is native-owned:** `getStorageInfo`, `setPreparedCap` (sent on `settingsHydrated` and on change), `removeAllPrepared` and `keepPrepared` in `AbookTts`. "Șterge audio generat" goes through the player (`generatedAudioClearRequested` → `restartPreparation` → `generatedAudioCleared`). Settings re-reads sizes through the `storageRevision` slice, not through `abk:settings`.
+- **A paused play must not show "playing":** `isPlayOn` counts `preparing`. Kokoro progress events arrive while paused, so the bridged branch updates `preparing` only while `wantsPlay` (it used to leave the pause button stuck).
+- **Reuse before writing:** UTF-8 sizes come from `shared/utils/utf8ByteLength`, and `FONT_SCALE_NAMES` / `useFontScaleName` name text sizes.
+- **Emulator:** after hours with Piper and Kokoro loaded (2.4 GB) the emulator thrashes (load 40, a "system isn't responding" dialog), and `uiautomator dump` / `screencap` hang. Force-stop the app or cold boot the emulator. Taps lag while Kokoro synthesizes. After `adb uninstall` + `adb install`, the first bundle load can fail ("Unable to load script"): run `npm run emu -- -SkipBuild`. The first play on a fresh install asks for notification permission, which covers the controls.
+- **Editing with `perl -0pi`:** with `|` as the delimiter, an escaped `\|` in the pattern makes an empty alternative, and the replacement lands at the top of the file. Use another delimiter, or the Edit tool.

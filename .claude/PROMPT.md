@@ -139,6 +139,7 @@ interface Settings {
   voiceId: string | null; defaultRate: number; pitch: number;
   highlightSentence: boolean; skipHeadersFooters: boolean; backgroundPlayback: boolean;
   fontScale: 0 | 1 | 2;
+  audioCapMb: 512 | 1024 | 2048 | 4096; // Kokoro's generated-audio limit, default 1024 (M7, migration 004)
 }
 ```
 
@@ -149,8 +150,9 @@ Storage rules:
 - Write order on import: first the file, then `meta` with `processing`, then the chunks, `toc` and finally `meta` with `ready`. On startup, a book left `processing` is resumed or marked `failed`.
 - Progress is written at most once every 3 s during playback, plus immediately on pause, on chapter change and on `AppState` → `background`.
 - On deletion: `multiRemove` on all the book's keys, then the file. No orphan keys remain.
-- "Exportă backup" (Export backup) writes a JSON `{ schemaVersion, exportedAt, entries }` with all `abk:*` keys, without PDFs, and shares it via `react-native-share`. "Importă backup" (Import backup) validates it before writing anything.
-- The storage screen shows the size of the PDF files (from FS) and an estimate of the AsyncStorage data (length of the serialized values).
+- "Exportă backup" (Export backup) writes a JSON `{ schemaVersion, exportedAt, entries }` with all `abk:*` keys, chapter text included, without PDFs, and shares it via `react-native-share`. "Importă backup" (Import backup) validates every entry and migrates the backup to the current version before writing anything. A restore **replaces** the whole library, after a dialog that compares both libraries. Restored books have no PDF and still play (M7, owner, 2026-12-01).
+- "Șterge PDF-ul" (Delete the PDF) removes only the PDF of a `ready` book. Its text, progress and bookmarks stay, so it still plays, but its import can no longer be resumed (M7, owner, 2026-12-01).
+- The storage screen shows the size of the PDF files (from FS) and an estimate of the AsyncStorage data (UTF-8 length of the keys and values). It also shows Kokoro's generated audio with its limit and "Șterge audio generat", and the voice models as a fixed size.
 
 ## 5. PDF import pipeline
 
@@ -263,7 +265,7 @@ The screens:
 | PDF import | `Import` (modal) | file card + "Schimbă", processing steps with status (done / in progress with page X/Y / waiting), title / author / voice language form, "Adaugă în bibliotecă" button | per-step error, scanned PDF, duplicate, cancellation |
 | Book details | `Book` (`{ id }`) | large cover, title, author, metadata chips, "Continuă de la pagina N", progress, table of contents with per-chapter status, bookmarks, "Șterge de pe dispozitiv" (with confirmation) | book being processed, failed book (retry) |
 | Player | `Tabs/Player` | header with the chapter, bookmark, text with the highlighted sentence, page slider + remaining time, controls (page ←, sentence ←, play/pause 76 pt, sentence →, page →), speed, sleep, text size | no book chosen, loading, voice error, end of book |
-| Settings | `Tabs/Settings` | voice (select), speed and pitch (sliders), "Ascultă o mostră", toggles (highlight, headers, background), storage (PDF vs AsyncStorage bar, backup export/import, deleting extracted text) | no Romanian voice installed |
+| Settings | `Tabs/Settings` | voice (select), speed and pitch (sliders), "Ascultă o mostră", toggles (highlight, headers, background), text size, storage (PDF / AsyncStorage / generated audio / models bar, audio limit, "Șterge audio generat", deleting a book's PDF), backup export/import | no English voice (neither neural nor system) |
 
 The primitives in `shared/ui` (`Button` with the primary, secondary, ghost and danger variants; `IconButton`, `Chip`, `ChipGroup`, `Card`, `ProgressBar`, `Switch`, `ListRow`, `Slider`, `BookCover`, `BottomTabBar`, `ScreenHeader`, `EmptyState`) are built first and reused on all screens. A persistent mini-player above the tab bar appears on Library and Settings while a book is playing.
 

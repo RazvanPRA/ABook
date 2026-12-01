@@ -27,19 +27,23 @@ export type {
   ChapterEntry,
   ChapterPartsManifest,
 } from './chapterChunk';
+export { backupSchema } from './backup';
+export type { Backup } from './backup';
 export { progressSchema } from './progress';
 export type { Progress } from './progress';
 export { bookmarkSchema, bookmarksSchema } from './bookmark';
 export type { Bookmark } from './bookmark';
 export {
+  AUDIO_CAPS_MB,
   DEFAULT_SETTINGS,
   FONT_SCALES,
+  FONT_SCALE_NAMES,
   PITCH_RANGE,
   RATE_RANGE,
   RATES,
   settingsSchema,
 } from './settings';
-export type { FontScale, Settings } from './settings';
+export type { AudioCapMb, FontScale, Settings } from './settings';
 export {
   bookIdSchema,
   chapterIndexSchema,

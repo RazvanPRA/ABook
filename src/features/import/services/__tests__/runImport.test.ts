@@ -95,6 +95,17 @@ describe('runImport', () => {
     expect(chapter?.sentences.join(' ')).not.toContain('roman de test');
   });
 
+  it('keeps the running title and page numbers when the user turned the switch off', async () => {
+    const { repo, extractor, context } = createImportContext(undefined, {
+      skipHeadersFooters: false,
+    });
+    extractor.addPdf(STORED, { pages: book(30), outline: OUTLINE });
+    await runImport(context, PICKED);
+    const text = (await repo.getChapter(BOOK, toChapterIndex(1)))?.sentences;
+    expect(text?.join(' ')).toContain('Ion - roman de test');
+    expect(text?.join(' ')).toMatch(/pagina 11\. 11\b/);
+  });
+
   it('cuts chapters at the headings when there is no outline', async () => {
     const { repo, extractor, context } = createImportContext();
     const pages = book(24, {

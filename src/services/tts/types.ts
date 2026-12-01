@@ -93,6 +93,16 @@ export interface PrepareProgress {
   readonly charging: boolean;
 }
 
+/** Bytes the voices keep on the device (M7 step 3). */
+export interface TtsStorageInfo {
+  /** Kokoro's prepared audio of every book. */
+  readonly audioBytes: number;
+  /** The limit the prepared audio is kept under. */
+  readonly audioCapBytes: number;
+  /** The shipped neural models; fixed for an install. */
+  readonly modelBytes: number;
+}
+
 /**
  * The system voice, one utterance at a time. `speak` replaces what is being spoken, and the
  * callbacks of a replaced or stopped utterance are never called.
@@ -112,6 +122,14 @@ export interface TtsEngine {
   warmUp(voiceId: string): void;
   /** Removes everything prepared for a book. */
   removePrepared(bookId: string): Promise<void>;
+  /** The limit for every book's prepared audio, in bytes; a lower one frees the least recently played. */
+  setPreparedCap(bytes: number): void;
+  /** Removes the prepared audio of every book not in `bookIds` (after a restore). */
+  keepPrepared(bookIds: readonly string[]): void;
+  /** Removes every book's prepared audio and stops the whole book's preparation. */
+  removeAllPrepared(): Promise<void>;
+  /** What the voices keep on the device: prepared audio, its limit, the models. */
+  storageInfo(): Promise<TtsStorageInfo>;
   stop(): Promise<void>;
   isSpeaking(): Promise<boolean>;
   /** The voice was, or would be, interrupted: a call, another player, headphones unplugged. */

@@ -12,9 +12,12 @@ object EspeakData {
   private const val ASSET_DIR = "${NeuralModel.ROOT}/espeak-ng-data"
   private const val MARKER = ".copied"
 
+  /** Where the copy lives, whether or not it was made yet. */
+  fun target(context: Context) = File(context.filesDir, ASSET_DIR)
+
   @Synchronized
   fun folder(context: Context): File {
-    val target = File(context.filesDir, ASSET_DIR)
+    val target = target(context)
     val version = installedAt(context)
     val marker = File(target, MARKER)
     if (marker.exists() && marker.readText() == version) return target

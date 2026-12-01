@@ -96,12 +96,7 @@
       "sleepShort": "{{count}} min",
       "font": "Aa",
       "fontTitle": "Mărimea textului",
-      "fontLabel": "Mărimea textului: {{value}}",
-      "fonts": {
-        "small": "Mică",
-        "medium": "Medie",
-        "large": "Mare"
-      }
+      "fontLabel": "Mărimea textului: {{value}}"
     },
     "empty": {
       "title": "Nicio carte aleasă",
@@ -188,8 +183,69 @@
       "title": "Citire",
       "highlight": "Evidențiază fraza citită",
       "highlightDetail": "Urmărești textul în timp ce asculți",
+      "headers": "Sari peste antete și nr. de pagină",
+      "headersDetail": "Elimină textul repetat de pe fiecare pagină. Se aplică la importurile noi.",
       "background": "Redare în fundal",
-      "backgroundDetail": "Continuă cu ecranul blocat"
+      "backgroundDetail": "Continuă cu ecranul blocat",
+      "fontScale": "Mărimea textului"
+    },
+    "fontScale": {
+      "small": "Mică",
+      "medium": "Medie",
+      "large": "Mare"
+    },
+    "storage": {
+      "title": "Stocare pe dispozitiv",
+      "pdf": "Fișiere PDF",
+      "text": "Text, progres, semne (AsyncStorage)",
+      "audio": "Audio generat",
+      "models": "Modele de voce",
+      "modelsDetail": "Incluse în aplicație",
+      "summary": "Stocare: fișiere PDF {{pdf}}, text {{text}}, audio generat {{audio}}, modele de voce {{models}}",
+      "loading": "Se calculează spațiul folosit",
+      "cap": "Limită audio generat",
+      "capDetail": "Când e depășită, se șterge audio-ul cărților ascultate cel mai demult.",
+      "clear": "Șterge audio generat",
+      "clearTitle": "Ștergi audio-ul generat?",
+      "clearSpace": "Se eliberează {{size}}, pentru toate cărțile.",
+      "clearAgain": "Vocea Kokoro îl pregătește din nou când asculți. Până atunci, redarea poate aștepta.",
+      "clearConfirm": "Șterge",
+      "cancel": "Renunță",
+      "pdfs": "PDF-urile cărților",
+      "removePdf": "Șterge PDF-ul cărții „{{title}}”",
+      "removePdfTitle": "Ștergi PDF-ul cărții „{{title}}”?",
+      "removePdfSpace": "Se eliberează {{size}}.",
+      "removePdfKeeps": "Textul, progresul și semnele rămân: cartea se ascultă în continuare.",
+      "removePdfFinal": "Importul ei nu mai poate fi reluat.",
+      "removePdfConfirm": "Șterge PDF-ul"
+    },
+    "backup": {
+      "title": "Backup",
+      "detail": "Biblioteca, textul cărților, progresul, semnele și setările, într-un fișier JSON. PDF-urile nu intră în backup.",
+      "export": "Exportă backup",
+      "shareTitle": "Backup ABook",
+      "exportFailed": "Backup-ul nu a putut fi creat. Încearcă din nou.",
+      "import": "Importă backup",
+      "reading": "Se verifică backup-ul",
+      "books": {
+        "one": "o carte",
+        "few": "{{count}} cărți",
+        "other": "{{count}} de cărți"
+      },
+      "restoreTitle": "Restaurezi backup-ul?",
+      "restoreLibraries": "Pe telefon: {{device}} → din backup: {{backup}}, exportat la {{date}}.",
+      "restoreReplaces": "Biblioteca de pe telefon, progresul, semnele și setările se înlocuiesc cu cele din backup.",
+      "restoreNoPdf": "PDF-urile nu sunt în backup: cărțile restaurate se ascultă fără ele.",
+      "restoreConfirm": "Restaurează",
+      "cancel": "Renunță",
+      "restoring": "Se restaurează biblioteca",
+      "failed": {
+        "file": "Fișierul nu a putut fi citit.",
+        "json": "Fișierul nu e un backup ABook.",
+        "envelope": "Fișierul nu e un backup ABook.",
+        "newer": "Backup-ul e dintr-o versiune mai nouă a aplicației. Actualizează aplicația și încearcă din nou.",
+        "entry": "Backup-ul e deteriorat, așa că nu s-a schimbat nimic."
+      }
     }
   },
   "import": {
@@ -283,6 +339,7 @@
     "loading": "Se încarcă cartea",
     "cover": "Copertă: {{title}}",
     "offline": "Offline",
+    "noPdf": "Fără PDF",
     "unknownAuthor": "Autor necunoscut",
     "languages": {
       "en-US": "Engleză"

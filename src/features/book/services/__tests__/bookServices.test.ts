@@ -45,10 +45,12 @@ describe('formatBookMeta', () => {
     bytes: { B: 'B', KB: 'KB', MB: 'MB', GB: 'GB' },
     language: 'Engleză',
     offline: 'Offline',
+    noPdf: 'Fără PDF',
   };
   const book = {
     pageCount: 82,
     fileSizeBytes: 1_258_291,
+    hasPdf: true,
   } as const;
 
   it('lists pages, size, language and offline', () => {
@@ -62,5 +64,14 @@ describe('formatBookMeta', () => {
 
   it('leaves out the pages until they are known', () => {
     expect(formatBookMeta({ ...book, pageCount: 0 }, words)).toHaveLength(3);
+  });
+
+  it('says "Fără PDF" in place of the size once the PDF is gone', () => {
+    expect(formatBookMeta({ ...book, hasPdf: false }, words)).toEqual([
+      '82 p',
+      'Fără PDF',
+      'Engleză',
+      'Offline',
+    ]);
   });
 });

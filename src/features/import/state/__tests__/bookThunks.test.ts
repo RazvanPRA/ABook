@@ -1,3 +1,4 @@
+import { settingsReducer } from '@/features/settings';
 import { configureStore } from '@reduxjs/toolkit';
 import {
   libraryHydrated,
@@ -36,7 +37,11 @@ function setup(pdf: FakePdf = { pages: book(30) }) {
     pdfPicker: new FakePdfPicker(),
   };
   const store = configureStore({
-    reducer: { import: importReducer, library: libraryReducer },
+    reducer: {
+      import: importReducer,
+      library: libraryReducer,
+      settings: settingsReducer,
+    },
     middleware: getDefault => getDefault({ thunk: { extraArgument: extra } }),
   });
   const statusOf = (id: BookId) => selectBookById(store.getState(), id)?.status;

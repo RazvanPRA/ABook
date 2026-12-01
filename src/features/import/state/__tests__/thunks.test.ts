@@ -1,3 +1,4 @@
+import { settingsChanged, settingsReducer } from '@/features/settings';
 import { configureStore } from '@reduxjs/toolkit';
 import {
   bookUpserted,
@@ -9,7 +10,7 @@ import {
 import { FakePdfTextExtractor, type FakePdf } from '@/services/pdf/testing';
 import { FakePdfPicker } from '@/services/picker/testing';
 import type { PageText } from '@/services/text';
-import type { BookId } from '@/shared/domain';
+import { toChapterIndex, type BookId } from '@/shared/domain';
 import { BOOK_IDS, makeMeta } from '@/shared/domain/__fixtures__/books';
 import { logger } from '@/shared/utils';
 import { PICKED, book } from '../../__fixtures__/importSetup';
@@ -41,7 +42,11 @@ function setup(pdf: FakePdf = { pages: book(30) }) {
   const pdfPicker = new FakePdfPicker();
   const extra: ImportDependencies = { bookRepository, pdfExtractor, pdfPicker };
   const store = configureStore({
-    reducer: { import: importReducer, library: libraryReducer },
+    reducer: {
+      import: importReducer,
+      library: libraryReducer,
+      settings: settingsReducer,
+    },
     middleware: getDefault => getDefault({ thunk: { extraArgument: extra } }),
   });
   const closed = () => pdfExtractor.calls.at(-1)?.call === 'close';
@@ -81,6 +86,23 @@ describe('importPdf', () => {
     expect(repo.files.size).toBe(1);
     expect(closed()).toBe(true);
   });
+
+  it.each([
+    [true, false],
+    [false, true],
+  ])(
+    'with "skip headers" %s, the saved text has the running title: %s',
+    async (skipHeadersFooters, hasTitle) => {
+      const { store, repo } = setup();
+      store.dispatch(settingsChanged({ skipHeadersFooters }));
+      await store.dispatch(importPdf(PICKED));
+      const { bookId } = store.getState().import;
+      const chapter =
+        bookId && (await repo.getChapter(bookId, toChapterIndex(0)));
+      const text = chapter ? chapter.sentences.join(' ') : '';
+      expect(text.includes('roman de test')).toBe(hasTitle);
+    },
+  );
 
   it('refuses a file over 100 MB before copying anything', async () => {
     const { store, repo } = setup();

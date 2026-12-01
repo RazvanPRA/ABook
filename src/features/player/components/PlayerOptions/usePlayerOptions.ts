@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
-import { selectSettings } from '@/features/settings';
+import { selectSettings, useFontScaleName } from '@/features/settings';
 import { FONT_SCALES, RATES } from '@/shared/domain';
 import type { MenuItem } from '@/shared/ui';
 import { usePlayerDispatch } from '../../hooks/usePlayerDispatch';
@@ -10,8 +10,6 @@ import { formatRate } from '@/shared/utils';
 import { setFontScale, setRate, setSleep } from '../../state/thunks';
 
 type OptionName = 'rate' | 'sleep' | 'font';
-
-const FONTS = { 0: 'small', 1: 'medium', 2: 'large' } as const;
 
 /** The menus behind the three buttons, and which one is open. */
 export function usePlayerOptions() {
@@ -30,8 +28,7 @@ export function usePlayerOptions() {
     [],
   );
 
-  const fontName = (scale: keyof typeof FONTS) =>
-    t(`player.options.fonts.${FONTS[scale]}`);
+  const fontName = useFontScaleName();
   const menus: Record<OptionName, { title: string; items: MenuItem[] }> = {
     rate: {
       title: t('player.options.rate'),

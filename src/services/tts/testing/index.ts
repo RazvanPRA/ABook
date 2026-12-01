@@ -1,2 +1,3 @@
-export { EN_VOICE, FakeTtsEngine, RO_VOICE } from './FakeTtsEngine';
+export { FakeTtsEngine } from './FakeTtsEngine';
+export { EN_VOICE, RO_VOICE } from './voices';
 export { FakePlaybackNotifier } from './FakePlaybackNotifier';

@@ -1,8 +1,10 @@
 import {
+  createLocalBackupRepository,
   createLocalBookRepository,
   createLocalBootRepository,
   createLocalProgressRepository,
   createLocalSettingsRepository,
+  createLocalStorageRepository,
   type AppDependencies,
   type BookStores,
   type BootRepository,
@@ -14,7 +16,13 @@ import {
   type WebViewTransport,
 } from '@/services/pdf';
 import { createBookRelease, type BookRelease } from '@/services/bookRelease';
-import { createDocumentsPdfPicker, type PdfPicker } from '@/services/picker';
+import {
+  createDocumentsBackupPicker,
+  createDocumentsPdfPicker,
+  type BackupPicker,
+  type PdfPicker,
+} from '@/services/picker';
+import { createNativeFileSharer, type FileSharer } from '@/services/share';
 import {
   createNativePlaybackNotifier,
   createNativeTtsEngine,
@@ -34,6 +42,8 @@ import {
 export interface FeatureDependencies extends AppDependencies {
   pdfExtractor: PdfTextExtractor;
   pdfPicker: PdfPicker;
+  backupPicker: BackupPicker;
+  fileSharer: FileSharer;
   ttsEngine: TtsEngine;
   playbackNotifier: PlaybackNotifier;
   bookRelease: BookRelease;
@@ -58,8 +68,10 @@ export const createAppServices = (
   const pdfTransport = createWebViewTransport();
   return {
     bookRepository: createLocalBookRepository(stores),
+    backupRepository: createLocalBackupRepository(stores),
     progressRepository: createLocalProgressRepository(stores),
     settingsRepository: createLocalSettingsRepository(stores),
+    storageRepository: createLocalStorageRepository(stores),
     bootRepository: createLocalBootRepository(stores),
     pdfExtractor: createWebViewPdfExtractor({
       transport: pdfTransport,
@@ -67,6 +79,8 @@ export const createAppServices = (
         stores.files.readBase64(path, offset, length),
     }),
     pdfPicker: createDocumentsPdfPicker(),
+    backupPicker: createDocumentsBackupPicker(),
+    fileSharer: createNativeFileSharer(),
     ttsEngine: createNativeTtsEngine(),
     playbackNotifier: createNativePlaybackNotifier(),
     bookRelease: createBookRelease(),
@@ -86,19 +100,27 @@ export const getAppServices = (): AppServices => {
 /** Features see only the interfaces; the boot repository and the raw stores stay in `app/`. */
 export const featureDependencies = ({
   bookRepository,
+  backupRepository,
   progressRepository,
   settingsRepository,
+  storageRepository,
   pdfExtractor,
   pdfPicker,
+  backupPicker,
+  fileSharer,
   ttsEngine,
   playbackNotifier,
   bookRelease,
 }: AppServices): FeatureDependencies => ({
   bookRepository,
+  backupRepository,
   progressRepository,
   settingsRepository,
+  storageRepository,
   pdfExtractor,
   pdfPicker,
+  backupPicker,
+  fileSharer,
   ttsEngine,
   playbackNotifier,
   bookRelease,

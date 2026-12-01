@@ -170,15 +170,19 @@ Steps, decisions and findings: `.claude/plans/M6-neural-voice.md` (branch `m6-vo
 **On the device:** only the PDFs from `C:\ModDeInvatare\Book-PDF`, on the owner's phone.
 **Done when:** on the owner's phone, a Book-PDF book plays for 30 minutes with the screen off on Piper, with no audible gap between sentences, at speeds 0.75–2.0; a prepared Kokoro chapter plays with no gap; the engine and voice are chosen in Settings; and playback falls back to the system voice when the model is missing.
 
-## M7 – Settings, storage and backup  *(step 9)*
+## M7 – Settings, storage and backup ✅  *(step 9; closed 2026-12-01)*
+
+Steps, decisions and findings: `.claude/plans/M7-settings-storage-backup.md` (branch `m7-setari-stocare`).
 
 - `features/settings`: toggles (highlight, headers, background) and text size, with a 500 ms debounce. **The voice section (engine, voice, speed, pitch, "Ascultă o mostră") moved to M6 step 8.**
-- Storage section: PDF bar (from FS) vs AsyncStorage (estimate), deleting the extracted text. The voice model is shown as a fixed size. The audio cache of Kokoro (M6 step 7) appears here too, with its limit and "Șterge audio generat" (Delete generated audio).
+- Storage section: PDF bar (from FS) vs AsyncStorage (estimate), deleting a book's PDF (text kept, the book stays playable; owner, 2026-12-01). The voice model is shown as a fixed size. The audio cache of Kokoro (M6 step 7) appears here too, with its limit and "Șterge audio generat" (Delete generated audio).
 - Backup: JSON export `{ schemaVersion, exportedAt, entries }` via `react-native-share`; import with full validation and migration before a single `multiSet`. A restored `voiceId` that doesn't exist on the device (for example, a neural voice on an older build) falls back as in M5.
 - (M6 step 8) The voice select lists English voices only (`en-US`, M5 decision 5). The "no English voice" state shows only when there is no neural voice **and** no system voice.
 
 **Tests:** backup round-trip, invalid backup rejected without any write, debounce, a voice id from either engine kept or falling back.
 **Done when:** a backup re-imported on a clean install restores the library, progress and the chosen voice.
+
+**Result:** done on the emulator (step 9). A backup exported, then imported after an uninstall and reinstall, brought back 9 books, progress, bookmarks, voice, speed and the audio limit; the restored book plays without its PDF. Owner decisions (2026-12-01): deleting a book's PDF replaces deleting the extracted text; the backup carries the chapter text; a restore replaces everything after a dialog showing both libraries. Notable choices: a restore re-boots the app in place (`App` → `AppSession` keyed by a generation); the export leaves out whatever wouldn't restore; generated audio stays native-owned (`getStorageInfo`, `setPreparedCap`, `removeAllPrepared`, `keepPrepared`); `Settings.audioCapMb` with migration 004. Found on the device and fixed: with the Piper bridge, pausing didn't hold (an M6 bug). Not measured: export and import in a release build (the phone wasn't connected); see the risks.
 
 ## M8 – Performance, accessibility and polish  *(step 10)*
 
@@ -223,3 +227,6 @@ Steps, decisions and findings: `.claude/plans/M6-neural-voice.md` (branch `m6-vo
 | Pitch without a native knob in Kokoro | M6 step 5 ✅ | `PlaybackParams.setPitch` on `AudioTrack` |
 | Memory: Piper and Kokoro loaded together reach ~2 GB PSS (onnxruntime arenas grow with long sentences) | M6 step 10 ✅ (idle models freed: ~1 GB with one) | `onTrimMemory` frees both; the 30-minute run (postponed) measures memory over time |
 | The 30-minute Piper run with the screen off (M6 "Done when") | postponed by the owner (2026-12-01) | run it before M8, on the phone |
+| Export and import of a large backup block the JS thread (debug emulator, 9 books / 5.8 MB: export → share sheet 6.3 s, pick → dialog 7–9 s; mostly the full schema check of every chunk) | M8, in a release build on the phone | export checks only structure and keys (full checks stay on import); validate in batches with a yield; show progress |
+| A restore stops the player and cancels imports, then rebuilds the store in place: a listener or service left on the old store would write after the restore | M7 step 8 ✅ (emulator; `takeOver`, `flushSettings`, `bookRelease`) | native activity restart |
+| Stale files left in the app's storage by earlier builds (the M6 spike's model copies in `files/tts/`, 245 MB on the emulator) are invisible in the storage section | M8 | a one-time clean-up of `files/tts/` except `espeak-ng-data` (owner to decide) |

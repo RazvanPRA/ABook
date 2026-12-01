@@ -2,7 +2,7 @@ import { preparedAhead, type PrepareProgress } from '@/services/tts';
 import type { ChapterChunk } from '@/shared/domain';
 import { nextChapter } from '../position';
 import { leadNeededMs, mayPlay, type PreparedState } from '../preparationLead';
-import { update } from './core';
+import { currentChunk, update } from './core';
 import type { PreparationJob, Preparing, SessionCore } from './types';
 
 const charsOf = (texts: readonly string[]) =>
@@ -76,6 +76,21 @@ export function requestPreparation(
     voiceId: core.voiceId ?? null,
     texts,
   });
+}
+
+/**
+ * Every prepared sentence was removed (Settings, M7 step 5): what this play counted as ready is
+ * gone. The progress is forgotten and the same sentences are asked for again, so the engine
+ * reports from zero; the next sentence waits for enough lead, or the bridge voice reads.
+ */
+export function restartPreparation(core: SessionCore): void {
+  const job = core.preparation;
+  const chunk = currentChunk(core);
+  if (job === null || chunk === null) {
+    return;
+  }
+  job.progress = null;
+  requestPreparation(core, chunk, core.bridgedChapter !== null);
 }
 
 /** Stops preparing, if this play did. */
@@ -154,7 +169,11 @@ export function noteProgress(
   }
   job.progress = progress;
   if (core.bridgedChapter !== null) {
-    update(core, { preparing: preparingOf(core) });
+    // Paused, the preparation goes on but isn't shown: `preparing` would turn the button to pause
+    // (`isPlayOn`), and pressing it would pause a paused play (M7 step 9)
+    if (core.wantsPlay) {
+      update(core, { preparing: preparingOf(core) });
+    }
     return false;
   }
   if (!core.awaitingPreparation || !core.wantsPlay) {
