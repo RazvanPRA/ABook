@@ -17,6 +17,7 @@ export type {
   SpeakOptions,
   TtsEngine,
   TtsErrorCode,
+  TtsStorageInfo,
   Voice,
   WholeBookNotice,
 } from './types';

@@ -10,6 +10,7 @@ import {
   type SpeakOptions,
   type TtsEngine,
   type TtsErrorCode,
+  type TtsStorageInfo,
   type Voice,
 } from './types';
 
@@ -96,6 +97,28 @@ async function usableVoices(native: Pick<NativeTts, 'getVoices'>) {
   }
 }
 
+/** Only the three sizes: the native map may carry more. */
+async function storageInfoOf(
+  native: Pick<NativeTts, 'getStorageInfo'>,
+): Promise<TtsStorageInfo> {
+  const { audioBytes, audioCapBytes, modelBytes } =
+    await native.getStorageInfo();
+  return { audioBytes, audioCapBytes, modelBytes };
+}
+
+/** The `interruption` playback commands; the notification's buttons go elsewhere. */
+function onInterruptionOf(
+  native: Pick<NativeTts, 'onPlaybackCommand'>,
+  listener: () => void,
+): () => void {
+  const subscription = native.onPlaybackCommand(({ type }) => {
+    if (type === 'interruption') {
+      listener();
+    }
+  });
+  return () => subscription.remove();
+}
+
 /** `TtsEngine` over the `AbookTts` TurboModule. */
 export function createNativeTtsEngine(
   native: NativeTts = NativeAbookTts,
@@ -121,19 +144,13 @@ export function createNativeTtsEngine(
       return () => subscription.remove();
     },
     removePrepared: bookId => native.removePrepared(bookId),
+    storageInfo: () => storageInfoOf(native),
     async stop() {
       utterance.drop();
       await native.stop();
     },
     isSpeaking: () => native.isSpeaking(),
-    onInterruption(listener) {
-      const subscription = native.onPlaybackCommand(({ type }) => {
-        if (type === 'interruption') {
-          listener();
-        }
-      });
-      return () => subscription.remove();
-    },
+    onInterruption: listener => onInterruptionOf(native, listener),
     openSettings: () => native.openSettings(),
   };
 }

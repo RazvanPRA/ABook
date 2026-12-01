@@ -88,6 +88,9 @@ class AudioCache(context: Context) {
     return bytes() <= capBytes
   }
 
+  /** Bytes of every book's prepared audio; walks the folder once, then follows the writes. */
+  @Synchronized fun bytesOnDisk(): Long = bytes()
+
   private fun bytes(): Long {
     if (totalBytes < 0) totalBytes = root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
     return totalBytes
