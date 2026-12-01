@@ -1,4 +1,5 @@
 export { SettingsScreen } from './screens/SettingsScreen';
+export type { SettingsScreenProps } from './screens/SettingsScreen';
 export { VoicePicker } from './components/VoicePicker';
 export {
   settingsChanged,

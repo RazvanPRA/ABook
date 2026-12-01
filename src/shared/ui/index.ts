@@ -54,3 +54,9 @@ export { Select } from './Select';
 export type { SelectOption, SelectProps } from './Select';
 export { TextField } from './TextField';
 export type { TextFieldProps } from './TextField';
+export {
+  SegmentedBar,
+  SEGMENT_COLORS,
+  segmentToneStyles,
+} from './SegmentedBar';
+export type { Segment, SegmentedBarProps, SegmentTone } from './SegmentedBar';

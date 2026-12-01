@@ -193,6 +193,16 @@
       "small": "Mică",
       "medium": "Medie",
       "large": "Mare"
+    },
+    "storage": {
+      "title": "Stocare pe dispozitiv",
+      "pdf": "Fișiere PDF",
+      "text": "Text, progres, semne (AsyncStorage)",
+      "audio": "Audio generat",
+      "models": "Modele de voce",
+      "modelsDetail": "Incluse în aplicație",
+      "summary": "Stocare: fișiere PDF {{pdf}}, text {{text}}, audio generat {{audio}}, modele de voce {{models}}",
+      "loading": "Se calculează spațiul folosit"
     }
   },
   "import": {

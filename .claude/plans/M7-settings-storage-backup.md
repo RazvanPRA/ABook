@@ -105,6 +105,13 @@ Each step ends with a green `npm run check` and its own commit. Its section here
 - `SegmentedBar` primitive (in the `abook://dev/ui` catalog too); legend rows "Fișiere PDF", "Text, progres, semne (AsyncStorage)", "Audio generat", "Modele de voce" (fixed); refreshed on screen focus.
 - **Tests:** the bar's segments and accessibility label; the section's states (loading, empty library, values).
 
+**Done** (2026-12-01). Findings:
+- `SegmentedBar` (`shared/ui`): percent widths from the pure `segmentWidths`, which skips empty parts. A `total` smaller than the sum is ignored, so the bar never overflows. It is read as one `image` with a translated summary. `SEGMENT_COLORS` / `segmentToneStyles` are exported so the legend dots draw the same colors. Tokens: `size.segmentedBar` (height 10, gap 2, dot 10); tones info / accent / success / muted (`textRead`). It's in the `abook://dev/ui` catalog.
+- The section reads through `readStorage()` (a settings thunk over `storageRepository` + `ttsEngine.storageInfo`, in library order), summarized by the pure `summarizeStorage`. The summary lives in the hook's local state, not in Redux, because it is read data, not source data. If the voices can't tell their sizes, the section shows 0 for audio and models and logs a warning, and the PDFs and text still show.
+- Refreshed on focus: a new `SettingsRoute` (`app/navigation`) counts `useFocusEffect` visits and passes `visit` to `SettingsScreen`, which stays navigation-free (tests render it bare, with `visit` 0). A re-read keeps the last summary on screen.
+- Emulator (debug, 3 books from Book-PDF): PDFs 46.6 MB, text 5.4 MB, audio 130 KB. The first build showed models at 439.5 MB. `files/tts/` on the emulator still holds full copies of both models from the M6 spike (2026-11-30, 245 MB), which no code reads or writes. `ModelSize` now counts only the espeak-ng-data copy `EspeakData` makes (`EspeakData.target`): 203.4 MB, matching `assets/tts/`. Those stale copies are still on the emulator, and maybe on the owner's phone (see the owner's question below).
+- New units: `SegmentedBar` (+ `segmentWidths`), `StorageSection` (+ `useStorageSection`), `StorageLegendRow`, `useStorageSummary`, `readStorage`, `summarizeStorage`, `SettingsRoute`. Reused: `Section`, `Card`, `ListRow`, `Skeleton`, `formatBytes` / `useByteUnits`.
+
 #### 5. Audio cap and "Șterge audio generat"
 - `audioCapMb` + migration 004; cap `Select`; `setPreparedCap` at boot and on change; the clear action through the player (decision 12), with a confirmation.
 - **Tests:** migration 004; the cap sent on change; clearing while Kokoro plays stops the preparation and the play waits or bridges, with no sentence skipped.
