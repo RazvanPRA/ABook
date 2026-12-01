@@ -5,7 +5,7 @@ import {
 } from '@react-navigation/native';
 import BootSplash from 'react-native-bootsplash';
 import type { CheckedBackup } from '@/repositories';
-import { logger } from '@/shared/utils';
+import { logger, perfLog } from '@/shared/utils';
 import { featureDependencies, type AppServices } from './dependencies';
 import { navigationTheme, RootNavigator } from './navigation';
 import type { RootStackParamList } from './navigation/types';
@@ -38,6 +38,8 @@ export function AppSession({ services, link, onRestart }: AppSessionProps) {
   const { linking, release } = link;
   const onReady = useCallback(() => {
     release();
+    // The first useful screen (Library with its data, or any linked screen): startup ends here
+    perfLog.markOnce('firstScreen');
     BootSplash.hide({ fade: true });
   }, [release]);
   const restore = useCallback(

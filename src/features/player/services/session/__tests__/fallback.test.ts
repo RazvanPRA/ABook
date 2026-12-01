@@ -1,5 +1,6 @@
 import type { Voice } from '@/services/tts';
 import { RO_VOICE } from '@/services/tts/testing';
+import { perfLog } from '@/shared/utils';
 import { sentenceText as s } from '../../../__fixtures__/chapters';
 import {
   makeBook,
@@ -154,6 +155,21 @@ describe('a live voice that falls behind', () => {
     }
     expect(setup.session.snapshot().voiceFallback).toBeNull();
     expect(setup.voiceOf(6)).toBe(KOKORO.id);
+  });
+});
+
+describe('the M8 gap marker', () => {
+  it('marks every counted sentence that waited for its audio, for any voice', async () => {
+    const mark = jest.spyOn(perfLog, 'mark').mockImplementation(() => {});
+    const setup = await setupWith([KOKORO, RO_VOICE]);
+    setup.preparedAll();
+    await settle();
+    // The first sentence after play isn't counted; one on time isn't a gap
+    await setup.finish(SLOW);
+    await setup.finish(0);
+    await setup.finish(250.4);
+    expect(mark.mock.calls).toEqual([['wait', { ms: 250 }]]);
+    mark.mockRestore();
   });
 });
 
