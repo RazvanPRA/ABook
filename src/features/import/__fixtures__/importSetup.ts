@@ -61,7 +61,10 @@ export function createTestStore() {
  * The pipeline's context over in-memory fakes and a real store; the yield is counted. Pass the
  * repository of an earlier context to continue from what it stored (a relaunch after a kill).
  */
-export function createImportContext(repo = new MemoryBookRepository()) {
+export function createImportContext(
+  repo = new MemoryBookRepository(),
+  { skipHeadersFooters = true } = {},
+) {
   const store = createTestStore();
   const extractor = new FakePdfTextExtractor();
   const yieldToJs = jest.fn(async () => undefined);
@@ -70,6 +73,7 @@ export function createImportContext(repo = new MemoryBookRepository()) {
     pdfExtractor: extractor,
     dispatch: action => store.dispatch(action),
     getForm: () => store.getState().import.form,
+    skipHeadersFooters: () => skipHeadersFooters,
     isCancelled: () => store.getState().import.phase.type === 'cancelled',
     isDiscarded: () => false,
     newBookId: () => BOOK,

@@ -34,6 +34,7 @@ export type { Bookmark } from './bookmark';
 export {
   DEFAULT_SETTINGS,
   FONT_SCALES,
+  FONT_SCALE_NAMES,
   PITCH_RANGE,
   RATE_RANGE,
   RATES,

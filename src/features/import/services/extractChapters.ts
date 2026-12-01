@@ -52,7 +52,9 @@ export async function extractChapters(
     ),
     writer: createChapterWriter(context, {
       bookId,
-      bookHeaders: detectRepeatedHeaders(sample),
+      bookHeaders: context.skipHeadersFooters()
+        ? detectRepeatedHeaders(sample)
+        : null,
       saved: resume.toc,
     }),
     fromPage: resume.fromPage,

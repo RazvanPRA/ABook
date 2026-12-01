@@ -80,6 +80,13 @@ Each step ends with a green `npm run check` and its own commit. Its section here
 - The settings debounce (`settingsWriter`, 500 ms) already exists. Check that a test covers it, and add one if not.
 - **Tests:** an import with the switch off keeps the headers; the text-size chips change `fontScale`; the debounce.
 
+**Done** (2026-12-01). Findings:
+- The import reads the switch through a new `ImportContext.skipHeadersFooters()`, called once in `extractChapters` when the extraction starts. Off → `bookHeaders` is `null`, and `chapterText` skips all three strippings (book headers, running heads, page numbers). The chapter cuts (`planChapters`) don't depend on it. The import thunks' state type now includes `SettingsRootState` (`ImportThunk`, `ImportDispatch`), so the import tests' stores gained the settings reducer. There is no cycle: settings imports no feature.
+- The debounce already had a unit test (`settingsThunks.test.ts`, 499/500 ms). A screen test now checks that two reading changes are stored once, 500 ms after the last one.
+- Text size: `FONT_SCALE_NAMES` (`shared/domain`) and `useFontScaleName` (exported by `features/settings`) replace the player's private `FONTS` map. The names moved from `player.options.fonts.*` to `settings.fontScale.*`. `FontScaleRow` puts a `ChipGroup` (radio chips) under the title, as the card's last row; the mockup has no text-size row.
+- The headers row sits between highlight and background, as in `05-setari.png`. Its subtitle adds "Se aplică la importurile noi."
+- New units: `FontScaleRow`, `useFontScaleName`. Reused: `ChipGroup`, `ListRow`, `Switch`, `changeSettings` / `settingsWriter`.
+
 ### M7b – Storage
 
 #### 3. Usage reading

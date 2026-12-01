@@ -9,4 +9,5 @@ export { changeSettings, flushSettings } from './state/settingsThunks';
 export type { SettingsDependencies } from './state/settingsThunks';
 export type { SettingsState } from './state/settingsSlice';
 export { selectSettings } from './state/selectors';
+export { useFontScaleName } from './hooks/useFontScaleName';
 export type { SettingsRootState } from './state/selectors';

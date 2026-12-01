@@ -5,6 +5,7 @@ import {
   bookUpserted,
   type LibraryRootState,
 } from '@/features/library';
+import { selectSettings, type SettingsRootState } from '@/features/settings';
 import { toBookId, type BookId } from '@/shared/domain';
 import { logger } from '@/shared/utils';
 import type { ImportContext, ImportDependencies } from '../model/dependencies';
@@ -18,7 +19,7 @@ import type { ImportRootState } from './selectors';
 
 export type ImportThunk = ThunkAction<
   Promise<void>,
-  ImportRootState & LibraryRootState,
+  ImportRootState & LibraryRootState & SettingsRootState,
   ImportDependencies,
   UnknownAction
 >;
@@ -43,6 +44,7 @@ function createContext({ dispatch, getState, extra }: ThunkApi): ImportContext {
     pdfExtractor: extra.pdfExtractor,
     dispatch,
     getForm: () => getState().import.form,
+    skipHeadersFooters: () => selectSettings(getState()).skipHeadersFooters,
     isCancelled: () => getState().import.phase.type === 'cancelled',
     isDiscarded: id => isDiscarded(extra, id),
     newBookId: () => toBookId(uuidv4()),

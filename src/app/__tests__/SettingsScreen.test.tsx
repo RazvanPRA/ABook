@@ -112,14 +112,62 @@ describe('SettingsScreen', () => {
       false,
     );
     await fireEvent(
+      screen.getByRole('switch', {
+        name: 'Sari peste antete și nr. de pagină',
+      }),
+      'valueChange',
+      false,
+    );
+    await fireEvent(
       screen.getByRole('switch', { name: 'Redare în fundal' }),
       'valueChange',
       false,
     );
     expect(settings()).toMatchObject({
       highlightSentence: false,
+      skipHeadersFooters: false,
       backgroundPlayback: false,
     });
+  });
+
+  it('says the headers switch applies to new imports', async () => {
+    await show();
+    expect(
+      screen.getByText(/Se aplică la importurile noi\.$/),
+    ).toBeOnTheScreen();
+  });
+
+  it('picks the text size with the chips the player menu names', async () => {
+    const { settings } = await show();
+    expect(screen.getByRole('radio', { name: 'Medie' })).toBeChecked();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Mare' }));
+    expect(settings().fontScale).toBe(2);
+    expect(screen.getByRole('radio', { name: 'Mare' })).toBeChecked();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Mică' }));
+    expect(settings().fontScale).toBe(0);
+  });
+
+  it('stores the reading changes once, 500 ms after the last one', async () => {
+    jest.useFakeTimers();
+    try {
+      const { services } = await show();
+      const save = jest.spyOn(services.settingsRepository, 'saveSettings');
+      await fireEvent.press(screen.getByRole('radio', { name: 'Mare' }));
+      await fireEvent(
+        screen.getByRole('switch', { name: 'Redare în fundal' }),
+        'valueChange',
+        false,
+      );
+      await act(() => jest.advanceTimersByTime(499));
+      expect(save).not.toHaveBeenCalled();
+      await act(() => jest.advanceTimersByTime(1));
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(save).toHaveBeenCalledWith(
+        expect.objectContaining({ fontScale: 2, backgroundPlayback: false }),
+      );
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('has the player speak a sample with the chosen voice, speed and pitch', async () => {
