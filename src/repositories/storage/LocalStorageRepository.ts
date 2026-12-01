@@ -1,7 +1,7 @@
 import type { BookId } from '@/shared/domain';
+import { utf8ByteLength } from '@/shared/utils';
 import { bookIdFromKey, type FileStore, type KeyValueStore } from '@/storage';
 import type { BookUsage, StorageRepository } from './StorageRepository';
-import { utf8Length } from './utf8Length';
 
 /** UTF-8 bytes of the keys and their values; a missing value counts nothing. */
 async function entryBytes(
@@ -14,7 +14,7 @@ async function entryBytes(
   const values = await kv.getMany(keys);
   return Object.entries(values).reduce(
     (sum, [key, value]) =>
-      value === null ? sum : sum + utf8Length(key) + utf8Length(value),
+      value === null ? sum : sum + utf8ByteLength(key) + utf8ByteLength(value),
     0,
   );
 }

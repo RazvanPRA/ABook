@@ -144,6 +144,8 @@ export function createNativeTtsEngine(
       return () => subscription.remove();
     },
     removePrepared: bookId => native.removePrepared(bookId),
+    setPreparedCap: bytes => native.setPreparedCap(bytes),
+    removeAllPrepared: () => native.removeAllPrepared(),
     storageInfo: () => storageInfoOf(native),
     async stop() {
       utterance.drop();

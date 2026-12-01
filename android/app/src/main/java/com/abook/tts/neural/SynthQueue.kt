@@ -127,6 +127,12 @@ class SynthQueue(
     pump()
   }
 
+  /** The limit changed: books that were full may be prepared again. */
+  fun capChanged() {
+    synchronized(lock) { full.clear() }
+    pump()
+  }
+
   /** The whole book is prepared only while this is true. */
   fun setCharging(on: Boolean) {
     synchronized(lock) { charging = on }
@@ -311,7 +317,7 @@ class SynthQueue(
   }
 
   private fun runPrepare(prepareJob: PrepareJob, key: SynthKey) {
-    if (!cache.makeRoom(prepareJob.bookId, AudioCache.CAP_BYTES)) {
+    if (!cache.makeRoom(prepareJob.bookId, cache.capBytes)) {
       val current =
           synchronized(lock) {
             full.add(prepareJob.bookId)

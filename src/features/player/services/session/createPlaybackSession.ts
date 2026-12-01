@@ -5,7 +5,7 @@ import { remainingCharacters } from '../remainingTime';
 import { startSleepTimer, type SleepOption } from '../sleepTimer';
 import { createCore, currentChunk, report, update } from './core';
 import { advance, enter, seekPage, seekSentence } from './navigation';
-import { noteProgress } from './preparation';
+import { noteProgress, restartPreparation } from './preparation';
 import { startSpeaking } from './speech';
 import {
   close,
@@ -46,6 +46,8 @@ export interface PlaybackSession {
   settingsChanged(): void;
   /** How far a voice prepared ahead is (`TtsEngine.onPrepare`); a waiting play goes on when it can. */
   prepareProgress(progress: PrepareProgress): void;
+  /** Every prepared sentence was removed: this play's preparation starts again from zero. */
+  preparedAudioRemoved(): void;
   /** The voice notice was shown. */
   acknowledgeVoice(): void;
   /** Stores the position now (the app goes to the background). */
@@ -101,6 +103,7 @@ export function createPlaybackSession(ports: SessionPorts): PlaybackSession {
         startSpeaking(core, advance).catch(() => {});
       }
     },
+    preparedAudioRemoved: () => restartPreparation(core),
     acknowledgeVoice: () =>
       update(core, { voiceReplaced: false, voiceFallback: null }),
     flush: () => {

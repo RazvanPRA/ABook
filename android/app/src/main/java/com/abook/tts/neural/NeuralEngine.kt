@@ -156,6 +156,25 @@ class NeuralEngine(
     }
   }
 
+  /** The limit for every book's prepared audio; a lower one removes the least recently played. */
+  fun setPreparedCap(bytes: Long) {
+    cache.capBytes = bytes
+    queue.afterCurrent { cache.makeRoom(null, bytes) }
+    queue.capChanged()
+  }
+
+  /**
+   * Removes every book's prepared audio, once the sentence being prepared ends; `done` then. The
+   * whole book stops; the play's job keeps going, and the player asks for it again (M7 decision 12).
+   */
+  fun removeAllPrepared(done: () -> Unit) {
+    handler.post { books.start(null, null) }
+    queue.afterCurrent {
+      cache.removeAll()
+      done()
+    }
+  }
+
   override fun stop(done: () -> Unit) {
     handler.post {
       current = null
@@ -171,7 +190,7 @@ class NeuralEngine(
 
   /** Bytes on disk (M7 step 3). Counts the audio folder on first use: call it off the main thread. */
   fun storageInfo() =
-      StorageSizes(cache.bytesOnDisk(), AudioCache.CAP_BYTES, ModelSize.bytes(appContext))
+      StorageSizes(cache.bytesOnDisk(), cache.capBytes, ModelSize.bytes(appContext))
 
   /** Low memory: the model goes, and loads again on the next sentence. */
   fun releaseModel() {

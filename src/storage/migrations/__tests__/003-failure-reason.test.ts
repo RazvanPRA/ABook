@@ -33,7 +33,7 @@ describe('003-failure-reason', () => {
   it('is version 3, registered after 002', () => {
     expect(failureReasonMigration.version).toBe(3);
     expect(MIGRATIONS[2]).toBe(failureReasonMigration);
-    expect(CURRENT_SCHEMA_VERSION).toBe(3);
+    expect(CURRENT_SCHEMA_VERSION).toBeGreaterThanOrEqual(3);
   });
 
   it('gives schema-2 metas a null failure, valid for the new schema', () => {
@@ -68,7 +68,7 @@ describe('003-failure-reason', () => {
       ...entries,
       [rootKey('schemaVersion')]: '2',
     });
-    await runMigrations(kv, MIGRATIONS);
+    await runMigrations(kv, MIGRATIONS.slice(0, 3));
     expect(kv.snapshot()[rootKey('schemaVersion')]).toBe('3');
     const dataWrite = kv.calls.find(
       c =>

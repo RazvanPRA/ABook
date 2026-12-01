@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Card, Section, SegmentedBar, Skeleton } from '@/shared/ui';
 import { size } from '@/shared/theme';
+import { AudioCacheControls } from '../AudioCacheControls';
 import { StorageLegendRow } from '../StorageLegendRow';
 import { styles } from './StorageSection.styles';
 import { useStorageSection } from './useStorageSection';
@@ -35,13 +36,12 @@ export function StorageSection({ visit }: StorageSectionProps) {
             </View>
           )}
         </View>
-        {storage?.rows.map(({ key, ...row }, index) => (
-          <StorageLegendRow
-            key={key}
-            {...row}
-            divider={index < storage.rows.length - 1}
-          />
+        {storage?.rows.map(({ key, ...row }) => (
+          <StorageLegendRow key={key} {...row} divider />
         ))}
+        {storage ? (
+          <AudioCacheControls audioBytes={storage.audioBytes} />
+        ) : null}
       </Card>
     </Section>
   );

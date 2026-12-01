@@ -97,6 +97,11 @@ class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec
   override fun removePrepared(bookId: String, promise: Promise) =
       neural.removePrepared(bookId) { promise.resolve(null) }
 
+  override fun setPreparedCap(bytes: Double) = neural.setPreparedCap(bytes.toLong())
+
+  override fun removeAllPrepared(promise: Promise) =
+      neural.removeAllPrepared { promise.resolve(null) }
+
   override fun getStorageInfo(promise: Promise) {
     // Counting the audio folder the first time walks every file: never on the JS or main thread
     Thread(

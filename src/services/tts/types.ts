@@ -122,6 +122,10 @@ export interface TtsEngine {
   warmUp(voiceId: string): void;
   /** Removes everything prepared for a book. */
   removePrepared(bookId: string): Promise<void>;
+  /** The limit for every book's prepared audio, in bytes; a lower one frees the least recently played. */
+  setPreparedCap(bytes: number): void;
+  /** Removes every book's prepared audio and stops the whole book's preparation. */
+  removeAllPrepared(): Promise<void>;
   /** What the voices keep on the device: prepared audio, its limit, the models. */
   storageInfo(): Promise<TtsStorageInfo>;
   stop(): Promise<void>;
