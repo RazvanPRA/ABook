@@ -7,7 +7,7 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { LibraryScreen, type LibraryScreenProps } from '@/features/library';
-import { SettingsScreen } from '@/features/settings';
+import { SettingsRoute } from './SettingsRoute';
 import { PlayerRoute } from './PlayerRoute';
 import { TabBarAdapter } from './TabBarAdapter';
 import type { TabsParamList } from './types';
@@ -53,7 +53,7 @@ export function TabsNavigator() {
       />
       <Tab.Screen
         name="Settings"
-        component={SettingsScreen}
+        component={SettingsRoute}
         options={{ title: t('tabs.settings') }}
       />
     </Tab.Navigator>

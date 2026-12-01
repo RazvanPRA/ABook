@@ -15,6 +15,8 @@ export const size = {
   input: 52,
   progressBar: 4,
   slider: { track: 8, thumb: 18 },
+  /** The Settings storage bar, its gap between segments and its legend dots (05-setari.png). */
+  segmentedBar: { height: 10, gap: 2, dot: 10 },
   /** Bottom of the player's text, where it fades out. */
   readerFade: 64,
   /** Status circle of an import step. */
