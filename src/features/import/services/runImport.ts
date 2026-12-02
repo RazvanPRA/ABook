@@ -116,6 +116,7 @@ async function createProcessingBook(
     coverColor: pickCoverColor(bookId),
     fingerprint: stored.fingerprint,
     failure: null,
+    keepAudio: false,
   };
   await context.bookRepository.createBook(meta);
   context.dispatch(bookUpserted(meta));

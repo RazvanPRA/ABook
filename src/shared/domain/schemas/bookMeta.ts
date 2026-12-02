@@ -48,6 +48,11 @@ export const bookMetaSchema = z
      * that failed before schema 3 (migration 003), when the reason wasn't stored.
      */
     failure: bookFailureSchema.nullable(),
+    /**
+     * Kokoro turns the book into audio as soon as it is imported and keeps it (M9): on battery too,
+     * never evicted. `false` for books from before schema 5 (migration 005).
+     */
+    keepAudio: z.boolean(),
   })
   .refine(meta => meta.processedPages <= meta.pageCount, {
     message: 'processedPages exceeds pageCount',

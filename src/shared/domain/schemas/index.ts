@@ -41,9 +41,15 @@ export {
   PITCH_RANGE,
   RATE_RANGE,
   RATES,
+  READY_CHAPTERS,
   settingsSchema,
 } from './settings';
-export type { AudioCapMb, FontScale, Settings } from './settings';
+export type {
+  AudioCapMb,
+  FontScale,
+  ReadyChapters,
+  Settings,
+} from './settings';
 export {
   bookIdSchema,
   chapterIndexSchema,

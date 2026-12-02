@@ -18,7 +18,7 @@ describe('004-audio-cap', () => {
   it('is version 4, registered after 003', () => {
     expect(audioCapMigration.version).toBe(4);
     expect(MIGRATIONS[3]).toBe(audioCapMigration);
-    expect(CURRENT_SCHEMA_VERSION).toBe(4);
+    expect(CURRENT_SCHEMA_VERSION).toBeGreaterThanOrEqual(4);
   });
 
   it('gives schema-3 settings the 1 GB limit, valid for the new schema, keeping the rest', () => {
@@ -58,7 +58,9 @@ describe('004-audio-cap', () => {
     });
     await runMigrations(kv, MIGRATIONS);
     const stored = kv.snapshot();
-    expect(stored[rootKey('schemaVersion')]).toBe('4');
+    expect(stored[rootKey('schemaVersion')]).toBe(
+      String(CURRENT_SCHEMA_VERSION),
+    );
     expect(JSON.parse(stored[SETTINGS] ?? '{}')).toMatchObject({
       audioCapMb: 1024,
     });

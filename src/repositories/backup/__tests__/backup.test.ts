@@ -258,7 +258,12 @@ describe('migrateBackup', () => {
   it('runs only the migrations after the backup version, without changing its input', () => {
     const entries = { [rootKey('settings')]: '{}' };
     const migrated = migrateBackup(entries, 3);
-    expect(migrated).toEqual({ [rootKey('settings')]: '{"audioCapMb":1024}' });
+    expect(migrated).toEqual({
+      [rootKey('settings')]: '{"audioCapMb":1024,"readyChapters":2}',
+    });
+    expect(migrateBackup(entries, 4)).toEqual({
+      [rootKey('settings')]: '{"readyChapters":2}',
+    });
     expect(entries).toEqual({ [rootKey('settings')]: '{}' });
     expect(migrateBackup(entries, CURRENT_SCHEMA_VERSION)).toEqual(entries);
   });
