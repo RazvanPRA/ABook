@@ -34,7 +34,7 @@ npm run perf -- launch|startup|scroll|memory|battery [--serial X] [--label Y]  #
 npm run tts:model      # sherpa-onnx AAR + Piper/Kokoro models (pinned SHA-256) → gitignored assets; needed before any native build
 ```
 
-The PDF WebView page (`src/services/pdf/webview/generated/`, 2.4 MB, gitignored) is generated from `src/services/pdf/webview/page` + `pdfjs-dist` by `scripts/build-pdf-webview.js`. Metro, tsc and Jest need it; a test fails when it is stale.
+The PDF WebView page (2.4 MB, gitignored) is generated from `src/services/pdf/webview/page` + `pdfjs-dist` by `scripts/build-pdf-webview.js`, twice: as a TS module (`src/services/pdf/webview/generated/`, for iOS, tsc and Jest) and as `android/app/src/main/assets/pdf-webview.html`, which Android loads by URL (`loadPdfWebViewSource.android.ts`, since M8 step 6; the Gradle build stops without it). A test fails when either is stale.
 
 **Sample PDFs** for manual testing live outside the repo, in `C:\ModDeInvatare\Book-PDF`: _The Clean Coder_ (244 p.) and _Microservices Patterns_ (522 p., the real 300+ page PDF), both English (`en-US`). What each one exercises is in `.claude/plans/M3-import.md` → "Sample PDFs". Push one with `MSYS_NO_PATHCONV=1 adb push "C:/ModDeInvatare/Book-PDF/<file>" /sdcard/Download/`. Never copy them, or text from them, into the repo: both are copyrighted and one carries personal data in a watermark.
 

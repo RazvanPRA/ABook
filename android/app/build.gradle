@@ -140,6 +140,11 @@ dependencies {
     implementation(files(sherpaOnnx))
 }
 
+// The PDF WebView page (M8 step 6), generated into the gitignored assets by `npm run pdf:webview`.
+if (!file("src/main/assets/pdf-webview.html").exists()) {
+    throw new GradleException("Missing src/main/assets/pdf-webview.html: run `npm run pdf:webview` first.")
+}
+
 // The neural models (M6), installed into the gitignored assets by `npm run tts:model`.
 // `-PwithoutTtsModels`: build without them on purpose (the fallback to the system voice, M6 step 10).
 if (!project.hasProperty("withoutTtsModels")) [

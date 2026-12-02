@@ -180,6 +180,12 @@ Findings:
   - `logcat -T 1` captured nothing here; stream without `-T` (it replays the buffer, so filter by the phone's `date +%s`).
   - The library now has 15 test books ("MP perf 3–13", "CC perf 1, 4–6").
 
+**6a. The WebView page as an Android asset** (owner's choice (a), 2026-12-02). Done:
+- `scripts/build-pdf-webview.js` also writes the page to `android/app/src/main/assets/pdf-webview.html` (gitignored; the Gradle build stops without it, like the TTS models). `loadPdfWebViewSource` replaces `loadPdfWebViewHtml`: `.android.ts` returns `{ uri: 'file:///android_asset/pdf-webview.html' }`, and the base file `{ html }` from the generated module (iOS, Jest). Metro takes the `.android.ts` file, so the Android JS bundle no longer carries the page: the release APK is 1.65 MB smaller (302.2 MB).
+- **pdf.js runs the same from the asset:** same CSP, the same blob-URL `import()` and fake worker. On the phone, *Microservices Patterns* imported whole: 522 pages in 9.8 s.
+- **Stalls for the whole import:** 102 ms at the pick, **159 ms** when the WebView starts (it was 235), none during extraction. The 159 ms coincides with Chromium's own start in the app process (its log lines appear at the same moment). It happens once per session, at the first import; pre-starting the WebView would only move it to app start, so it stays.
+- **Tests:** the asset is the same page as the module and up to date; the Android source is the asset URL; the host passes `{ uri }` to the WebView as it is.
+
 #### 7. Neural voice in release + the `files/tts/` clean-up
 - Windows of 3–4 min each: Piper, Kokoro (prepared chapter), system, at 1.0× and 2.0×, screen off: CPU %, the battery estimate per window, `waitedMs` > 0 between sentences (gaps), PSS memory at the start and end. Extrapolated to an hour, in a table. The optional 30-min / 1-h command is in this plan.
 - `StaleTtsFiles` (decision 3): runs before `EspeakData`, deletes everything under `files/tts/` except `espeak-ng-data`, then sets the flag. `ModelSize` unchanged.
