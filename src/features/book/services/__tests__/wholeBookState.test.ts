@@ -14,6 +14,7 @@ const PROGRESS: PrepareProgress = {
   lowBattery: false,
   inRow: 1,
   inRowMs: 1000,
+  finished: false,
 };
 
 describe('wholeBookState', () => {

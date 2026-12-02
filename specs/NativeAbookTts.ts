@@ -85,6 +85,8 @@ export interface PrepareEvent {
   /** Sentences on disk in a row from the first of the request, and their audio in ms. */
   inRow: number;
   inRowMs: number;
+  /** For the whole book: the job is over, every sentence on disk or failed (M9). */
+  finished: boolean;
 }
 
 /** What the voices keep on the device (M7 step 3), in bytes. */

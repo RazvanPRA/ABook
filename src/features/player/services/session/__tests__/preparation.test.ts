@@ -43,6 +43,7 @@ async function setupKokoro(chapters = [ones(4), ones(3)]) {
       lowBattery: false,
       inRow: 0,
       inRowMs: 0,
+      finished: false,
       ...extra,
     });
     await settle();

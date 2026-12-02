@@ -405,6 +405,7 @@ describe('states', () => {
         lowBattery: false,
         inRow: 0,
         inRowMs: 0,
+        finished: false,
       }),
     );
     expect(screen.queryByText(/Se pregătește vocea/)).toBeNull();
@@ -435,6 +436,7 @@ describe('states', () => {
         lowBattery: false,
         inRow: 0,
         inRowMs: 0,
+        finished: false,
       }),
     );
     expect(app.tts.speaking).toBe(sentence(0, 0));

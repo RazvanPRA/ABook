@@ -85,6 +85,7 @@ it('records preparations, tells progress and removals', async () => {
     lowBattery: false,
     inRow: 0,
     inRowMs: 0,
+    finished: false,
   };
   engine.progress(progress);
   leave();

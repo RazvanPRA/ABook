@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import { selectSettings } from '@/features/settings';
 import { preparedAhead, type PrepareProgress } from '@/services/tts';
 import type { BookMeta } from '@/shared/domain';
+import { wholeBookNotice } from '../services/wholeBookNotice';
 import { wholeBookState } from '../services/wholeBookState';
 import {
   cancelWholeBook,
@@ -27,15 +28,7 @@ export function useWholeBook(book: BookMeta) {
     [dispatch, book.id],
   );
   const start = useCallback(() => {
-    dispatch(
-      prepareWholeBook(book.id, {
-        title: book.title,
-        working: t('book.prepare.notice.working'),
-        waiting: t('book.prepare.notice.waiting'),
-        lowBattery: t('book.prepare.notice.lowBattery'),
-        channelName: t('book.prepare.notice.channel'),
-      }),
-    );
+    dispatch(prepareWholeBook(book.id, wholeBookNotice(t, book.title)));
   }, [dispatch, book.id, book.title, t]);
   const stop = useCallback(() => {
     dispatch(cancelWholeBook());

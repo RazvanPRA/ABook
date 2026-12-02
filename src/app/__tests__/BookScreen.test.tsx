@@ -502,6 +502,7 @@ describe('the whole book for a voice prepared ahead', () => {
     lowBattery: false,
     inRow: 0,
     inRowMs: 0,
+    finished: false,
     ...extra,
   });
 
@@ -530,6 +531,7 @@ describe('the whole book for a voice prepared ahead', () => {
           'Bateria e sub 20% · continuă când pui telefonul la încărcat',
         channelName: 'Pregătirea vocii',
       },
+      keep: false,
     });
   });
 

@@ -43,6 +43,7 @@ async function setupCleared(voices: Voice[]) {
       lowBattery: false,
       inRow: 0,
       inRowMs: 0,
+      finished: false,
     } satisfies PrepareProgress);
     await settle();
   };

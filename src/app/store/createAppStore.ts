@@ -1,5 +1,9 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { bookContentReducer, bookDeletionReducer } from '@/features/book';
+import {
+  bookContentReducer,
+  bookDeletionReducer,
+  createKeptAudioListeners,
+} from '@/features/book';
 import { importReducer } from '@/features/import';
 import {
   libraryFilterReducer,
@@ -30,7 +34,10 @@ export const createAppStore = (dependencies: FeatureDependencies) =>
     middleware: getDefaultMiddleware =>
       getDefaultMiddleware({
         thunk: { extraArgument: dependencies },
-      }).prepend(createPlayerListeners(dependencies)),
+      }).prepend(
+        createPlayerListeners(dependencies),
+        createKeptAudioListeners(dependencies),
+      ),
   });
 
 export type AppStore = ReturnType<typeof createAppStore>;

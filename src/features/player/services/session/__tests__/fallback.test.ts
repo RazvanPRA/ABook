@@ -50,6 +50,7 @@ async function setupWith(voices: Voice[], length = 10) {
       lowBattery: false,
       inRow: 0,
       inRowMs: 0,
+      finished: false,
     });
   };
   return { ...setup, voiceOf, finish, preparedAll };

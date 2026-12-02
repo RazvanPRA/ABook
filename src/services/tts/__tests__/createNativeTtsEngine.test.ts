@@ -242,6 +242,7 @@ describe('preparing to disk', () => {
     lowBattery: false,
     inRow: 0,
     inRowMs: 0,
+    finished: false,
   };
 
   it('passes the book of a sentence, so its prepared audio can play', () => {

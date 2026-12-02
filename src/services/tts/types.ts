@@ -100,6 +100,8 @@ export interface PrepareProgress {
   /** Sentences on disk in a row from the first of the request, and their audio in ms. */
   readonly inRow: number;
   readonly inRowMs: number;
+  /** For the whole book: the job is over, every sentence on disk or failed (M9). */
+  readonly finished: boolean;
 }
 
 /** Bytes the voices keep on the device (M7 step 3). */

@@ -31,6 +31,8 @@ class PrepareProgress(
     /** Sentences on disk in a row from the first, and their audio (the same as `ready` for a play). */
     val inRow: Int,
     val inRowMs: Long,
+    /** The whole book's job is over: every sentence is on disk or couldn't be prepared (M9). */
+    val finished: Boolean = false,
 )
 
 /** What the voices keep on the device, in bytes (`getStorageInfo`). */
@@ -245,12 +247,13 @@ class NeuralEngine(
   }
 
   private fun reportProgress(job: PrepareJob) {
-    val progress = progressOf(job)
-    if (job.whole) handler.post { books.progressed(progress, queue.hasWork(job)) }
+    val hasWork = !job.whole || queue.hasWork(job)
+    val progress = progressOf(job, finished = !hasWork)
+    if (job.whole) handler.post { books.progressed(progress, hasWork) }
     onPrepare(progress)
   }
 
-  private fun progressOf(job: PrepareJob): PrepareProgress {
+  private fun progressOf(job: PrepareJob, finished: Boolean = false): PrepareProgress {
     var ready = 0
     var readyMs = 0L
     var inRow = 0
@@ -285,6 +288,7 @@ class NeuralEngine(
         job.whole && books.lowBattery,
         inRow,
         inRowMs,
+        finished,
     )
   }
 

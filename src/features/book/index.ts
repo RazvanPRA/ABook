@@ -6,6 +6,7 @@ export { addBookmark, removeBookmark } from './state/bookmarkThunks';
 export type { BookmarkPlace } from './state/bookmarkThunks';
 export { loadBookContent, resetProgress } from './state/contentThunks';
 export { deleteBook } from './state/deleteBook';
+export { createKeptAudioListeners } from './state/keptAudioListeners';
 export { bookDeletionReducer } from './state/deletionSlice';
 export type { BookDependencies, BookRootState } from './model/dependencies';
 export { chapterTitle } from './services/chapterTitle';

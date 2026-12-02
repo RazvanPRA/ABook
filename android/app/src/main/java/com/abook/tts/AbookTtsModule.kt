@@ -198,6 +198,7 @@ class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec
           putBoolean("lowBattery", progress.lowBattery)
           putInt("inRow", progress.inRow)
           putDouble("inRowMs", progress.inRowMs.toDouble())
+          putBoolean("finished", progress.finished)
         })
   }
 
