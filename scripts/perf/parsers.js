@@ -136,8 +136,9 @@ const uidName = uid => `u0a${uid - 10000}`;
 
 /** `dumpsys batterystats`: the app's estimated mAh (and its CPU share), and the battery capacity. */
 function parseBatteryUse(text, uid) {
+  // The parts follow on the same line (Android 14) or on the next one (Android 16, Pixel 8 Pro)
   const pattern = new RegExp(
-    `^\\s*UID (?:${uidName(uid)}|${uid}): ([\\d.]+)(.*)$`,
+    `^\\s*UID (?:${uidName(uid)}|${uid}): ([\\d.]+)(.*(?:\\r?\\n\\s+[a-z].*)?)$`,
     'm',
   );
   const match = pattern.exec(text);

@@ -157,6 +157,21 @@ describe('a voice prepared ahead', () => {
     expect(setup.engine.speaking).toBe(s(0, 0));
   });
 
+  it('another voice chosen while paused stops it at once, and nothing speaks (M8 step 7)', async () => {
+    const setup = await setupKokoro();
+    await setup.prepared(1);
+    setup.session.pause();
+    await settle();
+    const asked = setup.engine.prepares.length;
+    setup.settings.voiceId = RO_VOICE.id;
+    setup.session.settingsChanged();
+    await settle();
+    expect(setup.engine.prepares).toHaveLength(asked + 1);
+    expect(setup.asked()).toMatchObject({ voiceId: null, texts: [] });
+    expect(setup.engine.speaking).toBeNull();
+    expect(setup.session.snapshot().status).toBe('paused');
+  });
+
   it('closing the book stops it', async () => {
     const setup = await setupKokoro();
     setup.session.close();

@@ -193,6 +193,21 @@ describe('perf parsers', () => {
       capacityMAh: 5000,
     });
     expect(parseBatteryUse('UID 10234: 1.5 ( cpu=1.0 )', 10234).mAh).toBe(1.5);
+    // Android 16 puts the parts on the next line (and adb ends lines with \r\n)
+    const next = [
+      '  UID u0a192: 4.23 bg: 4.23',
+      '      cpu=0.460 cpu:bg=0.460 audio=3.77 (3m 0s 892ms)',
+      '  UID u0a231: 3.49 bg: 0.0249',
+      '      screen=3.47 cpu=0.0175',
+    ].join('\r\n');
+    expect(parseBatteryUse(next, 10192)).toMatchObject({
+      mAh: 4.23,
+      cpuMAh: 0.46,
+    });
+    expect(
+      parseBatteryUse('  UID u0a192: 4.23\n  UID u0a231: 3.49 cpu=1', 10192)
+        .cpuMAh,
+    ).toBeNull();
     expect(parseBatteryUse('', 10234)).toEqual({
       mAh: null,
       cpuMAh: null,

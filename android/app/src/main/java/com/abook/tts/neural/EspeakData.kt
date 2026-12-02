@@ -17,6 +17,7 @@ object EspeakData {
 
   @Synchronized
   fun folder(context: Context): File {
+    StaleTtsFiles.remove(context)
     val target = target(context)
     val version = installedAt(context)
     val marker = File(target, MARKER)

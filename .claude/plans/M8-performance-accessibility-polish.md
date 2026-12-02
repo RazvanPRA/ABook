@@ -191,6 +191,27 @@ Findings:
 - `StaleTtsFiles` (decision 3): runs before `EspeakData`, deletes everything under `files/tts/` except `espeak-ng-data`, then sets the flag. `ModelSize` unchanged.
 - **Checks:** emulator: the 245 MB disappear after the first start, `espeak-ng-data` stays, Piper speaks; logcat line `AbookNeural` with the freed size.
 
+**Done** (2026-12-02). Findings:
+- **`StaleTtsFiles`:** started on a thread of its own (`abook-tts-cleanup`) from `MainApplication.onCreate`, and called again first thing in `EspeakData.folder` (both `@Synchronized`), so it always runs before a copy and never on the main thread. Flag `staleFilesRemoved` in the `abook-tts` SharedPreferences, set only when every delete succeeded (a failure retries at the next start). The emulator no longer had the spike's 245 MB (reinstalled since M6), so 25 MB of stand-in files were planted with `run-as`: the first start logged `removed 2 stale files in tts/, 26214400 bytes`, only `espeak-ng-data` stayed, the flag was set, and a second start removed nothing. The phone never ran the spike: nothing to remove there, the flag is set silently.
+- **Windows on the phone** (release, unplugged, 58 → 50%, 3 min each, `npm run perf -- battery`). The phone has a secure lock screen, so instead of the screen off the app played **in the background** (Home): no UI rendering, and the screen's power is never counted in the app's estimate. Book *MP perf 3*, chapter 3 / 10 (*Microservices Patterns*).
+
+  | Window | CPU (% of one core) | Battery estimate | % of battery / h | PSS start → end | Waits before a sentence (n, median / p90 / max) |
+  | --- | --- | --- | --- | --- | --- |
+  | System voice 1.0× | app 3.3 | app 1.3 mAh/h + Google TTS 81 mAh/h | **≈ 1.7** | 142 → 147 MB | none (`waitedMs` is 0 for the system voice) |
+  | System voice 2.0× | app 5.2 | app 2.3 mAh/h + Google TTS 81 mAh/h | **≈ 1.8** | 148 → 147 MB | none |
+  | Piper 1.0× | 30.1 | 79 mAh/h | **1.7** | 696 → 710 MB | 81, 39 / 50 / 54 ms |
+  | Piper 2.0× | 65.1 | 180 mAh/h | **3.8** | 600 → 696 MB (model load) | 58, 39 / 48 / 53 ms |
+  | Kokoro 1.0×, chapter not prepared (Piper bridges, Kokoro prepares the next chapter) | 173.9 | 594 mAh/h | **12.6** | 1.38 → 1.61 GB | 39, 39 / 75 / 76 ms |
+  | Kokoro preparing while paused | 139.9 | 396 mAh/h | **8.4** | 1.60 → 1.61 GB | — |
+
+  Capacity 4720 mAh. For the system voice the audio is charged to Google TTS (its `audio=` part is 3.8 mAh per 3 min, the same at both speeds), so the two apps are added. Extrapolated: an hour of Piper costs about 2% of the battery at 1.0× and 4% at 2.0×, the system voice about 2%, and Kokoro about 13% while it prepares (every chapter is prepared once; the cached audio then plays without it).
+- **Not isolated: Kokoro playing an already-prepared chapter.** In Kokoro mode Piper reads the current chapter while Kokoro prepares the next one, so prepared audio only plays from the next chapter on, which would mean waiting for a whole chapter to prepare. Its cost is decoding AAC plus the audio output, which is expected to be near the system voice. Not measured on the device.
+- **No gaps:** every neural sentence waits 7–76 ms before its audio starts, the same at 1.0× and 2.0×, so it isn't synthesis falling behind (that would grow at 2.0×). It matches `PcmPlayer` creating a new `AudioTrack` per sentence (`dumpsys audio` shows a new player for each). It is too short to hear and well under the 700 ms fallback limit, so it stays. Reusing one `AudioTrack` is the fix if a gap is ever reported.
+- **Bug fixed: Kokoro kept preparing after another voice was chosen while paused.** `settingsChanged` only reset the voice; the preparation stopped at the next sentence spoken, so a paused player kept the prepare thread at 40–140% of a core indefinitely. It now calls `stopPreparation` as soon as the voice changes; a play asks again if the new voice prepares ahead. On the phone, after the fix, the prepare thread went to 0% within 3 s of the switch. Test: `preparation.test.ts` "another voice chosen while paused stops it at once".
+- **Tool fix:** `parseBatteryUse` read `cpu=` only on the `UID` line; Android 16 puts the parts on the next line, and adb ends lines with `\r\n` (JS `.` doesn't match `\r`). Both are covered by a test now.
+- **Release APK:** 302.2 MB (arm64 only, both models uncompressed).
+- **Optional long run (owner):** launch with the markers (`npm run perf -- launch --serial <ip>:5555`), start Piper, turn the screen off, then `npm run perf -- battery --serial <ip>:5555 --minutes 30 --label piper-30min`. Expected: the JSON in `android/build/perf/`, `samePid: true`, `AbookPerf wait ms=…` lines under 100 ms in `adb logcat -s ReactNativeJS:I`.
+
 ### M8c – Accessibility
 
 #### 8. Audit
@@ -237,8 +258,8 @@ The M3 stall ticker, `readStorageStats` / `readUsage` (batching), `validateEntri
 
 - [ ] Release on the phone: startup < 1.5 s, library and player scroll at 60 fps, no JS stall > 100 ms while importing the 522-page book, ≤ 3 chapters in memory. *(steps 3–6)*
 - [ ] Backup export and import show progress and don't freeze the UI. *(step 5)*
-- [ ] Battery / CPU / gaps for Piper, Kokoro and the system voice measured in short windows and extrapolated; release APK size recorded. *(step 7)*
-- [ ] `files/tts/` holds only `espeak-ng-data` after the first start. *(step 7)*
+- [x] Battery / CPU / gaps for Piper, Kokoro and the system voice measured in short windows and extrapolated; release APK size recorded. *(step 7; Kokoro playing a prepared chapter not isolated)*
+- [x] `files/tts/` holds only `espeak-ng-data` after the first start. *(step 7)*
 - [ ] TalkBack, font 2.0× and contrast pass on every screen; the current sentence is announced only on request. *(steps 8–9)*
 - [ ] The 6 screens match the mockups in all their states (or the differences are agreed with the owner). *(step 10)*
 - [ ] The "Licențe" page exists; `PLAN.md` records what a store release would need. *(step 11)*
