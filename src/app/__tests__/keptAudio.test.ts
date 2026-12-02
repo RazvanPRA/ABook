@@ -5,11 +5,13 @@ import type { PrepareProgress } from '@/services/tts';
 import {
   DEFAULT_SETTINGS,
   generatedAudioClearRequested,
+  playbackRequested,
+  toChapterIndex,
   type BookId,
 } from '@/shared/domain';
 import { BOOK_IDS } from '@/shared/domain/__fixtures__/books';
 import { featureDependencies } from '../dependencies';
-import { createAppStore } from '../store';
+import { createAppStore, hydrateStore } from '../store';
 import { A, B, playerApp, settle } from '../__fixtures__/playerApp';
 
 const C = BOOK_IDS[2] as BookId;
@@ -200,5 +202,85 @@ describe('kept books (M9 step 5)', () => {
     app.tts.progress(whole(B, { finished: true }));
     await settle();
     expect(app.tts.prepares).toHaveLength(1);
+  });
+});
+
+describe('kept audio is not reset (M9 audit)', () => {
+  /** Nothing restarted, cancelled or removed since the first preparation. */
+  const untouched = (app: Awaited<ReturnType<typeof keptLibrary>>) => {
+    expect(app.tts.prepares.filter(request => request.wholeBook)).toHaveLength(
+      1,
+    );
+    expect(app.tts.wholeCancels).toBe(0);
+    expect(app.tts.removed).toEqual([]);
+    expect(app.tts.allRemoved).toBe(0);
+  };
+
+  it.each([
+    ['speed', { defaultRate: 1.5 }],
+    ['pitch', { pitch: 1.2 }],
+    ['highlight', { highlightSentence: false }],
+    ['background playback', { backgroundPlayback: false }],
+    ['chapters before listening', { readyChapters: 5 as const }],
+    ['the audio limit', { audioCapMb: 512 as const }],
+  ])('a change of %s keeps the job and the audio', async (_name, change) => {
+    const app = await keptLibrary();
+    await withVoice(app, KOKORO);
+    app.store.dispatch(settingsChanged(change));
+    await settle();
+    untouched(app);
+  });
+
+  it('a live voice and back pauses the job, then goes on with the same book, removing nothing', async () => {
+    const app = await keptLibrary();
+    await withVoice(app, KOKORO);
+    app.store.dispatch(settingsChanged({ voiceId: PIPER }));
+    await settle();
+    app.store.dispatch(settingsChanged({ voiceId: KOKORO }));
+    await settle();
+    expect(app.tts.wholeCancels).toBe(1);
+    expect(
+      app.tts.prepares.filter(request => request.wholeBook).map(r => r.bookId),
+    ).toEqual([B, B]);
+    expect(app.tts.removed).toEqual([]);
+  });
+
+  it('playing a later chapter of a kept book keeps the whole job', async () => {
+    const app = await keptLibrary();
+    app.tts.voices = [
+      ...app.tts.voices,
+      {
+        id: KOKORO,
+        name: 'Kokoro · Heart',
+        language: 'en-US',
+        quality: 1000,
+        kind: 'neural',
+      },
+    ];
+    await withVoice(app, KOKORO);
+    app.store.dispatch(
+      playbackRequested({ bookId: B, chapter: toChapterIndex(2) }),
+    );
+    await settle();
+    const plays = app.tts.prepares.filter(request => !request.wholeBook);
+    expect(plays.length).toBeGreaterThan(0);
+    expect(plays.every(request => request.keep !== true)).toBe(true);
+    untouched(app);
+  });
+
+  it('at boot the kept books reach the voice before the audio limit', async () => {
+    const app = await keptLibrary();
+    const next = createAppStore(featureDependencies(app.services));
+    const kept = jest.spyOn(app.tts, 'setKeptBooks');
+    const cap = jest.spyOn(app.tts, 'setPreparedCap');
+    hydrateStore(next.dispatch, {
+      books: await app.services.bookRepository.listBooks(),
+      settings: { ...DEFAULT_SETTINGS, voiceId: KOKORO },
+    });
+    await settle();
+    expect(kept).toHaveBeenCalledWith(expect.arrayContaining([A, B]));
+    const [keptFirst] = kept.mock.invocationCallOrder;
+    const [capFirst] = cap.mock.invocationCallOrder;
+    expect(keptFirst).toBeLessThan(capFirst ?? 0);
   });
 });
