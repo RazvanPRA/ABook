@@ -9,6 +9,8 @@ import { useChapterRow } from './useChapterRow';
 interface ChapterRowProps {
   chapter: Chapter;
   status: ChapterStatus;
+  /** Its audio is on disk: it plays at once (M9). */
+  audioReady: boolean;
   onPlay: (index: ChapterIndex) => void;
 }
 
@@ -16,9 +18,14 @@ interface ChapterRowProps {
 export const ChapterRow = memo(function ChapterRowView({
   chapter,
   status,
+  audioReady,
   onPlay,
 }: ChapterRowProps) {
-  const { title, pages, label, look } = useChapterRow(chapter, status);
+  const { title, pages, label, look } = useChapterRow(
+    chapter,
+    status,
+    audioReady,
+  );
   const { index } = chapter;
   const play = useCallback(() => onPlay(index), [onPlay, index]);
   return (

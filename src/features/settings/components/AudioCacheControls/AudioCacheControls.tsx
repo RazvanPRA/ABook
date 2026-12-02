@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppText, Button, ConfirmDialog, Select } from '@/shared/ui';
 import { useAudioCache } from '../../hooks/useAudioCache';
+import { useReadyChapters } from '../../hooks/useReadyChapters';
 import { styles } from './AudioCacheControls.styles';
 
 export interface AudioCacheControlsProps {
@@ -10,10 +11,14 @@ export interface AudioCacheControlsProps {
   audioBytes: number;
 }
 
-/** "Limită audio generat" and "Șterge audio generat" (M7 step 5). */
+/**
+ * "Limită audio generat" and "Șterge audio generat" (M7 step 5); the chapters a kept book needs
+ * before it is ready to listen (M9).
+ */
 export function AudioCacheControls({ audioBytes }: AudioCacheControlsProps) {
   const { t } = useTranslation();
   const audio = useAudioCache(audioBytes);
+  const chapters = useReadyChapters();
   return (
     <View style={styles.controls}>
       <Select
@@ -25,6 +30,16 @@ export function AudioCacheControls({ audioBytes }: AudioCacheControlsProps) {
       />
       <AppText variant="caption" color="textMuted">
         {t('settings.storage.capDetail')}
+      </AppText>
+      <Select
+        label={t('settings.storage.readyChapters')}
+        options={chapters.options}
+        value={chapters.value}
+        onChange={chapters.onChange}
+        closeLabel={t('settings.close')}
+      />
+      <AppText variant="caption" color="textMuted">
+        {t('settings.storage.readyChaptersDetail')}
       </AppText>
       <View style={styles.clear}>
         <Button

@@ -58,6 +58,7 @@ export function useAudioCache(audioBytes: number) {
         size: formatBytes(audioBytes, units),
       }),
       t('settings.storage.clearAgain'),
+      t('settings.storage.clearKept'),
     ],
   };
 }

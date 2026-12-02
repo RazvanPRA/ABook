@@ -27,7 +27,7 @@ import type {
 } from '../model/dependencies';
 import { wholeBookNotice } from '../services/wholeBookNotice';
 import { KeptAudioQueue } from './keptAudioQueue';
-import { prepareWholeBook } from './wholeBookThunks';
+import { prepareWholeBook, wholeBookStopped } from './wholeBookThunks';
 
 type Dispatch = ThunkDispatch<BookRootState, BookDependencies, UnknownAction>;
 type StartListening = TypedStartListening<
@@ -70,6 +70,7 @@ export function createKeptAudioListeners(extra: BookDependencies) {
       settingsChanged,
       bookUpserted,
       bookRemoved,
+      wholeBookStopped,
     ),
     effect: (_action, { getState, dispatch }) => {
       queue ??= takeOver(extra.ttsEngine, {

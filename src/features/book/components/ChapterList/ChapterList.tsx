@@ -8,11 +8,18 @@ import { ChapterRow } from './ChapterRow';
 interface ChapterListProps {
   toc: readonly Chapter[];
   progress: Progress | null;
+  /** Chapters whose audio is on disk, from the first (M9); 0 for a live voice. */
+  audioReady: number;
   onPlay: (index: ChapterIndex) => void;
 }
 
 /** The table of contents, as far as the import saved it. */
-export function ChapterList({ toc, progress, onPlay }: ChapterListProps) {
+export function ChapterList({
+  toc,
+  progress,
+  audioReady,
+  onPlay,
+}: ChapterListProps) {
   const { t } = useTranslation();
   return (
     <Section title={t('book.chapters.title')}>
@@ -24,6 +31,7 @@ export function ChapterList({ toc, progress, onPlay }: ChapterListProps) {
           key={chapter.index}
           chapter={chapter}
           status={deriveChapterStatus(chapter, progress)}
+          audioReady={chapter.index < audioReady}
           onPlay={onPlay}
         />
       ))}

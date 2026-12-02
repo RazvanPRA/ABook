@@ -472,8 +472,11 @@ describe('the whole book for a voice prepared ahead', () => {
   const KOKORO = 'neural:kokoro:af_heart';
   const section = () => screen.queryByTestId('book-voice-preparation');
 
-  async function withVoice(voiceId: string | null) {
-    const all = await setup();
+  async function withVoice(
+    voiceId: string | null,
+    meta: Partial<BookMeta> = {},
+  ) {
+    const all = await setup({ meta });
     for (const chapter of TOC) {
       await all.services.bookRepository.saveChapter(A, chapter.index, {
         sentences: [`Fraza ${chapter.index}.0.`, `Fraza ${chapter.index}.1.`],
@@ -552,6 +555,71 @@ describe('the whole book for a voice prepared ahead', () => {
     await act(async () => tts.progress(progress(3, { whole: false })));
     await act(async () => tts.progress(progress(3, { bookId: B })));
     expect(button('Pregătește toată cartea')).toBeOnTheScreen();
+  });
+
+  const keepSwitch = () =>
+    screen.getByRole('switch', { name: 'Păstrează audio pregătit' });
+
+  it('keeps the audio of a book on request, then lets it go', async () => {
+    const { tts, services } = await withVoice(KOKORO);
+    expect(keepSwitch().props.accessibilityState).toMatchObject({
+      checked: false,
+    });
+    await fireEvent(keepSwitch(), 'valueChange', true);
+    await flush();
+    expect(await services.bookRepository.getMeta(A)).toMatchObject({
+      keepAudio: true,
+    });
+    expect(tts.prepares.at(-1)).toMatchObject({ bookId: A, keep: true });
+    expect(
+      screen.queryByRole('button', { name: 'Pregătește toată cartea' }),
+    ).toBeNull();
+    expect(screen.getByText(/după cărțile dinaintea ei/)).toBeOnTheScreen();
+    await fireEvent(keepSwitch(), 'valueChange', false);
+    await flush();
+    expect(await services.bookRepository.getMeta(A)).toMatchObject({
+      keepAudio: false,
+    });
+    expect(tts.wholeCancels).toBe(1);
+    expect(button('Pregătește toată cartea')).toBeOnTheScreen();
+  });
+
+  it('shows a kept book chapter by chapter, ready to listen after two', async () => {
+    const { tts } = await withVoice(KOKORO, { keepAudio: true });
+    const kept = (inRow: number, extra = {}) =>
+      progress(inRow, {
+        inRow,
+        inRowMs: inRow * 6 * 60_000,
+        total: 30,
+        ...extra,
+      });
+    await act(async () => tts.progress(kept(10)));
+    expect(
+      screen.getByText(/capitole gata: 1 din 2 până la ascultare/),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getAllByRole('button', { name: /audio pregătit$/ }),
+    ).toHaveLength(1);
+    await act(async () => tts.progress(kept(20)));
+    expect(
+      screen.getByText(/^Gata de ascultat · capitole gata: 2\/3 · 2 h/),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getAllByRole('button', { name: /audio pregătit$/ }),
+    ).toHaveLength(2);
+    expect(
+      screen.getByLabelText(/Partea a II-a, .*, audio pregătit/),
+    ).toBeOnTheScreen();
+    await act(async () =>
+      tts.progress(kept(20, { working: false, lowBattery: true })),
+    );
+    expect(screen.getByText(/bateria e sub 20%/)).toBeOnTheScreen();
+    await act(async () => tts.progress(kept(30)));
+    expect(
+      screen.getByText('Toată cartea e pregătită și păstrată.'),
+    ).toBeOnTheScreen();
+    await act(async () => tts.progress(kept(20, { error: 'storage' })));
+    expect(screen.getByText(/Nu mai e loc pentru audio/)).toBeOnTheScreen();
   });
 
   it('can be stopped', async () => {

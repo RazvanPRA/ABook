@@ -1,4 +1,9 @@
-import type { ThunkAction, UnknownAction } from '@reduxjs/toolkit';
+import {
+  createAction,
+  type ThunkAction,
+  type UnknownAction,
+} from '@reduxjs/toolkit';
+import { bookUpserted } from '@/features/library';
 import { selectSettings } from '@/features/settings';
 import type { PrepareProgress, WholeBookNotice } from '@/services/tts';
 import type { BookId } from '@/shared/domain';
@@ -29,10 +34,24 @@ export const prepareWholeBook =
     ttsEngine.prepare({ bookId: id, voiceId, texts, wholeBook: notice, keep });
   };
 
+/** "Păstrează audio pregătit" (M9): the queue of kept books follows the meta. */
+export const setKeepAudio =
+  (id: BookId, keepAudio: boolean): BookThunk =>
+  async (dispatch, _getState, { bookRepository }) => {
+    const meta = await bookRepository.updateMeta(id, { keepAudio });
+    if (meta) {
+      dispatch(bookUpserted(meta));
+    }
+  };
+
+/** The whole book prepared on demand was stopped: the queue of kept books may take the slot. */
+export const wholeBookStopped = createAction('book/wholeBookStopped');
+
 export const cancelWholeBook =
   (): BookThunk =>
-  async (_dispatch, _getState, { ttsEngine }) => {
+  async (dispatch, _getState, { ttsEngine }) => {
     ttsEngine.cancelWholeBook();
+    dispatch(wholeBookStopped());
   };
 
 /** Calls `listener` with each progress of the book's whole-book job; returns the unsubscribe. */

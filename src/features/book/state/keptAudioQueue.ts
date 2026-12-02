@@ -71,12 +71,22 @@ export class KeptAudioQueue {
 
   private progressed(progress: PrepareProgress): void {
     const { running } = this;
-    if (
-      !progress.whole ||
-      running === null ||
-      progress.bookId !== running.bookId ||
-      progress.voiceId !== running.voiceId
-    ) {
+    if (!progress.whole) {
+      return;
+    }
+    if (running === null) {
+      // A book prepared on demand is over: the slot is free again
+      if (progress.finished) {
+        this.sync();
+      }
+      return;
+    }
+    if (progress.bookId !== running.bookId) {
+      // "Pregătește toată cartea" took the only slot; the queue waits until it is over
+      this.running = null;
+      return;
+    }
+    if (progress.voiceId !== running.voiceId) {
       return;
     }
     if (progress.finished || progress.error === 'storage') {

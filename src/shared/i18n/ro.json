@@ -207,11 +207,15 @@
       "summary": "Stocare: fișiere PDF {{pdf}}, text {{text}}, audio generat {{audio}}, modele de voce {{models}}",
       "loading": "Se calculează spațiul folosit",
       "cap": "Limită audio generat",
-      "capDetail": "Când e depășită, se șterge audio-ul cărților ascultate cel mai demult.",
+      "capDetail": "Când e depășită, se șterge audio-ul cărților ascultate cel mai demult. Cărțile cu audio păstrat nu se șterg.",
+      "readyChapters": "Capitole gata înainte de ascultare",
+      "readyChaptersOption": "{{count}}",
+      "readyChaptersDetail": "O carte cu audio păstrat e „Gata de ascultat” după atâtea capitole pregătite; restul se pregătește în fundal.",
       "clear": "Șterge audio generat",
       "clearTitle": "Ștergi audio-ul generat?",
       "clearSpace": "Se eliberează {{size}}, pentru toate cărțile.",
       "clearAgain": "Vocea Kokoro îl pregătește din nou când asculți. Până atunci, redarea poate aștepta.",
+      "clearKept": "Cărțile cu audio păstrat nu mai sunt păstrate; îl poți porni din nou din pagina cărții.",
       "clearConfirm": "Șterge",
       "cancel": "Renunță",
       "pdfs": "PDF-urile cărților",
@@ -345,6 +349,16 @@
     }
   },
   "book": {
+    "keep": {
+      "title": "Păstrează audio pregătit",
+      "detail": "Vocea Kokoro transformă cartea în audio, capitol cu capitol, și îl păstrează. Merge și pe baterie (peste 20%).",
+      "queued": "Audio-ul se pregătește după cărțile dinaintea ei din bibliotecă.",
+      "preparing": "Se pregătește audio · capitole gata: {{ready}} din {{needed}} până la ascultare",
+      "ready": "Gata de ascultat · capitole gata: {{ready}}/{{total}} · {{time}} de audio",
+      "lowBattery": "Capitole gata: {{ready}}/{{total}} · bateria e sub 20%, continuă când pui telefonul la încărcat",
+      "done": "Toată cartea e pregătită și păstrată.",
+      "full": "Nu mai e loc pentru audio. Mărește limita din Setări sau șterge audio generat."
+    },
     "prepare": {
       "hint": "Vocea aleasă se pregătește dinainte. Toată cartea se pregătește doar cât telefonul se încarcă.",
       "action": "Pregătește toată cartea",
@@ -391,6 +405,8 @@
       "pagesLabel": "paginile {{from}}–{{to}}",
       "pageLabel": "pagina {{from}}",
       "empty": "Niciun capitol salvat încă.",
+      "audioReady": "{{pages}} · audio gata",
+      "audioReadyLabel": "audio pregătit",
       "status": {
         "done": "ascultat",
         "current": "în curs de ascultare",

@@ -7,6 +7,7 @@ import { Button, Snackbar } from '@/shared/ui';
 import type { LoadedBook } from '../../hooks/useBookDetails';
 import { useBookmarkRemoval } from '../../hooks/useBookmarkRemoval';
 import type { PlaybackStart } from '../../hooks/usePlayBook';
+import { useWholeBook } from '../../hooks/useWholeBook';
 import { BookHero } from '../BookHero';
 import { BookmarkList } from '../BookmarkList';
 import { ChapterList } from '../ChapterList';
@@ -36,6 +37,7 @@ export function BookContentView({
   const { book, progress, content } = loaded;
   const { toc } = content;
   const marks = useBookmarkRemoval(book.id, content.bookmarks);
+  const audio = useWholeBook(book, toc);
   const play = useCallback(() => onPlay(), [onPlay]);
   const playChapter = useCallback(
     (chapter: ChapterIndex) => onPlay({ chapter }),
@@ -63,9 +65,14 @@ export function BookContentView({
             onRestart={onRestart}
           />
           {progress ? <ListenProgress book={book} progress={progress} /> : null}
-          <VoicePreparation book={book} />
+          <VoicePreparation audio={audio} />
         </View>
-        <ChapterList toc={toc} progress={progress} onPlay={playChapter} />
+        <ChapterList
+          toc={toc}
+          progress={progress}
+          audioReady={audio.shown ? audio.chapters.ready : 0}
+          onPlay={playChapter}
+        />
         <BookmarkList
           bookmarks={marks.visible}
           onOpen={openBookmark}

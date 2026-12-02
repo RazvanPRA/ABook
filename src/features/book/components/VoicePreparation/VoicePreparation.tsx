@@ -1,61 +1,58 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import type { BookMeta } from '@/shared/domain';
 import { space } from '@/shared/theme';
-import { AppText, Button } from '@/shared/ui';
-import { useWholeBook } from '../../hooks/useWholeBook';
-import type { WholeBookState } from '../../services/wholeBookState';
+import { AppText, Button, ListRow, Switch } from '@/shared/ui';
+import type { WholeBook } from '../../hooks/useWholeBook';
+import { usePreparationLine } from './usePreparationLine';
 
 interface VoicePreparationProps {
-  book: BookMeta;
+  audio: WholeBook;
 }
 
-/** "Pregătește toată cartea" for a voice prepared ahead (M6 step 7); nothing for the others. */
-export function VoicePreparation({ book }: VoicePreparationProps) {
+/**
+ * A voice prepared ahead (Kokoro): "Păstrează audio pregătit" (M9), how far it is, and for a book
+ * that isn't kept, "Pregătește toată cartea" (M6 step 7). Nothing for the other voices.
+ */
+export function VoicePreparation({ audio }: VoicePreparationProps) {
   const { t } = useTranslation();
-  const { shown, state, start, stop } = useWholeBook(book);
-  const line = useLine(state);
-  if (!shown) {
+  const line = usePreparationLine(audio);
+  if (!audio.shown) {
     return null;
   }
-  const working = state.type === 'working';
+  const { state } = audio;
   return (
     <View style={styles.root} testID="book-voice-preparation">
+      <ListRow
+        title={t('book.keep.title')}
+        subtitle={t('book.keep.detail')}
+        divider={false}
+        trailing={
+          <Switch
+            value={audio.kept}
+            onValueChange={audio.setKept}
+            accessibilityLabel={t('book.keep.title')}
+          />
+        }
+      />
       <AppText variant="caption" color="textMuted">
         {line}
       </AppText>
-      {working ? (
-        <Button label={t('book.prepare.stop')} variant="ghost" onPress={stop} />
+      {audio.kept ? null : state.type === 'working' ? (
+        <Button
+          label={t('book.prepare.stop')}
+          variant="ghost"
+          onPress={audio.stop}
+        />
       ) : state.type === 'idle' ? (
         <Button
           label={t('book.prepare.action')}
           variant="secondary"
-          onPress={start}
+          onPress={audio.start}
         />
       ) : null}
     </View>
   );
-}
-
-/** The line over the button, in whichever state the preparation is. */
-function useLine(state: WholeBookState): string {
-  const { t } = useTranslation();
-  switch (state.type) {
-    case 'idle':
-      return t('book.prepare.hint');
-    case 'done':
-      return t('book.prepare.done');
-    case 'full':
-      return t('book.prepare.full');
-    case 'working':
-      return t(
-        state.working ? 'book.prepare.working' : 'book.prepare.waiting',
-        {
-          percent: state.percent,
-        },
-      );
-  }
 }
 
 const styles = StyleSheet.create({

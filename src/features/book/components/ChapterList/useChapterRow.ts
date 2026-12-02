@@ -35,7 +35,11 @@ const LOOKS: Record<ChapterStatus, ChapterLook> = {
 };
 
 /** A chapter row's texts and look: "Partea a II-a, paginile 22–43, în curs de ascultare". */
-export function useChapterRow(chapter: Chapter, status: ChapterStatus) {
+export function useChapterRow(
+  chapter: Chapter,
+  status: ChapterStatus,
+  audioReady = false,
+) {
   const { t } = useTranslation();
   const { startPage: from, endPage: to } = chapter;
   const single = from === to;
@@ -45,12 +49,19 @@ export function useChapterRow(chapter: Chapter, status: ChapterStatus) {
   const pagesLabel = single
     ? t('book.chapters.pageLabel', { from })
     : t('book.chapters.pagesLabel', { from, to });
+  const pages = single
+    ? t('book.chapters.page', { from })
+    : t('book.chapters.pages', { from, to });
+  const statusLabel = t(`book.chapters.status.${status}`);
   return {
     title,
-    pages: single
-      ? t('book.chapters.page', { from })
-      : t('book.chapters.pages', { from, to }),
-    label: [title, pagesLabel, t(`book.chapters.status.${status}`)].join(', '),
+    pages: audioReady ? t('book.chapters.audioReady', { pages }) : pages,
+    label: [
+      title,
+      pagesLabel,
+      statusLabel,
+      ...(audioReady ? [t('book.chapters.audioReadyLabel')] : []),
+    ].join(', '),
     look: LOOKS[status],
   };
 }

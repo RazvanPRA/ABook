@@ -136,6 +136,18 @@ describe('Settings › Stocare pe dispozitiv', () => {
     expect(app.tts.caps.at(-1)).toBe(2048 * MB);
   });
 
+  it('chooses the chapters a kept book needs before it is ready', async () => {
+    const app = fakeApp();
+    await show(app);
+    await fireEvent.press(
+      screen.getByRole('combobox', {
+        name: 'Capitole gata înainte de ascultare',
+      }),
+    );
+    await fireEvent.press(screen.getByRole('radio', { name: '3' }));
+    expect(selectSettings(app.store.getState()).readyChapters).toBe(3);
+  });
+
   it('offers no clean-up while there is no generated audio', async () => {
     const app = fakeApp();
     app.tts.storage = { ...VOICES, audioBytes: 0 };

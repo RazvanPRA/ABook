@@ -27,6 +27,7 @@ describe('wholeBookState', () => {
       type: 'working',
       percent: 33,
       working: true,
+      lowBattery: false,
     });
     expect(wholeBookState({ ...PROGRESS, working: false })).toMatchObject({
       working: false,

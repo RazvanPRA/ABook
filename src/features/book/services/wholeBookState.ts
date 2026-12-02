@@ -7,6 +7,8 @@ export type WholeBookState =
       readonly type: 'working';
       readonly percent: number;
       readonly working: boolean;
+      /** A kept book waits: low battery, not charging (M9). */
+      readonly lowBattery: boolean;
     }
   | { readonly type: 'done' }
   | { readonly type: 'full' };
@@ -28,5 +30,10 @@ export function wholeBookState(
     progress.total > 0
       ? Math.floor((progress.ready * 100) / progress.total)
       : 0;
-  return { type: 'working', percent, working: progress.working };
+  return {
+    type: 'working',
+    percent,
+    working: progress.working,
+    lowBattery: progress.lowBattery,
+  };
 }

@@ -7,6 +7,7 @@ export type { BookmarkPlace } from './state/bookmarkThunks';
 export { loadBookContent, resetProgress } from './state/contentThunks';
 export { deleteBook } from './state/deleteBook';
 export { createKeptAudioListeners } from './state/keptAudioListeners';
+export { cancelWholeBook } from './state/wholeBookThunks';
 export { bookDeletionReducer } from './state/deletionSlice';
 export type { BookDependencies, BookRootState } from './model/dependencies';
 export { chapterTitle } from './services/chapterTitle';

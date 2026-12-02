@@ -1,3 +1,4 @@
+import { cancelWholeBook } from '@/features/book';
 import { bookRemoved, bookUpserted } from '@/features/library';
 import { settingsChanged, settingsHydrated } from '@/features/settings';
 import type { PrepareProgress } from '@/services/tts';
@@ -87,14 +88,36 @@ describe('kept books (M9 step 5)', () => {
     expect(app.tts.wholeCancels).toBe(0);
   });
 
-  it('ignores the progress of other jobs', async () => {
+  it('ignores the progress of the play and of another voice', async () => {
     const app = await keptLibrary();
     await withVoice(app, KOKORO);
     app.tts.progress(whole(B, { whole: false, finished: true }));
-    app.tts.progress(whole(A, { finished: true }));
     app.tts.progress(whole(B, { voiceId: KOKORO_OTHER, finished: true }));
     await settle();
     expect(app.tts.prepares).toHaveLength(1);
+  });
+
+  it('gives the slot to a book prepared on demand, and takes it back after', async () => {
+    const app = await keptLibrary();
+    await withVoice(app, KOKORO);
+    app.tts.progress(whole(C, { ready: 1 }));
+    await settle();
+    expect(app.tts.prepares).toHaveLength(1);
+    app.tts.progress(whole(C, { ready: 12, finished: true }));
+    await settle();
+    expect(app.tts.prepares.at(-1)).toMatchObject({ bookId: B, keep: true });
+    expect(app.tts.prepares).toHaveLength(2);
+  });
+
+  it('takes the slot back when the book prepared on demand is stopped', async () => {
+    const app = await keptLibrary();
+    await withVoice(app, KOKORO);
+    app.tts.progress(whole(C, { ready: 1 }));
+    await settle();
+    await app.store.dispatch(cancelWholeBook());
+    await settle();
+    expect(app.tts.prepares.at(-1)).toMatchObject({ bookId: B, keep: true });
+    expect(app.tts.prepares).toHaveLength(2);
   });
 
   it('waits for a voice prepared ahead, and stops when another kind is chosen', async () => {
