@@ -185,6 +185,20 @@ describe('the neural voice (M6)', () => {
     );
   });
 
+  it('removes the stale files in files/tts/ once, before espeak-ng-data is copied (M8 step 7)', () => {
+    const neural = 'android/app/src/main/java/com/abook/tts/neural';
+    const stale = read(`${neural}/StaleTtsFiles.kt`);
+    expect(stale).toContain('private const val KEEP = "espeak-ng-data"');
+    expect(stale).toContain('.filter { it.name != KEEP }');
+    expect(stale).toContain('if (prefs.getBoolean(DONE, false)) return');
+    expect(read(`${neural}/EspeakData.kt`)).toMatch(
+      /fun folder\(context: Context\): File \{\s*StaleTtsFiles\.remove\(context\)/,
+    );
+    expect(
+      read('android/app/src/main/java/com/abook/MainApplication.kt'),
+    ).toContain('StaleTtsFiles.removeInBackground(this)');
+  });
+
   it('gives the generate callback a real invoke (a Kotlin 2 lambda aborts the JNI)', () => {
     const queue = read(
       'android/app/src/main/java/com/abook/tts/neural/SynthQueue.kt',
