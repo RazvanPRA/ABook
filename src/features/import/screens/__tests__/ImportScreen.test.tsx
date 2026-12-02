@@ -82,7 +82,7 @@ describe('ImportScreen before a file is picked', () => {
     expect(button('Adaugă în bibliotecă')).toBeEnabled();
   });
 
-  it('writes the audio option into the new book', async () => {
+  it('writes the audio option into the new book, whenever the import ends', async () => {
     const setup = createScreenStore({ pages: book(12) });
     setup.store.dispatch(
       settingsHydrated({ ...DEFAULT_SETTINGS, voiceId: KOKORO }),
@@ -95,14 +95,15 @@ describe('ImportScreen before a file is picked', () => {
       'valueChange',
       true,
     );
-    await waitFor(() =>
-      expect(setup.store.getState().import.phase).toEqual({ type: 'ready' }),
-    );
-    const { bookId } = setup.store.getState().import;
-    expect(bookId).not.toBeNull();
-    expect(await setup.repo.getMeta(bookId as BookId)).toMatchObject({
-      status: 'ready',
-      keepAudio: true,
+    // Before or after the import ends, as the user may: submitting saves the form
+    await fireEvent.press(button('Adaugă în bibliotecă'));
+    await waitFor(async () => {
+      const { bookId } = setup.store.getState().import;
+      expect(bookId).not.toBeNull();
+      expect(await setup.repo.getMeta(bookId as BookId)).toMatchObject({
+        status: 'ready',
+        keepAudio: true,
+      });
     });
   });
 

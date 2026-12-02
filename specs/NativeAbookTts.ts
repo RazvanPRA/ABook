@@ -141,8 +141,8 @@ export interface Spec extends TurboModule {
   cancelWholeBook(): void;
   /** Loads a neural voice's model now; nothing for a system voice. iOS: nothing. */
   warmUp(voiceId: string): void;
-  /** Removes everything prepared for a book, or with `exceptVoiceId`, its audio in every other voice. */
-  removePrepared(bookId: string, exceptVoiceId: string | null): Promise<void>;
+  /** Removes everything prepared for a book. */
+  removePrepared(bookId: string): Promise<void>;
   /** The books whose prepared audio is never removed to make room (M9). iOS: nothing. */
   setKeptBooks(bookIds: Array<string>): void;
   /**

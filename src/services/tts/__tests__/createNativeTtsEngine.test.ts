@@ -19,9 +19,7 @@ function setup() {
     prepare: jest.fn<void, Parameters<Spec['prepare']>>(),
     cancelWholeBook: jest.fn(),
     warmUp: jest.fn((_voiceId: string) => {}),
-    removePrepared: jest.fn(
-      async (_bookId: string, _exceptVoiceId: string | null) => {},
-    ),
+    removePrepared: jest.fn(async (_bookId: string) => {}),
     setKeptBooks: jest.fn((_bookIds: string[]) => {}),
     setPreparedCap: jest.fn((_bytes: number) => {}),
     keepPrepared: jest.fn((_bookIds: string[]) => {}),
@@ -319,12 +317,7 @@ describe('preparing to disk', () => {
   it('removes what was prepared for a book', async () => {
     const { native, engine } = setup();
     await engine.removePrepared('b1');
-    expect(native.removePrepared).toHaveBeenCalledWith('b1', null);
-    await engine.removePrepared('b1', PROGRESS.voiceId);
-    expect(native.removePrepared).toHaveBeenLastCalledWith(
-      'b1',
-      PROGRESS.voiceId,
-    );
+    expect(native.removePrepared).toHaveBeenCalledWith('b1');
   });
 
   it('sends the kept books, as a copy', () => {

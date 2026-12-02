@@ -70,9 +70,7 @@ describe('kept books (M9 step 5)', () => {
     });
     expect(app.tts.prepares[0]?.texts).toHaveLength(12);
     expect(app.tts.keptBooks.at(-1)).toEqual([B, A]);
-    expect(app.tts.otherVoicesRemoved).toEqual([
-      { bookId: B, keptVoiceId: KOKORO },
-    ]);
+    expect(app.tts.removed).toEqual([]);
   });
 
   it('goes on with the next book when one is over or full, then stops asking', async () => {
@@ -135,7 +133,7 @@ describe('kept books (M9 step 5)', () => {
     expect(app.tts.wholeCancels).toBe(1);
   });
 
-  it('prepares the book again for another Kokoro voice, dropping the old one', async () => {
+  it('prepares the book for another Kokoro voice and back, keeping both voices', async () => {
     const app = await keptLibrary();
     await withVoice(app, KOKORO);
     app.store.dispatch(settingsChanged({ voiceId: KOKORO_OTHER }));
@@ -144,10 +142,14 @@ describe('kept books (M9 step 5)', () => {
       bookId: B,
       voiceId: KOKORO_OTHER,
     });
-    expect(app.tts.otherVoicesRemoved.at(-1)).toEqual({
+    app.store.dispatch(settingsChanged({ voiceId: KOKORO }));
+    await settle();
+    expect(app.tts.prepares.at(-1)).toMatchObject({
       bookId: B,
-      keptVoiceId: KOKORO_OTHER,
+      voiceId: KOKORO,
     });
+    expect(app.tts.removed).toEqual([]);
+    expect(app.tts.allRemoved).toBe(0);
   });
 
   it('moves on when the book being prepared is removed or no longer kept', async () => {

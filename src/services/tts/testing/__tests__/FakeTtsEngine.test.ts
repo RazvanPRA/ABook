@@ -95,13 +95,8 @@ it('records preparations, tells progress and removals', async () => {
   expect(engine.removed).toEqual(['b1']);
 });
 
-it('records removals of other voices and the kept books', async () => {
+it('records the kept books', () => {
   const engine = new FakeTtsEngine();
-  await engine.removePrepared('b1', 'v');
-  expect(engine.removed).toEqual([]);
-  expect(engine.otherVoicesRemoved).toEqual([
-    { bookId: 'b1', keptVoiceId: 'v' },
-  ]);
   engine.setKeptBooks(['b1']);
   expect(engine.keptBooks).toEqual([['b1']]);
 });

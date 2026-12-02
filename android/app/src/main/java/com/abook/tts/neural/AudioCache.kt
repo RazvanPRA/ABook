@@ -69,18 +69,12 @@ class AudioCache(context: Context) {
     }
   }
 
-  /** Everything prepared for the book, in every voice but `except` (`model-speaker`, M9). */
+  /** Everything prepared for the book, in every voice. */
   @Synchronized
-  fun removeBook(bookId: String, except: String? = null) {
+  fun removeBook(bookId: String) {
     val book = File(root, safe(bookId))
-    if (except == null) {
-      lengths.keys.removeAll { it.parentFile == book }
-      book.deleteRecursively()
-    } else {
-      val gone = book.listFiles().orEmpty().filter { it.isDirectory && it.name != except }
-      lengths.keys.removeAll { it in gone }
-      gone.forEach { it.deleteRecursively() }
-    }
+    lengths.keys.removeAll { it.parentFile == book }
+    book.deleteRecursively()
     totalBytes = -1
   }
 

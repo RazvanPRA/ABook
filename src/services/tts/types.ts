@@ -131,8 +131,8 @@ export interface TtsEngine {
   cancelWholeBook(): void;
   /** Loads a neural voice's model now (a voice was just chosen); nothing for the others. */
   warmUp(voiceId: string): void;
-  /** Removes everything prepared for a book, or with `exceptVoiceId`, its audio in every other voice. */
-  removePrepared(bookId: string, exceptVoiceId?: string): Promise<void>;
+  /** Removes everything prepared for a book. */
+  removePrepared(bookId: string): Promise<void>;
   /** The books whose prepared audio is never removed to make room (M9). */
   setKeptBooks(bookIds: readonly string[]): void;
   /** The limit for every book's prepared audio, in bytes; a lower one frees the least recently played. */

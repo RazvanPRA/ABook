@@ -4,7 +4,6 @@ import {
   type TtsEngine,
 } from '@/services/tts';
 import type { BookId, BookMeta } from '@/shared/domain';
-import { logger } from '@/shared/utils';
 import { doneKey, keptBookIds, nextKeptBook } from '../services/keptBooks';
 
 /** What the queue reads and does; the store's listener gives it (M9 step 5). */
@@ -55,11 +54,8 @@ export class KeptAudioQueue {
     if (this.running?.bookId === next.id && this.running.voiceId === voiceId) {
       return;
     }
+    // Its audio in other voices stays, kept too (owner, 2026-12-02: trying a voice loses nothing)
     this.running = { bookId: next.id, voiceId };
-    // A book keeps one voice: its audio in the others goes (M9 decision 9)
-    this.host.ttsEngine
-      .removePrepared(next.id, voiceId)
-      .catch(error => logger.warn('keptAudio: removing old voices', error));
     this.host.start(next, voiceId);
   }
 

@@ -143,8 +143,7 @@ export function createNativeTtsEngine(
       );
       return () => subscription.remove();
     },
-    removePrepared: (bookId, exceptVoiceId) =>
-      native.removePrepared(bookId, exceptVoiceId ?? null),
+    removePrepared: bookId => native.removePrepared(bookId),
     setKeptBooks: bookIds => native.setKeptBooks([...bookIds]),
     setPreparedCap: bytes => native.setPreparedCap(bytes),
     keepPrepared: bookIds => native.keepPrepared([...bookIds]),

@@ -166,15 +166,11 @@ class NeuralEngine(
     handler.post { books.start(null, null) }
   }
 
-  /**
-   * Removes everything prepared for the book, or with `exceptVoiceId`, its audio in every other
-   * voice (a kept book prepared for a new voice, M9 decision 9); `done` once it is gone.
-   */
-  fun removePrepared(bookId: String, exceptVoiceId: String?, done: () -> Unit) {
-    val except = NeuralModel.parse(exceptVoiceId)
-    if (except == null) handler.post { if (books.isPreparing(bookId)) books.start(null, null) }
+  /** Removes everything prepared for the book; `done` once it is gone. */
+  fun removePrepared(bookId: String, done: () -> Unit) {
+    handler.post { if (books.isPreparing(bookId)) books.start(null, null) }
     queue.afterCurrent {
-      cache.removeBook(bookId, except?.let { (model, speaker) -> "${model.id}-${speaker.key}" })
+      cache.removeBook(bookId)
       done()
     }
   }

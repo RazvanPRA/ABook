@@ -96,8 +96,8 @@ class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec
 
   override fun warmUp(voiceId: String) = neural.warmUp(voiceId)
 
-  override fun removePrepared(bookId: String, exceptVoiceId: String?, promise: Promise) =
-      neural.removePrepared(bookId, exceptVoiceId) { promise.resolve(null) }
+  override fun removePrepared(bookId: String, promise: Promise) =
+      neural.removePrepared(bookId) { promise.resolve(null) }
 
   override fun setKeptBooks(bookIds: ReadableArray) =
       neural.setKeptBooks((0 until bookIds.size()).mapNotNull { bookIds.getString(it) })
