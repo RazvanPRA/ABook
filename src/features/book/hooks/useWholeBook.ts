@@ -10,6 +10,7 @@ import { watchWholeBook } from '../state/wholeBookThunks';
 import { useBookDispatch } from './useBookDispatch';
 import { useDiskProgress } from './useDiskProgress';
 import { useKokoroVoicesDone } from './useKokoroVoicesDone';
+import { useVoiceInProgress } from './useVoiceInProgress';
 
 /**
  * The whole book's audio, prepared automatically by the Kokoro voices for every fully imported
@@ -22,6 +23,7 @@ export function useWholeBook(book: BookMeta, toc: readonly Chapter[]) {
   const [progress, setProgress] = useState<PrepareProgress | null>(null);
   const disk = useDiskProgress(book, voiceId);
   const voicesDone = useKokoroVoicesDone(book);
+  const inProgress = useVoiceInProgress(book.id);
   const auto = book.status === 'ready';
   const shown = auto && preparedAhead(voiceId);
   useEffect(
@@ -49,6 +51,8 @@ export function useWholeBook(book: BookMeta, toc: readonly Chapter[]) {
     aheadMs: view.inRowMs,
     /** Kokoro voices holding the whole book (M9 step 6c); `null` until read. */
     voicesDone,
+    /** Another Kokoro voice being prepared now (the saved one has its own line); `null`: none. */
+    otherVoice: inProgress?.voiceId === voiceId ? null : inProgress,
   };
 }
 

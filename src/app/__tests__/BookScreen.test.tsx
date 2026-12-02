@@ -687,4 +687,31 @@ describe('the whole book, prepared automatically (M9 step 6d)', () => {
       await screen.findByText('Voci Kokoro gata: 3 din 4'),
     ).toBeOnTheScreen();
   });
+
+  it('says which other Kokoro voice is being prepared now (M9 step 6d)', async () => {
+    const [, bella] = KOKORO_VOICES;
+    if (bella === undefined) {
+      throw new Error('four Kokoro voices');
+    }
+    const all = await setup();
+    all.tts.voices = [...all.tts.voices, ...KOKORO_VOICES];
+    all.store.dispatch({
+      type: 'settings/settingsChanged',
+      payload: { voiceId: KOKORO },
+    });
+    await render(all.element());
+    await screen.findByText(/^Voci Kokoro gata/);
+    await act(async () => all.tts.progress(progress(3, { voiceId: bella.id })));
+    expect(
+      screen.getByText(`Acum se pregătește ${bella.name}: 50%`),
+    ).toBeOnTheScreen();
+    await act(async () =>
+      all.tts.progress(progress(3, { voiceId: bella.id, lowBattery: true })),
+    );
+    expect(screen.getByText(`${bella.name}: oprit la 50%`)).toBeOnTheScreen();
+    await act(async () =>
+      all.tts.progress(progress(6, { voiceId: bella.id, finished: true })),
+    );
+    expect(screen.queryByText(/Acum se pregătește|oprit la 50%$/)).toBeNull();
+  });
 });

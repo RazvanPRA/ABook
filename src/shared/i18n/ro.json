@@ -354,7 +354,10 @@
       "lowBattery": "Capitole gata: {{ready}}/{{total}} · bateria e sub 20%, continuă când pui telefonul la încărcat",
       "done": "Toată cartea e pregătită și păstrată.",
       "full": "Nu mai e loc pentru audio. Mărește limita din Setări sau șterge audio generat.",
-      "voices": "Voci Kokoro gata: {{done}} din {{total}}"
+      "voices": "Voci Kokoro gata: {{done}} din {{total}}",
+      "otherVoice": "Acum se pregătește {{name}}: {{percent}}%",
+      "otherVoicePaused": "{{name}}: oprit la {{percent}}%",
+      "otherVoiceName": "altă voce Kokoro"
     },
     "prepare": {
       "notice": {

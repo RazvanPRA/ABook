@@ -24,8 +24,28 @@ function autoLine(t: TFunction, audio: WholeBook): string {
   return t('book.auto.ready', { ready, total, time });
 }
 
-/** The line under the voice preparation's controls, in whichever state it is. */
-export function usePreparationLine(audio: WholeBook): string {
+/** The Kokoro voices holding the book, and the other one being prepared now (M9 step 6d). */
+function voicesLines(t: TFunction, audio: WholeBook): string[] {
+  const { voicesDone, otherVoice } = audio;
+  if (voicesDone === null || voicesDone.total === 0) {
+    return [];
+  }
+  const lines = [t('book.auto.voices', { ...voicesDone })];
+  if (otherVoice !== null) {
+    const name =
+      voicesDone.names[otherVoice.voiceId] ?? t('book.auto.otherVoiceName');
+    const key = otherVoice.working ? 'otherVoice' : 'otherVoicePaused';
+    lines.push(t(`book.auto.${key}`, { name, percent: otherVoice.percent }));
+  }
+  return lines;
+}
+
+/** The lines under the voice preparation's message, in whichever state it is. */
+export function usePreparationLine(audio: WholeBook) {
   const { t } = useTranslation();
-  return autoLine(t, audio);
+  return {
+    /** The saved Kokoro voice's progress; shown only when `audio.shown`. */
+    line: autoLine(t, audio),
+    voices: voicesLines(t, audio),
+  };
 }

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { BookMeta } from '@/shared/domain';
-import { readKokoroVoicesDone, watchWholeBook } from '../state/wholeBookThunks';
+import {
+  readKokoroVoicesDone,
+  watchWholeBook,
+  type VoicesDone,
+} from '../state/wholeBookThunks';
 import { useBookDispatch } from './useBookDispatch';
 
-export interface VoicesDone {
-  readonly done: number;
-  readonly total: number;
-}
+export type { VoicesDone };
 
 /**
  * How many Kokoro voices hold the book whole on disk (M9 step 6c): read when the screen opens,

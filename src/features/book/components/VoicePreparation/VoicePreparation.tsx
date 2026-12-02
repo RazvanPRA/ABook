@@ -16,11 +16,10 @@ interface VoicePreparationProps {
  */
 export function VoicePreparation({ audio }: VoicePreparationProps) {
   const { t } = useTranslation();
-  const line = usePreparationLine(audio);
+  const { line, voices } = usePreparationLine(audio);
   if (!audio.auto) {
     return null;
   }
-  const { voicesDone } = audio;
   return (
     <View style={styles.root} testID="book-voice-preparation">
       <ListRow
@@ -33,11 +32,11 @@ export function VoicePreparation({ audio }: VoicePreparationProps) {
           {line}
         </AppText>
       ) : null}
-      {voicesDone && voicesDone.total > 0 ? (
-        <AppText variant="caption" color="textMuted">
-          {t('book.auto.voices', { ...voicesDone })}
+      {voices.map(text => (
+        <AppText key={text} variant="caption" color="textMuted">
+          {text}
         </AppText>
-      ) : null}
+      ))}
     </View>
   );
 }

@@ -80,13 +80,27 @@ export const loadKokoroVoices =
     }));
   };
 
+/** How many Kokoro voices hold the whole book on disk, and the names of all of them. */
+export interface VoicesDone {
+  readonly done: number;
+  readonly total: number;
+  /** Each Kokoro voice's name, by id, when the engine listed it. */
+  readonly names: Readonly<Record<string, string>>;
+}
+
 /** How many Kokoro voices have the whole book on disk (M9 step 6c); `total` 0 without any. */
 export const readKokoroVoicesDone =
-  (id: BookId): BookThunk<{ done: number; total: number }> =>
+  (id: BookId): BookThunk<VoicesDone> =>
   async (dispatch, _getState, { ttsEngine }) => {
     const voices = await dispatch(loadKokoroVoices());
+    const names: Record<string, string> = {};
+    for (const { id: voiceId, name } of voices) {
+      if (name !== undefined) {
+        names[voiceId] = name;
+      }
+    }
     if (voices.length === 0) {
-      return { done: 0, total: 0 };
+      return { done: 0, total: 0, names };
     }
     const texts = await dispatch(bookSentences(id));
     const found = await Promise.all(
@@ -95,7 +109,7 @@ export const readKokoroVoicesDone =
       ),
     );
     const done = found.filter(progress => progress.finished).length;
-    return { done, total: voices.length };
+    return { done, total: voices.length, names };
   };
 
 /** Calls `listener` with each progress of the book's whole-book job; returns the unsubscribe. */
