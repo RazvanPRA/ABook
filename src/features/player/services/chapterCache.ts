@@ -1,4 +1,5 @@
 import type { ChapterChunk, ChapterIndex } from '@/shared/domain';
+import { perfLog } from '@/shared/utils';
 
 /** Chapters kept in memory (PROMPT §6). */
 export const CACHED_CHAPTERS = 3;
@@ -21,11 +22,15 @@ function createRecent(capacity: number) {
   return {
     peek: (chapter: ChapterIndex) => kept.get(chapter) ?? null,
     use: (chapter: ChapterIndex, chunk: ChapterChunk) => {
-      kept.delete(chapter);
+      const known = kept.delete(chapter);
       kept.set(chapter, chunk);
       const [oldest] = kept.keys();
       if (kept.size > capacity && oldest !== undefined) {
         kept.delete(oldest);
+      }
+      if (!known) {
+        // M8: PROMPT §6's limit, seen on the phone (off unless launched for measuring)
+        perfLog.mark('chapters', { inMemory: kept.size, chapter });
       }
     },
     clear: () => kept.clear(),

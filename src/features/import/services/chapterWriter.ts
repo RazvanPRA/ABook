@@ -8,6 +8,12 @@ import type { ChapterDraft } from './chapterAssembler';
 import { chapterText } from './chapterText';
 import { formPatch } from './formPatch';
 
+/**
+ * A chapter this long gets a JS task of its own: building its text (2–4 ms a page on a Pixel 8 Pro,
+ * dense index pages the most) plus the page message before it went over the 100 ms limit (M8 step 6).
+ */
+export const OWN_TASK_PAGES = 16;
+
 export interface ChapterWriter {
   /** Cleans, segments and saves a completed chapter, then the toc, then `processedPages` + form. */
   write(draft: ChapterDraft): Promise<void>;
@@ -36,6 +42,9 @@ export function createChapterWriter(
   const { bookRepository, dispatch } = context;
   const toc: Chapter[] = [...saved];
   const save = async (draft: ChapterDraft) => {
+    if (draft.pages.length >= OWN_TASK_PAGES) {
+      await context.yieldToJs();
+    }
     const chunk = chapterText(draft, bookHeaders);
     if (chunk.sentences.length === 0) {
       return;
