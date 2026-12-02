@@ -195,6 +195,13 @@ Steps, decisions and findings: `.claude/plans/M8-performance-accessibility-polis
 - Checks with TalkBack, contrast, enlarged font (VoiceOver in M9).
 - Comparison with the mockups, for all 6 screens and all states.
 - Licence notices (sherpa-onnx, Kokoro, espeak-ng) checked before any store release.
+
+**Before a store release** (step 11; the app is for personal use now, and its "Licențe" page lists what it ships):
+- **Piper lessac:** its dataset (Lessac Blizzard 2013) rules out voice synthesis products and services. Replace it with a Piper voice trained on a permissive dataset, or ship Kokoro only (Apache 2.0).
+- **espeak-ng (GPL-3),** used by both neural voices for pronunciation: a licence review (whether the app as a whole must be GPL-3, and whether to offer the source), or a pronunciation front end with a permissive licence.
+- **Transitive JS dependencies:** the page lists the direct dependencies of `package.json` with their licence texts, not their dependencies; a store build needs the full list (for example from the Metro bundle), and the native ones (Android libraries, onnxruntime inside sherpa-onnx) too.
+- **iOS (M9):** the same page, with the iOS native libraries.
+- **Packages without a licence file** (`@react-native-async-storage/async-storage` today): add the text of their declared licence.
 - Ticking the PROMPT *Definition of done* (final section).
 
 ## M9 – iOS  *(new; owner's decision, 2026-12-01; needs a Mac and an iPhone)*
@@ -216,7 +223,7 @@ Steps, decisions and findings: `.claude/plans/M8-performance-accessibility-polis
 | AsyncStorage limit on Android | **Solved in M0:** v3.1.1 uses Room/SQLite, without the 6 MB limit | we keep values under ~256 KB (the 2 MB `CursorWindow` read limit) |
 | A deep link that arrives **during** bootstrap is lost | **Solved in M4 (step 7):** `usePendingLink` hands it to the navigator, and `MainActivity.onNewIntent` keeps one that arrives before JS runs | — |
 | A button label shown twice loses its last word on Android (RN 0.88 text measuring) | **Found in M4** (emulator): `Button` adds a no-break space. Other one-line texts next to an icon may need the same | recheck after an RN upgrade |
-| 200 books scrolling, two interrupted imports, "Reia importul" and the failure reasons were not seen on a device (only Book-PDF is used there) | M8 | covered in Jest (M4) |
+| 200 books scrolling, two interrupted imports, "Reia importul" and the failure reasons were not seen on a device (only Book-PDF is used there) | M8 step 11 ✅ for the two interrupted imports (emulator and phone: both resume and finish) and for deleting (all the space comes back) | 200 books, "Reia importul" (a stalled import) and the failure reasons can't be produced with Book-PDF: covered in Jest (M4) |
 | `react-native-tts` | **Confirmed in M0:** doesn't compile with Gradle 9 (`jcenter()`), so it was removed | **M5: custom TurboModule** `AbookTts` (Android `TextToSpeech`, iOS `AVSpeechSynthesizer`) behind `TtsEngine` |
 | `AbookTts` on iOS written but never compiled | M9 (Mac and a device; owner, 2026-12-01) | — |
 | Playback with the screen locked (iOS) | M9 (Mac and a device) | `AVAudioSession` with the `playback` category in the TurboModule |

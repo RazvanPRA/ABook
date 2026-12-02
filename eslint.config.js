@@ -114,6 +114,7 @@ module.exports = [
       'vendor/',
       '**/__lint-fixtures__/**',
       'src/services/pdf/webview/generated/',
+      'src/features/settings/model/generated/',
     ],
   },
   ...withoutFlow,

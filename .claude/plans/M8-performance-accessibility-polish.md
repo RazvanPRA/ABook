@@ -297,6 +297,24 @@ Differences kept:
 - On the phone, with Book-PDF: two interrupted imports (kill during both, relaunch → both resume), "Reia importul" on a `failed` book, deleting a book frees all its space (PDF + keys + generated audio).
 - **Tests:** the page renders every notice; the generated module isn't stale.
 
+**Done** (2026-12-02).
+
+**The "Licențe" page.** Settings → "Despre" → "Licențe" (also `abook://licenses`) opens a screen with three sections: *Voci* (the voices' notices: sherpa-onnx, Kokoro, Piper lessac and its research-only dataset, espeak-ng GPL-3), *Fonturi* (Inter and Space Grotesk, OFL) and *Biblioteci* (every direct dependency with its version, licence and the licence text it ships). About 40 KB of text, so the cards are a `SectionList`.
+- One source: `assets/licenses/` (the old `android/…/assets/licenses/NOTICES.txt` became `voices.txt`; nothing native read it). `scripts/build-licenses.js` (`npm run licenses`, on postinstall and at the start of `check`) writes the gitignored module `src/features/settings/model/generated/licenses.ts`, with a hash of every input. A test fails when the module is stale.
+- Licence files are wrapped at ~72 columns, which breaks mid-sentence on a phone, so the script joins the lines of a paragraph. List items (`1.`, `(a)`, `-`), rules, and a change between capitals and ordinary text start a new line. Hanging indents under a list item join it. Kept indentation is capped at 2 spaces, so Apache's centred header doesn't drift.
+- Only `@react-native-async-storage/async-storage` ships no licence file: the card says "Pachetul nu include textul licenței."
+- Transitive JS dependencies aren't listed (see `PLAN.md`, store release).
+
+**Interrupted imports.**
+- *Emulator* (debug): a Microservices copy was killed mid-import. On relaunch it resumed, and a Clean Coder copy was started while it ran. Both were killed again, and on the second relaunch both finished (`ready`; Microservices with chapters through the index, pp. 503–521, and 522 pages).
+- *Phone* (Pixel 8 Pro, release, on battery): a Microservices copy was force-stopped right after extraction. On relaunch it resumed, and a Clean Coder copy was started during the resume and force-stopped 1.5 s later. After relaunch both were in the library as "Neînceput", with no import bar. Their full tables of contents were there (244 and 522 pages).
+
+**Deleting frees everything.**
+- *Emulator:* deleting both copies took the store from 263 to 213 keys (the copies had 26 and 24 keys, and 0 were left) and `books/` from 3 PDFs to 1. In Settings, PDFs went from 17.5 to 6.1 MB and text from 6.2 to 4.6 MB.
+- *Phone:* `run-as` doesn't work in release, so the check used the Settings line. Before the imports it read: PDFs 100 MB, text 17.5 MB, generated audio 36.4 MB, voice models 203.4 MB. After deleting both copies (the dialogs said 6.1 and 5.4 MB) it was the same, to the decimal. The copies had no generated audio; the native `keepPrepared` path for a book with audio was covered on the emulator in M7.
+
+**Not producible on a device.** "Reia importul" belongs to the stall banner of a `processing` book (the import stopped advancing in the foreground). "Reîncearcă" on a failed book is shown only for `failure: null`, which only data from before migration 003 can have. Book-PDF imports neither stall nor fail, so both stay covered by Jest (M4 screen tests, `useBootstrap`).
+
 #### 12. Closing
 - `modular-architecture` §10 checklist, summary of units by layer, PROMPT's *Definition of done* ticked (with where each item was seen), `PLAN.md` (M8 ✅, the closed risks, M9 iOS), `CLAUDE.md` ("Pitfalls found in M8").
 
@@ -322,8 +340,8 @@ The M3 stall ticker, `readStorageStats` / `readUsage` (batching), `validateEntri
 - [x] Battery / CPU / gaps for Piper, Kokoro and the system voice measured in short windows and extrapolated; release APK size recorded. *(step 7; Kokoro playing a prepared chapter not isolated)*
 - [x] `files/tts/` holds only `espeak-ng-data` after the first start. *(step 7)*
 - [ ] TalkBack, font 2.0× and contrast pass on every screen; the current sentence is announced only on request. *(steps 8–9)*
-- [ ] The 6 screens match the mockups in all their states (or the differences are agreed with the owner). *(step 10)*
-- [ ] The "Licențe" page exists; `PLAN.md` records what a store release would need. *(step 11)*
+- [x] The 6 screens match the mockups in all their states (or the differences are agreed with the owner). *(step 10; differences agreed 2026-12-02)*
+- [x] The "Licențe" page exists; `PLAN.md` records what a store release would need. *(step 11)*
 - [ ] PROMPT's *Definition of done* ticked; iOS moved to M9; `npm run check` green; one commit per step. *(step 12)*
 
 ## Verification (per step)

@@ -43,6 +43,18 @@ describe('RootNavigator', () => {
     expect(screen.getByRole('tab', { name: 'Bibliotecă' })).not.toBeSelected();
   });
 
+  it('opens the licences from Settings, and goes back (M8 step 11)', async () => {
+    const ref = await renderNavigator();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Setări' }));
+    await fireEvent.press(
+      await screen.findByRole('button', { name: /^Licențe/ }),
+    );
+    expect(await screen.findByTestId('screen-licenses')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Licențe' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Înapoi' }));
+    expect(ref.getCurrentRoute()?.name).toBe('Settings');
+  });
+
   it('opens the Book screen with its id', async () => {
     const ref = await renderNavigator();
     const id = BOOK_IDS[0] as BookId;
@@ -111,6 +123,10 @@ describe('linking', () => {
       name: 'Book',
       params: { id: 'abc' },
     });
+  });
+
+  it('maps licenses to the licences page', () => {
+    expect(route('licenses')).toMatchObject({ name: 'Licenses' });
   });
 
   it('maps dev/ui to the catalog in dev builds', () => {
