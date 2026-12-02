@@ -5,6 +5,7 @@ import {
   useBackupImport,
   type RestoreBackup,
 } from '../../hooks/useBackupImport';
+import { BackupStatus } from './BackupStatus';
 
 export interface BackupImportProps {
   /** Missing where there is no app session (a screen rendered alone): the button is off. */
@@ -25,6 +26,15 @@ export function BackupImport({ restore }: BackupImportProps) {
         disabled={!backup.available}
         loading={step.type === 'reading' || step.type === 'restoring'}
         onPress={backup.start}
+      />
+      <BackupStatus
+        text={
+          step.type === 'reading'
+            ? t('settings.backup.reading')
+            : step.type === 'restoring'
+              ? t('settings.backup.restoring')
+              : null
+        }
       />
       {step.type === 'failed' ? (
         <AppText variant="caption" color="danger" accessibilityRole="alert">

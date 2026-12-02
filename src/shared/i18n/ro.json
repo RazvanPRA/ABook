@@ -224,9 +224,10 @@
       "detail": "Biblioteca, textul cărților, progresul, semnele și setările, într-un fișier JSON. PDF-urile nu intră în backup.",
       "export": "Exportă backup",
       "shareTitle": "Backup ABook",
+      "exporting": "Se pregătește backup-ul…",
       "exportFailed": "Backup-ul nu a putut fi creat. Încearcă din nou.",
       "import": "Importă backup",
-      "reading": "Se verifică backup-ul",
+      "reading": "Se verifică backup-ul…",
       "books": {
         "one": "o carte",
         "few": "{{count}} cărți",
@@ -238,7 +239,7 @@
       "restoreNoPdf": "PDF-urile nu sunt în backup: cărțile restaurate se ascultă fără ele.",
       "restoreConfirm": "Restaurează",
       "cancel": "Renunță",
-      "restoring": "Se restaurează biblioteca",
+      "restoring": "Se restaurează biblioteca…",
       "failed": {
         "file": "Fișierul nu a putut fi citit.",
         "json": "Fișierul nu e un backup ABook.",

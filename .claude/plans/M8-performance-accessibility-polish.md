@@ -117,9 +117,35 @@ Findings:
 - Only if > 1.5 s: delay the post-boot work (`listVoices`, `storageInfo`, `keepPrepared`, `setPreparedCap`) until after the first frame, check that boot stays at a single `getMany` (PROMPT §8), lazy screens / modules not needed for the Library (the WebView page is already on demand).
 - **Tests:** the boot order (deferred work runs after hydration, not before); measured again.
 
+**Not needed** (2026-12-02): step 3 measured a cold start of 325 ms (p90 334 ms) to the first useful screen in release on the phone, well under 1.5 s. Nothing changed.
+
 #### 5. Backup without a frozen UI (M7 risk)
 - Export: structure and key checks only (`backupKey` + the parts manifest), with the full schemas kept for import. Import: `validateEntries` in batches with `await` between them. A progress line ("Se verifică backup-ul…") in `BackupSection` / `BackupImport`.
 - **Tests:** export prunes the same things as before (except invalid values, which import still refuses); validation in batches gives the same result as in one pass; an invalid backup still writes nothing (call log).
+
+**Done** (2026-12-02). Pixel 8 Pro, release, `AbookPerf` markers, 10-book library (export, 8.9 MB) and the M7 test backup (9 books, 5.7 MB, pushed to `Download` and deleted after; the restore was cancelled at the dialog each time):
+
+| | Before | After | Target |
+| --- | --- | --- | --- |
+| Export: longest JS stall | 3,734 ms (one block) | 103 ms | no frozen UI |
+| Export: tap → share sheet | 4.27 s | ~3.3 s (read 373 ms, check 265 ms, build + write the rest), UI live | progress if > 1 s ✅ |
+| Import read: longest JS stall | 773 ms | none over 100 ms | no frozen UI ✅ |
+| Import read: pick → dialog | ~1.6 s | ~1.6 s (load 832 ms, check 231 ms) | progress if > 1 s ✅ |
+
+Findings:
+- **The plan's design changed: the value checks stay on export, in slices.** `createTimeSlicer` (`shared/utils`) pauses with `setTimeout(0)` after each unit once ~50 ms of work went by. `validateEntries` is split: `isValidEntry` (`entryValue.ts`, JSON + schema per entry, the costly part, sliced) and `checkStructure` (order, metas, orphans, parts; cheap, one pass). `pruneEntries` drops the invalid values first, in slices, then runs the structure rounds. So an export still always restores, and nothing goes through that import would refuse (the plan's Risk 3 doesn't arise). `checkBackup` and `pruneEntries` are async.
+- **The check wasn't the whole freeze.** With the slicing alone, export still blocked for 2,158 ms. That was `JSON.stringify` of 8.9 MB plus RNFS `writeFile(…, 'utf8')`, which encodes in JS with the `buffer` package. Reading had the same problem: `readFile` blocked 626 ms for 5.7 MB. Fixes:
+  - `backupText` builds the same JSON one entry at a time, with slices (a test checks it's identical to `JSON.stringify`).
+  - The RNFS `FileStore` moves text in 256 K pieces (`storage/reactNativeFsText.ts`, `textChunks.ts`): `writeFile` + `appendFile` without splitting a surrogate pair; `read(…, 'utf8')` windows that end on a whole UTF-8 character (`incompleteTail` on the window's last 3 bytes). Each piece is a native call, so the JS thread runs between pieces.
+  - `FileStore.readText` now takes a path only (its one caller reads the cache copy).
+- **The import's `JSON.parse` of the whole file stays one block.** It's inside the 231 ms check and stayed under the stall limit here.
+- **Progress:** `BackupStatus` shows "Se pregătește backup-ul…", "Se verifică backup-ul…" and "Se restaurează biblioteca…" under the buttons (polite live region). The last two texts existed in `ro.json` since M7 but were never shown.
+- **Timing markers:** `AbookPerf backupExport entries=… bytes=… readMs=… checkMs=… ms=…` and `backupRead bytes=… loadMs=… checkMs=… ok=…` (`createLocalBackupRepository(stores, timing)`; the timing's clock and pause are injectable for tests).
+- **On the phone:**
+  - **An incoming call took the screen during a scripted export, and the script's swipes may have answered it.** Every input now checks first that ABook (or the picker it opened) is in front: `requireForeground` in `scripts/perf` (`scroll`, warm `startup`), and the same guard in the scratch scripts. Back is sent to the share sheet only when the sheet itself is in front.
+  - The confirmation dialog's "Renunță" has two nodes (backdrop and button). Tap the button's text node, at y 1425, and only once the dialog's buttons are on screen.
+  - The owner's backup "saved to Downloads" never reached `/sdcard` (probably Drive), so the M7 test backup was used.
+- **Tests:** the slicer (budget, pause, default yield); export pruning identical to the one-key-per-round algorithm before M8 for 8 kinds of damage; the sliced import verdict equal to one pass; real pauses on export and import; a bad backup checked in slices writes nothing (call log); the timing markers; `backupText` equal to `JSON.stringify`; the status lines (export, check, restore) and the live region; `textCut` / `incompleteTail`; the FileStore contract run again with 4-unit pieces (2-, 3- and 4-byte characters across cuts); the perf scripts' foreground guard.
 
 #### 6. Import, scroll and memory
 - Fixes only for what step 3 found: stalls > 100 ms (cleanup / segmentation in smaller batches), janky frames in the library or the player (memoization, `getItemType`, stable callbacks), memory (≤ 3 chapters, checked with a counter in the cache).

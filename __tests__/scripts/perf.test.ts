@@ -3,6 +3,7 @@
  */
 /// <reference types="node" />
 import { parseArgs } from '../../scripts/perf';
+import { isAppInFront } from '../../scripts/perf/adb';
 import { summarizeWindow } from '../../scripts/perf/battery';
 import {
   cpuPercent,
@@ -293,5 +294,24 @@ describe('perf arguments', () => {
 
   it('refuses an unknown option', () => {
     expect(() => parseArgs(['startup', '--fast'])).toThrow('--fast');
+  });
+});
+
+describe('the foreground guard', () => {
+  it('lets input through only while the app is in front', () => {
+    expect(
+      isAppInFront(
+        '  mCurrentFocus=Window{b52cc77 u0 com.abook/com.abook.MainActivity}',
+      ),
+    ).toBe(true);
+    expect(
+      isAppInFront(
+        '  mCurrentFocus=Window{99e4ee2 u0 com.google.android.dialer/com.android.dialer.incall.activity.ui.InCallActivity}',
+      ),
+    ).toBe(false);
+    expect(
+      isAppInFront('  mCurrentFocus=Window{1 u0 com.abook.other/.Main}'),
+    ).toBe(false);
+    expect(isAppInFront('')).toBe(false);
   });
 });

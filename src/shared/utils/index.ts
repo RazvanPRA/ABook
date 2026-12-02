@@ -12,6 +12,13 @@ export { logger } from './logger';
 export { createPerfLog, formatPerfLine, PERF_TAG, perfLog } from './perfLog';
 export type { PerfDetails, PerfLog } from './perfLog';
 export { createStallMeter } from './stallMeter';
+export {
+  createTimeSlicer,
+  noSlice,
+  SLICE_BUDGET_MS,
+  yieldToEventLoop,
+} from './timeSlicer';
+export type { Pause, TimeSlice, TimeSlicerOptions } from './timeSlicer';
 export type { StallMeter } from './stallMeter';
 export { romanianPlural } from './romanianPlural';
 export type { RomanianPlural } from './romanianPlural';

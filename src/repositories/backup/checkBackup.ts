@@ -1,4 +1,5 @@
 import { backupSchema, type BookId } from '@/shared/domain';
+import { noSlice, type TimeSlice } from '@/shared/utils';
 import { MIGRATIONS, type Entries, type Migration } from '@/storage';
 import { validateEntries } from './validateEntries';
 
@@ -39,14 +40,20 @@ export const migrateBackup = (
       ...entries,
     });
 
+export interface CheckOptions {
+  readonly migrations?: readonly Migration[];
+  /** Slices the entry checks (M8 step 5); none by default. */
+  readonly slice?: TimeSlice;
+}
+
 /**
  * Reads a backup file's text and checks all of it, writing nothing (M7 decision 2): JSON, the
  * envelope, a version this app knows, then every entry after migrating it to the current schema.
  */
-export function checkBackup(
+export async function checkBackup(
   text: string,
-  migrations: readonly Migration[] = MIGRATIONS,
-): BackupCheck {
+  { migrations = MIGRATIONS, slice = noSlice }: CheckOptions = {},
+): Promise<BackupCheck> {
   const json = parseJson(text);
   if (json === undefined) {
     return { ok: false, reason: 'json' };
@@ -64,7 +71,7 @@ export function checkBackup(
     schemaVersion,
     migrations,
   );
-  const check = validateEntries(entries);
+  const check = await validateEntries(entries, slice);
   return check.ok
     ? { ok: true, entries, summary: { bookIds: check.order, exportedAt } }
     : { ok: false, reason: 'entry', key: check.key };
