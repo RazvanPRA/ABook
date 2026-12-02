@@ -221,6 +221,34 @@ Findings:
 - **The current sentence announced only on request** (PROMPT §8): no live region on the player text; an accessibility action (e.g. "Citește fraza curentă" → `AccessibilityInfo.announceForAccessibility`) on the player header, if it doesn't exist.
 - **Result:** a list of findings per screen in this plan.
 
+**Done** (2026-12-02). Debug build on the emulator (density 480, 3 px per dp), Book-PDF books only. Tool: `npm run a11y -- --label <screen> [--serial X]` (`scripts/a11y-audit.js`, rules in `scripts/a11y/audit.js`, tested in `__tests__/scripts/a11yAudit.test.ts`): a control (clickable, checkable, or a control class) with nothing to read, a target under PROMPT's 44 (`small-target`) or under Android's 48 dp (`under-48`), a toggle that isn't checkable. It skips controls cut by a scroll view's edge and the system's nodes. `hitSlop` doesn't show in a dump, so every small target was checked against the code. Results in `android/build/a11y/`.
+
+Screens audited: Library (books, "Terminate" empty, search without results, with the mini player), Book (started, not started, ⋯ menu, delete confirmation), Player (playing, paused; speed, voice, sleep and text-size sheets), Settings (all sections, including a PDF row), Import (start, duplicate notice, running, ready). Font scale 2.0 screenshotted on Library, Book, Player and Settings.
+
+What passes:
+- **Labels:** no control without a label on any screen. Icon buttons, the cover, the storage bar ("Stocare: fișiere PDF …, text …, audio generat …, modele de voce …"), the TOC rows ("preface, paginile 19–21, ascultat"), import steps ("Extragere text, în curs, pagina 0 din 244") and the selects ("Motor, Kokoro · pregătit dinainte") read in full.
+- **States:** tabs have `selected`; filters and text sizes are checkable radio buttons; switches are checkable; the option sheets mark the current option `selected`. No `no-state` finding.
+- **PROMPT's 44 pt target:** met everywhere. The only targets under 44 are the chips (32 dp) and switches (28 dp), which `hitSlop` brings to 44, and the player's sentences (inline text, exempt).
+- **Modals:** the ⋯ menu and the confirmations hide the screen behind them from TalkBack.
+- **No live region on the player text** (PROMPT §8); notices, "no results", backup status and the snackbar are polite live regions.
+- **Contrast:** every text color reaches 4.5:1 on `bg`, `surface`, `surfaceRaised` and `tabBar` (lowest: `textRead` on `surfaceRaised`, 4.53); `text` on `highlight` 10.1. Controls reach 3:1 with `accent` (≥ 7.7) and the off switch's thumb (`textMuted` on `border`, 5.4). The contrast test covers these pairs now (54 cases).
+- **Font scale 2.0:** headers capped, long titles end in "…", nothing clipped or overlapping on the four screens.
+
+Findings for step 9, most important first:
+1. **The current sentence can't be asked for** (PROMPT §8: announced only on request). The paragraphs have "read from here" and "bookmark" actions, nothing announces the current sentence. Add an accessibility action on the player header that calls `announceForAccessibility` with it.
+2. **The end of an import isn't announced.** The steps change to "gata" silently; a TalkBack user doesn't learn the book is ready. Announce it (live region or `announceForAccessibility`) once.
+3. **Changing the system text size restarts the app's UI.** `fontScale` is missing from `MainActivity`'s `configChanges`, so the activity is recreated, React starts a new root and the user lands on the Library (seen three times in logcat). Add it, and check the text rescales live.
+4. **Buttons don't grow at 2.0×.** `Button` has `minHeight` 44 and no vertical padding, so at 2.0× the label fills the secondary, ghost and danger buttons edge to edge ("Pregătește toată cartea", "Exportă backup", "Importă backup", "Șterge audio generat"). Add vertical padding.
+5. **The sheet backdrop is a second cancel button.** Each `SheetModal` backdrop is a full-screen button labelled with the cancel text ("Renunță", "Închide"), so TalkBack lists the cancel twice, the first covering the screen. Hide the backdrop from accessibility (Back and the real button remain).
+6. **The page slider reads "Pagina, Pagina 2".** Label "Pagina", value "2 din 244".
+7. **To check with TalkBack on the phone:** the dump shows some sentences as separate clickable nodes (React Native's clickable spans) although the paragraph is meant to be one text with actions.
+8. **Owner's decision: 44 or 48 dp.** PROMPT asks 44 pt and the code uses `size.touchTarget = 44`; Android's guideline is 48 dp. Under 48: the icon buttons (back, settings, ⋯, bookmark, the four seek buttons, mini-player play), buttons, text fields, sliders, option rows and TOC rows (44–46 dp). Raising `touchTarget` to 48 changes the layout of every screen (step 10 compares with the mockups).
+9. **Minor:** the slider's empty track and the text field outline use `border` (1.3–1.5:1); WCAG 1.4.11 asks 3:1 only when the outline is what identifies the control, and both have a thumb / label. The header's settings button and the Settings tab are both "Setări". At 2.0× the icons of the "Voce" and "Somn" tiles touch their top edge.
+
+Not verified here: the empty library (it would mean deleting every book), scanned / protected / corrupt PDFs (Jest only, decision 7), real TalkBack gestures (step 9, on the phone), 1.3× separately (the change reloads the UI, finding 3; 2.0× is clean).
+
+**Pitfall (automation):** a sheet's backdrop shares the cancel button's label, so tapping by label must pick the smallest matching node. Tapping the first match hit the screen's center, which was the "Șterge" button: one emulator test copy of *Microservices Patterns* was deleted (like the restore dialog in step 5).
+
 #### 9. Accessibility fixes
 - The findings from step 8, each with a test (role / state / label / `maxFontSizeMultiplier`).
 - A short TalkBack check on the phone (1–4 min): Library → book → play → pause, by gestures.

@@ -54,7 +54,8 @@ describe('palette contrast (PROMPT §8: text ≥ 4.5:1)', () => {
     'accent',
     'info',
   ] as const;
-  const backgrounds = ['bg', 'surface', 'tabBar'] as const;
+  // surfaceRaised: cards, sheets, the snackbar and the mini player (M8 step 8)
+  const backgrounds = ['bg', 'surface', 'surfaceRaised', 'tabBar'] as const;
 
   const pairs = foregrounds.flatMap(fg => backgrounds.map(bg => [fg, bg]));
 
@@ -77,5 +78,27 @@ describe('palette contrast (PROMPT §8: text ≥ 4.5:1)', () => {
         ? (color.cover[Number(name.slice(5))] ?? '')
         : color[name as keyof Omit<typeof color, 'cover'>];
     expect(contrastRatio(lookup(fg), lookup(bg))).toBeGreaterThanOrEqual(AA);
+  });
+});
+
+describe('controls contrast (WCAG 1.4.11: ≥ 3:1, M8 step 8)', () => {
+  const UI = 3;
+
+  // The slider's fill and thumb, the switch on, the selected chip, a focused field's border
+  it.each(['bg', 'surface', 'surfaceRaised', 'tabBar'] as const)(
+    'accent on %s',
+    bg => {
+      expect(contrastRatio(color.accent, color[bg])).toBeGreaterThanOrEqual(UI);
+    },
+  );
+
+  // An off switch shows by its thumb: textMuted on its border-colored track, on a card
+  it.each([
+    ['textMuted', 'border'],
+    ['textMuted', 'surface'],
+    ['onAccent', 'accent'],
+    ['danger', 'surface'],
+  ] as const)('%s on %s', (fg, bg) => {
+    expect(contrastRatio(color[fg], color[bg])).toBeGreaterThanOrEqual(UI);
   });
 });
