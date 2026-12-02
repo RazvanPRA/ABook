@@ -5,6 +5,7 @@ import {
 } from '@react-navigation/native-stack';
 import { BookScreen } from '@/features/book';
 import { ImportScreen } from '@/features/import';
+import { LicensesScreen } from '@/features/settings';
 import { bookIdSchema } from '@/shared/domain';
 import { PdfDebugScreen } from '../dev/pdf/PdfDebugScreen';
 import { StorageDebugScreen } from '../dev/storage/StorageDebugScreen';
@@ -48,6 +49,12 @@ function ImportRoute({
   return <ImportScreen onClose={navigation.goBack} />;
 }
 
+function LicensesRoute({
+  navigation,
+}: NativeStackScreenProps<RootStackParamList, 'Licenses'>) {
+  return <LicensesScreen onBack={navigation.goBack} />;
+}
+
 export function RootNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -58,6 +65,7 @@ export function RootNavigator() {
         options={{ presentation: 'modal' }}
       />
       <Stack.Screen name="Book" component={BookRoute} />
+      <Stack.Screen name="Licenses" component={LicensesRoute} />
       {__DEV__ ? (
         <>
           <Stack.Screen name="DevUi" component={UiCatalogScreen} />

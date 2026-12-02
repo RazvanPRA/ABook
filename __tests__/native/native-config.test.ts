@@ -122,7 +122,8 @@ describe('the neural voice (M6)', () => {
   });
 
   it('ships the licence notices of the voices, and keeps the models out of git', () => {
-    const notices = read('android/app/src/main/assets/licenses/NOTICES.txt');
+    // Shown on the "Licențe" page (M8 step 11), generated from assets/licenses/
+    const notices = read('assets/licenses/voices.txt');
     for (const name of [
       'sherpa-onnx',
       'ONNX Runtime',

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { color, space } from '@/shared/theme';
 import { ScreenHeader } from '@/shared/ui';
+import { AboutSection } from '../components/AboutSection';
 import { BackupSection } from '../components/BackupSection';
 import { ReadingSection } from '../components/ReadingSection';
 import { StorageSection } from '../components/StorageSection';
@@ -14,12 +15,15 @@ export interface SettingsScreenProps {
   visit?: number;
   /** Writes a checked backup over the library and starts the app again (`app/`). */
   onRestoreBackup?: RestoreBackup;
+  /** Opens the "Licențe" page; the section is hidden without it (the screen rendered alone). */
+  onOpenLicenses?: () => void;
 }
 
-/** Settings (05-setari.png): voice, reading, storage and backup. */
+/** Settings (05-setari.png): voice, reading, storage, backup and the licences. */
 export function SettingsScreen({
   visit = 0,
   onRestoreBackup,
+  onOpenLicenses,
 }: SettingsScreenProps) {
   const { t } = useTranslation();
   return (
@@ -30,6 +34,9 @@ export function SettingsScreen({
         <ReadingSection />
         <StorageSection visit={visit} />
         <BackupSection restore={onRestoreBackup} />
+        {onOpenLicenses ? (
+          <AboutSection onOpenLicenses={onOpenLicenses} />
+        ) : null}
       </ScrollView>
     </View>
   );

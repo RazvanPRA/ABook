@@ -250,6 +250,24 @@
         "newer": "Backup-ul e dintr-o versiune mai nouă a aplicației. Actualizează aplicația și încearcă din nou.",
         "entry": "Backup-ul e deteriorat, așa că nu s-a schimbat nimic."
       }
+    },
+    "about": {
+      "title": "Despre",
+      "licenses": "Licențe",
+      "licensesDetail": "Vocile, fonturile și bibliotecile din aplicație"
+    },
+    "licenses": {
+      "title": "Licențe",
+      "intro": "Componentele open source din aplicație și licențele lor. Textele licențelor sunt în engleză, așa cum le-au scris autorii.",
+      "back": "Înapoi",
+      "voicesSection": "Voci",
+      "fontsSection": "Fonturi",
+      "librariesSection": "Biblioteci",
+      "voices": "Vocile de pe telefon",
+      "inter": "Inter",
+      "spaceGrotesk": "Space Grotesk",
+      "library": "{{name}} {{version}} · {{license}}",
+      "noText": "Pachetul nu include textul licenței."
     }
   },
   "import": {

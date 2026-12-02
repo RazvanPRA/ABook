@@ -11,6 +11,8 @@ export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabsParamList> | undefined;
   Import: undefined;
   Book: { id: BookId };
+  /** The "Licențe" page, opened from Settings. */
+  Licenses: undefined;
   /** Visual catalog of the shared/ui primitives; registered only in __DEV__ builds. */
   DevUi: undefined;
   /** Storage inspector (seed, delete, stats); registered only in __DEV__ builds. */
