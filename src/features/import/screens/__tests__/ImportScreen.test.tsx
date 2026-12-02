@@ -2,6 +2,8 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { BOOK_IDS } from '@/shared/domain/__fixtures__/books';
 import type { BookId } from '@/shared/domain';
 import { libraryHydrated } from '@/features/library';
+import { settingsHydrated } from '@/features/settings';
+import { DEFAULT_SETTINGS } from '@/shared/domain';
 import { makeMeta } from '@/shared/domain/__fixtures__/books';
 import { logger } from '@/shared/utils';
 import { PICKED, book } from '../../__fixtures__/importSetup';
@@ -27,6 +29,7 @@ const [BOOK, OTHER] = BOOK_IDS as [BookId, BookId];
 const STORED = { path: '/files/books/x.pdf', sizeBytes: 10, fingerprint: 'f' };
 
 const button = (name: string) => screen.getByRole('button', { name });
+const KOKORO = 'neural:kokoro:af_heart';
 
 /** A store already at page 186 of 412, as in the mockup. */
 function extracting() {
@@ -79,6 +82,30 @@ describe('ImportScreen before a file is picked', () => {
     expect(button('Adaugă în bibliotecă')).toBeEnabled();
   });
 
+  it('writes the audio option into the new book', async () => {
+    const setup = createScreenStore({ pages: book(12) });
+    setup.store.dispatch(
+      settingsHydrated({ ...DEFAULT_SETTINGS, voiceId: KOKORO }),
+    );
+    setup.picker.next(PICKED);
+    await renderImportScreen(setup);
+    await fireEvent.press(button('Alege PDF'));
+    await fireEvent(
+      screen.getByRole('switch', { name: 'Pregătește audio imediat' }),
+      'valueChange',
+      true,
+    );
+    await waitFor(() =>
+      expect(setup.store.getState().import.phase).toEqual({ type: 'ready' }),
+    );
+    const { bookId } = setup.store.getState().import;
+    expect(bookId).not.toBeNull();
+    expect(await setup.repo.getMeta(bookId as BookId)).toMatchObject({
+      status: 'ready',
+      keepAudio: true,
+    });
+  });
+
   it('stays as it is when the picker is closed', async () => {
     const setup = createScreenStore();
     setup.picker.next(null);
@@ -117,6 +144,24 @@ describe('ImportScreen while importing', () => {
       form: { author: 'L. Rebreanu' },
       phase: { type: 'extracting' },
     });
+  });
+
+  it('offers to prepare the audio at once only with a Kokoro voice', async () => {
+    const setup = extracting();
+    await renderImportScreen(setup);
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.getByText(/alege o voce Kokoro în Setări/)).toBeOnTheScreen();
+    await act(async () => {
+      setup.store.dispatch(
+        settingsHydrated({ ...DEFAULT_SETTINGS, voiceId: KOKORO }),
+      );
+    });
+    const option = screen.getByRole('switch', {
+      name: 'Pregătește audio imediat',
+    });
+    expect(option.props.accessibilityState).toMatchObject({ checked: false });
+    await fireEvent(option, 'valueChange', true);
+    expect(setup.store.getState().import.form.keepAudio).toBe(true);
   });
 
   it('offers no voice language: books are read in English', async () => {
@@ -201,7 +246,7 @@ describe('ImportScreen when the import stopped', () => {
   it('a resumed import can be submitted, and its failure says the chapters are kept', async () => {
     const setup = createScreenStore();
     const { dispatch } = setup.store;
-    const form = { title: 'Ion', author: '' };
+    const form = { title: 'Ion', author: '', keepAudio: false };
     dispatch(
       importResumed({
         bookId: BOOK,

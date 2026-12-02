@@ -57,6 +57,8 @@ export type ImportPhaseType = ImportPhase['type'];
 export interface ImportForm {
   readonly title: string;
   readonly author: string;
+  /** "Pregătește audio imediat" (M9): Kokoro turns the book into audio as soon as it is imported. */
+  readonly keepAudio: boolean;
 }
 
 export type ImportFormField = 'title' | 'author';

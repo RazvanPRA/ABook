@@ -99,7 +99,7 @@ async function createProcessingBook(
   context: ImportContext,
   { bookId, stored }: ImportTarget,
 ): Promise<void> {
-  const { title } = context.getForm();
+  const { title, keepAudio } = context.getForm();
   const meta: BookMeta = {
     id: bookId,
     title,
@@ -116,7 +116,7 @@ async function createProcessingBook(
     coverColor: pickCoverColor(bookId),
     fingerprint: stored.fingerprint,
     failure: null,
-    keepAudio: false,
+    keepAudio,
   };
   await context.bookRepository.createBook(meta);
   context.dispatch(bookUpserted(meta));

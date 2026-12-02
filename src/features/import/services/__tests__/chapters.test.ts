@@ -86,13 +86,17 @@ describe('createChapterAssembler', () => {
 });
 
 describe('formPatch', () => {
-  it('trims the fields and leaves out an empty title', () => {
-    expect(formPatch({ title: ' Ion ', author: ' L. R. ' })).toEqual({
+  it('trims the fields, leaves out an empty title and carries the audio option', () => {
+    expect(
+      formPatch({ title: ' Ion ', author: ' L. R. ', keepAudio: true }),
+    ).toEqual({
       title: 'Ion',
       author: 'L. R.',
+      keepAudio: true,
     });
-    expect(formPatch({ title: '  ', author: '' })).toEqual({
+    expect(formPatch({ title: '  ', author: '', keepAudio: false })).toEqual({
       author: '',
+      keepAudio: false,
     });
   });
 });

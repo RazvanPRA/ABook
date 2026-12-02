@@ -9,6 +9,7 @@ import {
   extractionFinished,
   fileCopied,
   formChanged,
+  keepAudioChanged,
   importCancelled,
   importFailed,
   importFinished,
@@ -58,6 +59,7 @@ const toSaving: readonly Action[] = [
 const RESUMED_FORM = {
   title: 'Ion',
   author: 'Liviu Rebreanu',
+  keepAudio: true,
 };
 const resumed = importResumed({
   bookId: OTHER,
@@ -79,6 +81,7 @@ describe('importSlice happy path', () => {
     expect(initialImportState.form).toEqual({
       title: '',
       author: '',
+      keepAudio: false,
     });
   });
 
@@ -159,6 +162,7 @@ describe('importSlice form', () => {
     expect(run(...toExtracting).form).toEqual({
       title: 'Ion',
       author: 'Liviu Rebreanu',
+      keepAudio: false,
     });
   });
 
@@ -190,6 +194,15 @@ describe('importSlice form', () => {
     expect(
       run(...toSaving, importFinished(), importSubmitted()).submitted,
     ).toBe(true);
+  });
+
+  it('keeps the audio option through the metadata prefill', () => {
+    expect(
+      run(started, keepAudioChanged(true), ...toExtracting.slice(1)).form,
+    ).toMatchObject({
+      title: 'Ion',
+      keepAudio: true,
+    });
   });
 
   it('refuses to submit without a title', () => {

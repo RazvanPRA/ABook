@@ -306,6 +306,9 @@
       "author": "Autor",
       "authorPlaceholder": "Necunoscut",
       "titleRequired": "Cartea are nevoie de un titlu.",
+      "keepAudio": "Pregătește audio imediat",
+      "keepAudioDetail": "Vocea Kokoro transformă cartea în audio, capitol cu capitol, și îl păstrează. Merge și pe baterie (peste 20%); o carte mare durează ore și ocupă sute de MB.",
+      "keepAudioUnavailable": "Pentru audio pregătit imediat, alege o voce Kokoro în Setări.",
       "close": "Închide"
     },
     "submit": "Adaugă în bibliotecă",
