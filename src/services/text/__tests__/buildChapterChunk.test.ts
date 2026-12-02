@@ -87,6 +87,53 @@ describe('buildChapterChunk', () => {
     expect(new Set(chunk.sentencePages.slice(0, -1))).toEqual(new Set([5]));
   });
 
+  it('drops bullets so each list item is a sentence of its own', () => {
+    const square = charFromCode(0x25a0);
+    const chunk = buildChapterChunk([
+      page(
+        2,
+        line('Professionals do three things:'),
+        line(`${square} They say no.`),
+        line(`${square} They say yes.`),
+        line(charFromCode(0x2022)),
+        line(`${charFromCode(0xf0b7)} They practice.`),
+      ),
+    ]);
+    expect(chunk).toEqual({
+      sentences: [
+        'Professionals do three things: They say no.',
+        'They say yes.',
+        'They practice.',
+      ],
+      sentencePages: [2, 2, 2],
+    });
+  });
+
+  it('drops parts with nothing to read, keeping the pages in step', () => {
+    const chunk = buildChapterChunk([
+      page(4, line('The end of a scene.')),
+      page(5, line('* * *', 0.2, TALL), line('A new scene begins.')),
+    ]);
+    expect(chunk).toEqual({
+      sentences: ['The end of a scene.', 'A new scene begins.'],
+      sentencePages: [4, 5],
+    });
+  });
+
+  it('keeps a title whose only content was a symbol out of the body', () => {
+    const chunk = buildChapterChunk([
+      page(
+        1,
+        line('Ion iubea pământul'),
+        line(charFromCode(0x25c6), 0.3, TALL),
+        line('mai mult decât orice'),
+      ),
+    ]);
+    expect(chunk.sentences).toEqual([
+      'Ion iubea pământul mai mult decât orice',
+    ]);
+  });
+
   it('produces a chunk the storage schema accepts', () => {
     const chunk = buildChapterChunk([
       page(1, line('Una. Două.'), line('Trei!')),

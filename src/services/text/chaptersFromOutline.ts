@@ -1,5 +1,5 @@
 import { type ChapterRange, rangesFromStarts } from './chapterRanges';
-import { normalizeWhitespace } from './normalizeWhitespace';
+import { cleanText } from './cleanText';
 
 /** An entry of the PDF outline (bookmarks), with its destination already resolved to a page. */
 export interface OutlineItem {
@@ -24,7 +24,7 @@ export function chaptersFromOutline(
   for (const level of [outline, outline.flatMap(item => item.items)]) {
     const starts = level.flatMap(item =>
       item.page !== null && item.page >= 1 && item.page <= pageCount
-        ? [{ title: normalizeWhitespace(item.title), page: item.page }]
+        ? [{ title: cleanText(item.title), page: item.page }]
         : [],
     );
     if (new Set(starts.map(start => start.page)).size >= MIN_OUTLINE_CHAPTERS) {

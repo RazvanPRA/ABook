@@ -20,6 +20,8 @@ export { joinHyphenatedWords } from './joinHyphenatedWords';
 export { normalizeDiacritics } from './normalizeDiacritics';
 export { normalizeWhitespace } from './normalizeWhitespace';
 export { expandLigatures } from './expandLigatures';
+export { stripSymbols } from './stripSymbols';
+export { cleanText, isReadable } from './cleanText';
 export { segmentSentences } from './segmentSentences';
 export type { Sentence } from './segmentSentences';
 export { MAX_SENTENCE_CHARS, splitLongSentence } from './splitLongSentence';

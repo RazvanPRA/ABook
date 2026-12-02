@@ -7,11 +7,9 @@ import {
   HEADER_SAMPLE_PAGES,
   chaptersFromOutline,
   detectRepeatedHeaders,
-  expandLigatures,
   joinHyphenatedWords,
-  normalizeDiacritics,
   fixedPageChapters,
-  normalizeWhitespace,
+  cleanText,
   stripChapterRunningHeaders,
   stripPageNumbers,
   stripRepeatedHeaders,
@@ -163,7 +161,7 @@ async function extractAll(
 /** The text of one page as TTS would get it: lines joined, then normalized. */
 export function pageText(page: PageText | undefined): string {
   const text = (page?.lines ?? []).map(line => line.text).join('\n');
-  return normalizeWhitespace(expandLigatures(normalizeDiacritics(text)));
+  return cleanText(text);
 }
 
 /** The lines the cleanup removed from page `index` (headers, footers, page numbers). */

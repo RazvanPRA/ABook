@@ -1,5 +1,6 @@
 import { BODY_HEIGHT, line, page } from '../__fixtures__/pages';
 import { findChapterHeading, isHeadingLine } from '../findChapterHeading';
+import { charFromCode } from '../letters';
 import { medianLineHeight } from '../medianLineHeight';
 
 const TALL = BODY_HEIGHT * 1.6;
@@ -15,6 +16,7 @@ describe('isHeadingLine', () => {
     ['IV'],
     ['XII.'],
     ['  II  '],
+    [`${charFromCode(0x25a0)} Capitolul I`],
   ])('accepts %p when it is taller than the body', text => {
     expect(isHeadingLine(line(text, 0.2, TALL), BODY_HEIGHT)).toBe(true);
   });
@@ -68,6 +70,17 @@ describe('findChapterHeading', () => {
     );
     expect(findChapterHeading(body, BODY_HEIGHT)).toBe('Capitolul I');
     expect(findChapterHeading(long, BODY_HEIGHT)).toBe('Capitolul I');
+  });
+
+  it('leaves the symbols out of the title', () => {
+    const sample = page(
+      5,
+      line(`${charFromCode(0x25a0)} Capitolul III`, 0.2, TALL),
+      line(`Glasul iubirii ${charFromCode(0xf0e0)}`, 0.25, TALL),
+    );
+    expect(findChapterHeading(sample, BODY_HEIGHT)).toBe(
+      'Capitolul III — Glasul iubirii',
+    );
   });
 
   it('finds a heading that is the last line of the page', () => {

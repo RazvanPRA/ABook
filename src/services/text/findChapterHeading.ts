@@ -1,4 +1,4 @@
-import { normalizeWhitespace } from './normalizeWhitespace';
+import { cleanText } from './cleanText';
 import type { PageLine, PageText } from './types';
 
 /** A heading line is at least this much taller than the body text. */
@@ -14,7 +14,7 @@ const HEADING_PATTERN = /^(?:(?:capitolul|partea|cartea)\b|[IVXLC]+\.?$)/i;
 const ROMAN_ONLY = /^[ivxlc]+\.?$/i;
 
 export function isHeadingLine(line: PageLine, bodyHeight: number): boolean {
-  const text = normalizeWhitespace(line.text);
+  const text = cleanText(line.text);
   return (
     text.length > 0 &&
     text.length <= MAX_HEADING_CHARS &&
@@ -42,9 +42,9 @@ export function findChapterHeading(
   const subtitle =
     next &&
     next.height > bodyHeight * HEADING_SCALE &&
-    normalizeWhitespace(next.text).length <= MAX_HEADING_CHARS
-      ? normalizeWhitespace(next.text)
+    cleanText(next.text).length <= MAX_HEADING_CHARS
+      ? cleanText(next.text)
       : '';
-  const title = normalizeWhitespace(heading.text);
+  const title = cleanText(heading.text);
   return subtitle === '' ? title : `${title} — ${subtitle}`;
 }
