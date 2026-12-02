@@ -9,7 +9,7 @@ import type { TabsParamList } from './types';
 const TAB_ICONS: Record<keyof TabsParamList, IconName> = {
   Library: 'book',
   Player: 'headphones',
-  Settings: 'sliders-horizontal',
+  Settings: 'sliders-knobs',
 };
 
 /**

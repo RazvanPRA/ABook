@@ -24,7 +24,10 @@ export const size = {
   /** "PDF" badge of the picked file card. */
   fileBadge: 44,
   coverSm: { width: 48, height: 64 },
-  coverLg: { width: 160, height: 220 },
+  /** The Book screen's cover (03-detalii-carte.png: 144 × 202). */
+  coverLg: { width: 144, height: 200 },
+  /** A table of contents row without its padding: 60 dp rows, as in 03-detalii-carte.png. */
+  chapterRowContent: 36,
   emptyStateIcon: 88,
   switch: { width: 48, height: 28, thumb: 22 },
   /** Font scaling cap for headers (PROMPT §8). */

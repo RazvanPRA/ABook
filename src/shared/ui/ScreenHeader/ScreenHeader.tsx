@@ -23,7 +23,8 @@ export function ScreenHeader({
       <View style={[styles.root, styles.largeRoot, safeTop]}>
         {back ? <IconButton {...back} /> : null}
         <AppText
-          variant="display"
+          // A tab's title is a display; next to a back button (Import PDF) it is a title (02-import-pdf.png)
+          variant={back ? 'title' : 'display'}
           accessibilityRole="header"
           style={styles.largeTitle}
         >

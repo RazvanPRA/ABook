@@ -28,7 +28,7 @@ const LOOKS: Record<ChapterStatus, ChapterLook> = {
   },
   pending: {
     tone: 'default',
-    icon: 'circle',
+    icon: 'square',
     iconColor: 'textMuted',
     pagesColor: 'textMuted',
   },

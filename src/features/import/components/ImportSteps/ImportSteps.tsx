@@ -16,6 +16,7 @@ export function ImportSteps({ steps }: { steps: readonly ImportStep[] }) {
           variant="overline"
           color="textMuted"
           accessibilityRole="header"
+          style={styles.heading}
         >
           {t('import.steps.title')}
         </AppText>

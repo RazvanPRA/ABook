@@ -1,5 +1,7 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { type } from '@/shared/theme';
 import { IconButton } from '../IconButton';
 import { ScreenHeader } from './ScreenHeader';
 
@@ -20,11 +22,14 @@ describe('ScreenHeader', () => {
     );
     const header = screen.getByRole('header', { name: 'Biblioteca mea' });
     expect(header.props.maxFontSizeMultiplier).toBe(1.4);
+    expect(StyleSheet.flatten(header.props.style).fontSize).toBe(
+      type.display.fontSize,
+    );
     await fireEvent.press(screen.getByRole('button', { name: 'Setări' }));
     expect(onSettings).toHaveBeenCalledTimes(1);
   });
 
-  it('large: back button before the title when given', async () => {
+  it('large: back button before a smaller title when given (02-import-pdf.png)', async () => {
     const onBack = jest.fn();
     await render(
       <ScreenHeader
@@ -36,7 +41,10 @@ describe('ScreenHeader', () => {
         }}
       />,
     );
-    expect(screen.getByRole('header', { name: 'Importă PDF' })).toBeTruthy();
+    const header = screen.getByRole('header', { name: 'Importă PDF' });
+    expect(StyleSheet.flatten(header.props.style).fontSize).toBe(
+      type.title.fontSize,
+    );
     await fireEvent.press(screen.getByRole('button', { name: 'Înapoi' }));
     expect(onBack).toHaveBeenCalledTimes(1);
   });
