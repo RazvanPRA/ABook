@@ -13,6 +13,7 @@ import {
   loadLibraryProgress,
   selectBookById,
 } from '@/features/library';
+import { KOKORO_VOICES } from '@/services/tts/testing';
 import { SOURCE_SIZE, SOURCE_URI } from '@/repositories/__fixtures__/books';
 import {
   bookmarksSchema,
@@ -663,6 +664,35 @@ describe('the whole book for a voice prepared ahead', () => {
     expect(button('Pregătește toată cartea')).toBeOnTheScreen();
     expect(
       screen.getByText(/Vocea aleasă se pregătește dinainte/),
+    ).toBeOnTheScreen();
+  });
+
+  it('counts the Kokoro voices holding a kept book whole (M9 step 6c)', async () => {
+    const [heart, bella, michael] = KOKORO_VOICES.map(voice => voice.id);
+    const all = await setup({ meta: { keepAudio: true } });
+    all.tts.voices = [...all.tts.voices, ...KOKORO_VOICES];
+    all.tts.onDisk.set(`${A}|${heart}`, { ready: 6 });
+    all.tts.onDisk.set(`${A}|${bella}`, { ready: 6 });
+    for (const chapter of TOC) {
+      await all.services.bookRepository.saveChapter(A, chapter.index, {
+        sentences: [`Fraza ${chapter.index}.0.`, `Fraza ${chapter.index}.1.`],
+        sentencePages: [chapter.startPage, chapter.startPage].map(toPageNumber),
+      });
+    }
+    all.store.dispatch({
+      type: 'settings/settingsChanged',
+      payload: { voiceId: KOKORO },
+    });
+    await render(all.element());
+    expect(
+      await screen.findByText('Voci Kokoro gata: 2 din 4'),
+    ).toBeOnTheScreen();
+    all.tts.onDisk.set(`${A}|${michael}`, { ready: 6 });
+    await act(async () =>
+      all.tts.progress(progress(6, { voiceId: michael, finished: true })),
+    );
+    expect(
+      await screen.findByText('Voci Kokoro gata: 3 din 4'),
     ).toBeOnTheScreen();
   });
 

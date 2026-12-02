@@ -11,11 +11,7 @@ import {
   libraryHydrated,
   selectBooksInOrder,
 } from '@/features/library';
-import {
-  selectSettings,
-  settingsChanged,
-  settingsHydrated,
-} from '@/features/settings';
+import { settingsChanged, settingsHydrated } from '@/features/settings';
 import type { TtsEngine } from '@/services/tts';
 import { generatedAudioClearRequested } from '@/shared/domain';
 import { i18n } from '@/shared/i18n';
@@ -28,6 +24,7 @@ import type {
 import { wholeBookNotice } from '../services/wholeBookNotice';
 import { KeptAudioQueue } from './keptAudioQueue';
 import {
+  loadKokoroVoices,
   prepareWholeBook,
   readPreparedProgress,
   wholeBookStopped,
@@ -67,6 +64,8 @@ export function createKeptAudioListeners(extra: BookDependencies) {
   });
   const startListening = listeners.startListening as StartListening;
   let queue: KeptAudioQueue | null = null;
+  /** The names of the last listed Kokoro voices, for the notification. */
+  const names = new Map<string, string>();
   startListening({
     matcher: isAnyOf(
       libraryHydrated,
@@ -80,18 +79,27 @@ export function createKeptAudioListeners(extra: BookDependencies) {
       queue ??= takeOver(extra.ttsEngine, {
         ttsEngine: extra.ttsEngine,
         books: () => selectBooksInOrder(getState()),
-        voiceId: () => selectSettings(getState()).voiceId,
-        start: book => {
+        voiceIds: async () => {
+          const voices = await dispatch(loadKokoroVoices());
+          for (const { id, name } of voices) {
+            if (name !== undefined) {
+              names.set(id, name);
+            }
+          }
+          return voices.map(voice => voice.id);
+        },
+        start: (book, voiceId) => {
+          const notice = wholeBookNotice(
+            i18n.t,
+            book.title,
+            names.get(voiceId),
+          );
           dispatch(
-            prepareWholeBook(
-              book.id,
-              wholeBookNotice(i18n.t, book.title),
-              true,
-            ),
+            prepareWholeBook(book.id, notice, { keep: true, voiceId }),
           ).catch(error => logger.warn('keptAudio: starting a book', error));
         },
-        isComplete: book =>
-          dispatch(readPreparedProgress(book.id)).then(
+        isComplete: (book, voiceId) =>
+          dispatch(readPreparedProgress(book.id, voiceId)).then(
             found => found?.finished === true,
             () => false,
           ),

@@ -1,19 +1,20 @@
-import {
-  preparedAhead,
-  type PrepareProgress,
-  type TtsEngine,
-} from '@/services/tts';
+import type { PrepareProgress, TtsEngine } from '@/services/tts';
 import type { BookId, BookMeta } from '@/shared/domain';
 import { logger } from '@/shared/utils';
-import { doneKey, keptBookIds, nextKeptBook } from '../services/keptBooks';
+import {
+  doneKey,
+  keptBookIds,
+  nextKeptJob,
+  type KeptJob,
+} from '../services/keptBooks';
 
 /** What the queue reads and does; the store's listener gives it (M9 step 5). */
 export interface KeptAudioHost {
   readonly ttsEngine: TtsEngine;
   /** The library, in order. */
   books(): readonly BookMeta[];
-  /** The saved voice. */
-  voiceId(): string | null;
+  /** The Kokoro voices, the saved one first (M9 step 6c); none: nothing to prepare. */
+  voiceIds(): Promise<readonly string[]>;
   /** Sends the whole book to the voice, kept. */
   start(book: BookMeta, voiceId: string): void;
   /** Every sentence of the book is on disk for the voice already (M9); `false` when unknown. */
@@ -26,8 +27,8 @@ interface Running {
 }
 
 /**
- * Books marked `keepAudio` are turned into audio one at a time, in library order, with the saved
- * voice when it is prepared ahead (Kokoro). `sync` after anything that may change which book is next
+ * Books marked `keepAudio` are turned into audio one at a time, in library order, in every voice
+ * prepared ahead (Kokoro): the saved one for every book first, then the others (M9 step 6c). `sync` after anything that may change which book is next
  * (boot, a book, the voice); the native side reports when the book is over, and the next one starts.
  * A book already complete on disk is skipped without starting it (no notification at every start).
  */
@@ -61,12 +62,15 @@ export class KeptAudioQueue {
   }
 
   private async advance(token: number): Promise<void> {
-    const found = this.nextBook();
+    const found = await this.nextJob();
+    if (token !== this.token || this.disposed) {
+      return;
+    }
     if (found === null) {
       this.stop();
       return;
     }
-    const { next, voiceId } = found;
+    const { book: next, voiceId } = found;
     if (this.isRunning(next.id, voiceId)) {
       return;
     }
@@ -84,16 +88,15 @@ export class KeptAudioQueue {
     this.host.start(next, voiceId);
   }
 
-  /** The next kept book and the voice, after sending the kept ids; `null`: nothing to prepare. */
-  private nextBook(): { next: BookMeta; voiceId: string } | null {
+  /** The next kept book and voice, after sending the kept ids; `null`: nothing to prepare. */
+  private async nextJob(): Promise<KeptJob | null> {
     const books = this.host.books();
     this.sendKept(books);
-    const voiceId = this.host.voiceId();
-    if (voiceId === null || !preparedAhead(voiceId)) {
+    if (keptBookIds(books).length === 0) {
       return null;
     }
-    const next = nextKeptBook(books, voiceId, this.done);
-    return next === null ? null : { next, voiceId };
+    const voiceIds = await this.host.voiceIds();
+    return nextKeptJob(this.host.books(), voiceIds, this.done);
   }
 
   private isRunning(bookId: BookId, voiceId: string): boolean {

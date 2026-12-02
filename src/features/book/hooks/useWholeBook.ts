@@ -15,6 +15,7 @@ import {
 } from '../state/wholeBookThunks';
 import { useBookDispatch } from './useBookDispatch';
 import { useDiskProgress } from './useDiskProgress';
+import { useKokoroVoicesDone } from './useKokoroVoicesDone';
 
 /**
  * The whole book's preparation, for a voice prepared ahead (Kokoro) and a fully imported book;
@@ -26,6 +27,7 @@ export function useWholeBook(book: BookMeta, toc: readonly Chapter[]) {
   const { voiceId, readyChapters: threshold } = useSelector(selectSettings);
   const [progress, setProgress] = useState<PrepareProgress | null>(null);
   const disk = useDiskProgress(book, voiceId);
+  const voicesDone = useKokoroVoicesDone(book);
   const shown = preparedAhead(voiceId) && book.status === 'ready';
   useEffect(
     () => dispatch(watchWholeBook(book.id, setProgress)),
@@ -60,6 +62,8 @@ export function useWholeBook(book: BookMeta, toc: readonly Chapter[]) {
     chapters,
     /** Audio on disk in a row from the start, in ms at 1×. */
     aheadMs: view.inRowMs,
+    /** Kokoro voices holding the whole kept book (M9 step 6c); `null` until read. */
+    voicesDone,
     start,
     stop,
     setKept,

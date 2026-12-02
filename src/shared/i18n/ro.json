@@ -351,13 +351,14 @@
   "book": {
     "keep": {
       "title": "Păstrează audio pregătit",
-      "detail": "Vocea Kokoro transformă cartea în audio, capitol cu capitol, și îl păstrează. Merge și pe baterie (peste 20%).",
+      "detail": "Vocile Kokoro transformă cartea în audio, capitol cu capitol, și îl păstrează: întâi vocea aleasă, apoi celelalte. Merge și pe baterie (peste 20%).",
       "queued": "Audio-ul se pregătește după cărțile dinaintea ei din bibliotecă.",
       "preparing": "Se pregătește audio · capitole gata: {{ready}} din {{needed}} până la ascultare",
       "ready": "Gata de ascultat · capitole gata: {{ready}}/{{total}} · {{time}} de audio",
       "lowBattery": "Capitole gata: {{ready}}/{{total}} · bateria e sub 20%, continuă când pui telefonul la încărcat",
       "done": "Toată cartea e pregătită și păstrată.",
-      "full": "Nu mai e loc pentru audio. Mărește limita din Setări sau șterge audio generat."
+      "full": "Nu mai e loc pentru audio. Mărește limita din Setări sau șterge audio generat.",
+      "voices": "Voci Kokoro gata: {{done}} din {{total}}"
     },
     "prepare": {
       "hint": "Vocea aleasă se pregătește dinainte. Toată cartea se pregătește doar cât telefonul se încarcă.",

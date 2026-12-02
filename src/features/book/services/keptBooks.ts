@@ -1,6 +1,6 @@
 import type { BookId, BookMeta } from '@/shared/domain';
 
-/** A kept book done (or full) for a voice; another voice prepares it again (M9 decision 9). */
+/** A kept book done (or full) for a voice; every Kokoro voice prepares it (M9 step 6c). */
 export const doneKey = (id: BookId, voiceId: string): string =>
   `${id}|${voiceId}`;
 
@@ -8,18 +8,37 @@ export const doneKey = (id: BookId, voiceId: string): string =>
 export const keptBookIds = (books: readonly BookMeta[]): BookId[] =>
   books.filter(book => book.keepAudio).map(book => book.id);
 
+/** A kept book and the voice to prepare it in next. */
+export interface KeptJob {
+  readonly book: BookMeta;
+  readonly voiceId: string;
+}
+
 /**
- * The kept book to prepare next for `voiceId`, one at a time in library order (M9 decision 7): fully
- * imported, and not done for this voice. `null`: nothing left.
+ * The next kept book and voice, one at a time (M9 decisions 7, step 6c): fully imported books in
+ * library order, every book in the first voice (the saved one) first, then each book in the other
+ * voices before the next book. `null`: every kept book is done in every voice.
  */
-export const nextKeptBook = (
+export function nextKeptJob(
   books: readonly BookMeta[],
-  voiceId: string,
+  voiceIds: readonly string[],
   done: ReadonlySet<string>,
-): BookMeta | null =>
-  books.find(
-    book =>
-      book.keepAudio &&
-      book.status === 'ready' &&
-      !done.has(doneKey(book.id, voiceId)),
-  ) ?? null;
+): KeptJob | null {
+  const kept = books.filter(book => book.keepAudio && book.status === 'ready');
+  const [first, ...others] = voiceIds;
+  const pending = (book: BookMeta, voiceId: string) =>
+    !done.has(doneKey(book.id, voiceId));
+  if (first !== undefined) {
+    const book = kept.find(candidate => pending(candidate, first));
+    if (book) {
+      return { book, voiceId: first };
+    }
+  }
+  for (const book of kept) {
+    const voiceId = others.find(candidate => pending(book, candidate));
+    if (voiceId !== undefined) {
+      return { book, voiceId };
+    }
+  }
+  return null;
+}

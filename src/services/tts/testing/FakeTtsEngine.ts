@@ -142,7 +142,10 @@ export class FakeTtsEngine implements TtsEngine {
     this.storage = { ...this.storage, audioBytes: 0 };
   }
 
-  /** What `preparedProgress` reports per book; nothing on disk for the others. */
+  /**
+   * What `preparedProgress` reports per book, or per `<bookId>|<voiceId>` for one voice (taken
+   * first); nothing on disk for the others.
+   */
   readonly onDisk = new Map<string, Partial<PrepareProgress>>();
 
   async preparedProgress({
@@ -150,7 +153,8 @@ export class FakeTtsEngine implements TtsEngine {
     voiceId,
     texts,
   }: PreparedProgressRequest): Promise<PrepareProgress> {
-    const found = this.onDisk.get(bookId) ?? {};
+    const found =
+      this.onDisk.get(`${bookId}|${voiceId}`) ?? this.onDisk.get(bookId) ?? {};
     const ready = found.ready ?? 0;
     return {
       bookId,

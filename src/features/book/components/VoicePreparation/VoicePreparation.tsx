@@ -38,6 +38,11 @@ export function VoicePreparation({ audio }: VoicePreparationProps) {
       <AppText variant="caption" color="textMuted">
         {line}
       </AppText>
+      {audio.kept && audio.voicesDone && audio.voicesDone.total > 0 ? (
+        <AppText variant="caption" color="textMuted">
+          {t('book.keep.voices', { ...audio.voicesDone })}
+        </AppText>
+      ) : null}
       {audio.kept ? null : state.type === 'working' ? (
         <Button
           label={t('book.prepare.stop')}

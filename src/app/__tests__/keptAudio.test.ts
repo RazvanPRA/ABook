@@ -9,6 +9,7 @@ import {
   toChapterIndex,
   type BookId,
 } from '@/shared/domain';
+import { KOKORO_VOICES } from '@/services/tts/testing';
 import { BOOK_IDS } from '@/shared/domain/__fixtures__/books';
 import { featureDependencies } from '../dependencies';
 import { createAppStore, hydrateStore } from '../store';
@@ -311,5 +312,73 @@ describe('kept audio is not reset (M9 audit)', () => {
     const [keptFirst] = kept.mock.invocationCallOrder;
     const [capFirst] = cap.mock.invocationCallOrder;
     expect(keptFirst).toBeLessThan(capFirst ?? 0);
+  });
+});
+
+describe('every Kokoro voice (M9 step 6c)', () => {
+  const [HEART, BELLA, MICHAEL, FENRIR] = KOKORO_VOICES.map(voice => voice.id);
+
+  /** One kept book, A, with the four Kokoro voices listed. */
+  async function oneKept() {
+    const app = await playerApp({ id: A, meta: { keepAudio: true } });
+    app.tts.voices = [...app.tts.voices, ...KOKORO_VOICES];
+    return app;
+  }
+
+  /** Finishes the job being prepared, as the engine would. */
+  async function finishLast(app: Awaited<ReturnType<typeof oneKept>>) {
+    const last = app.tts.prepares.at(-1);
+    if (last?.voiceId) {
+      app.tts.progress(
+        whole(A, {
+          voiceId: last.voiceId,
+          ready: 12,
+          finished: true,
+        }),
+      );
+    }
+    await settle();
+  }
+
+  const voicesPrepared = (app: Awaited<ReturnType<typeof oneKept>>) =>
+    app.tts.prepares
+      .filter(request => request.wholeBook)
+      .map(request => request.voiceId);
+
+  it('prepares a kept book in all four voices, the saved one first', async () => {
+    const app = await oneKept();
+    await withVoice(app, MICHAEL ?? null);
+    await finishLast(app);
+    await finishLast(app);
+    await finishLast(app);
+    await finishLast(app);
+    expect(voicesPrepared(app)).toEqual([MICHAEL, HEART, BELLA, FENRIR]);
+    expect(app.tts.prepares.every(request => request.keep)).toBe(true);
+    expect(app.tts.prepares[1]?.wholeBook?.title).toMatch(/Kokoro · Heart$/);
+    expect(app.tts.removed).toEqual([]);
+  });
+
+  it('prepares the Kokoro voices when the saved voice is Piper', async () => {
+    const app = await oneKept();
+    await withVoice(app, PIPER);
+    await finishLast(app);
+    expect(voicesPrepared(app)).toEqual([HEART, BELLA]);
+  });
+
+  it('skips only the voices complete on disk', async () => {
+    const app = await oneKept();
+    app.tts.onDisk.set(`${A}|${HEART}`, { ready: 12 });
+    app.tts.onDisk.set(`${A}|${MICHAEL}`, { ready: 12 });
+    await withVoice(app, HEART ?? null);
+    await finishLast(app);
+    expect(voicesPrepared(app)).toEqual([BELLA, FENRIR]);
+  });
+
+  it('a new saved voice goes first', async () => {
+    const app = await oneKept();
+    await withVoice(app, HEART ?? null);
+    app.store.dispatch(settingsChanged({ voiceId: FENRIR }));
+    await settle();
+    expect(voicesPrepared(app)).toEqual([HEART, FENRIR]);
   });
 });
