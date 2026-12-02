@@ -253,6 +253,19 @@ Not verified here: the empty library (it would mean deleting every book), scanne
 - The findings from step 8, each with a test (role / state / label / `maxFontSizeMultiplier`).
 - A short TalkBack check on the phone (1–4 min): Library → book → play → pause, by gestures.
 
+**Done** (2026-12-02), on the emulator (debug build, TalkBack 17, *The Clean Coder*). Per finding:
+1. **Current sentence:** `ScreenHeader` takes `titleAction` (label + handler) and puts it on the compact title as an accessibility action. The player passes "Citește fraza curentă", and `useAnnounceSentence` announces the current sentence, or "Textul nu s-a încărcat încă". Tests: `ScreenHeader.test`, `app/__tests__/playerAccessibility.test`.
+2. **Import ready:** `useAnnounceReady` announces "Importul s-a terminat. Cartea e gata de ascultat." once, when the phase becomes `ready` (not on failure). Test: `importAnnounce.test`.
+3. **System text size:** `fontScale` is in `MainActivity`'s `configChanges` (guarded by `native-config.test`), so the activity isn't recreated. Mounted text isn't measured again, though, so `useFontScaleRemount` changes the `NavigationContainer`'s key with the font scale and gives it the last navigation state as `initialState`: the user stays on the same screen, at the new size. Scroll positions and text being typed are lost. **RN pitfall:** `DeviceInfoModule` re-reads `fontScale` only in `onHostResume`, so a change made while the app stays in front (e.g. from adb) reaches JS only at the next resume. The realistic flow (Settings → back to the app) works: checked on Library, Book, Player and Settings at 1.0 ↔ 2.0.
+4. **Buttons at 2.0×:** `md` has `paddingVertical: space.xs` and `lg` has `space.sm`. At 1.0× the height stays 44/52.
+5. **Backdrop:** `SheetModal.closeLabel` is optional. Without it, the backdrop is hidden from accessibility (it still closes on tap). `ConfirmDialog` passes none, so TalkBack lists "Renunță" once. Option sheets keep a labelled backdrop: they have no other close button besides Back.
+6. **Page slider:** the value is "18 din 244", so TalkBack reads "Pagina, 18 din 244" (checked in the dump).
+7. **Sentences as nodes:** each paragraph is one focusable text, and each sentence is a clickable span (`Button` in the dump). TalkBack can step sentence by sentence, and a double tap jumps there. That is useful for a reader, so it stays. A span's bounds cover only its first line, and spans of a paragraph scrolled half out of view lie outside the list. That is RN behaviour and harmless.
+8. **44 dp kept** (owner's decision). Android's 48 is not adopted.
+9. **Not fixed** (minor; the outlines have a thumb or label, and the two "Setări" lead to the same place).
+
+Not verified: real TalkBack gestures. On the emulator, input injected by adb bypasses TalkBack's touch exploration (two swipes reached the player as plain swipes and moved it two sentences). Keyboard navigation (Alt+→) moved through Settings but stuck on the player's back button. The phone check (Library → book → play → pause, by gestures, 1–4 min) is left to the owner. TalkBack was turned off on the emulator afterwards.
+
 ### M8d – Polish and closing
 
 #### 10. Mockup comparison

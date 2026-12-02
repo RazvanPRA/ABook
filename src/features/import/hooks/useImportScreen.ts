@@ -12,6 +12,7 @@ import {
   type ImportRootState,
 } from '../state/selectors';
 import { cancelImport, keepDuplicate } from '../state/thunks';
+import { useAnnounceReady } from './useAnnounceReady';
 import { useImportDispatch } from './useImportDispatch';
 
 type ScreenState = ImportRootState & LibraryRootState;
@@ -46,6 +47,8 @@ export function useImportScreen(onClose: () => void) {
     // Only when the screen opens: later phases are what the user is looking at
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useAnnounceReady(phase.type);
 
   const wasSubmitted = useRef(submitted);
   useEffect(() => {

@@ -7,12 +7,15 @@ import { styles } from './ScreenHeader.styles';
 import type { ScreenHeaderProps } from './ScreenHeader.types';
 import { useScreenHeader } from './useScreenHeader';
 
+const TITLE_ACTION = 'titleAction';
+
 export function ScreenHeader({
   title,
   variant = 'large',
   overline,
   back,
   right,
+  titleAction,
 }: ScreenHeaderProps) {
   const safeTop = useScreenHeader();
   if (variant === 'large') {
@@ -45,6 +48,20 @@ export function ScreenHeader({
             accessibilityRole="header"
             maxFontSizeMultiplier={size.maxFontScaleHeader}
             numberOfLines={1}
+            accessibilityActions={
+              titleAction
+                ? [{ name: TITLE_ACTION, label: titleAction.label }]
+                : undefined
+            }
+            onAccessibilityAction={
+              titleAction
+                ? ({ nativeEvent }) => {
+                    if (nativeEvent.actionName === TITLE_ACTION) {
+                      titleAction.onAction();
+                    }
+                  }
+                : undefined
+            }
           >
             {title}
           </AppText>

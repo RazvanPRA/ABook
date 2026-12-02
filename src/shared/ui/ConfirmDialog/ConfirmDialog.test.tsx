@@ -41,14 +41,12 @@ describe('ConfirmDialog', () => {
     expect(cancel).not.toHaveBeenCalled();
   });
 
-  it('cancels from the button and from the backdrop', async () => {
+  it('cancels from its one cancel button; the backdrop is hidden from screen readers', async () => {
     const { confirm, cancel } = await show();
     const ways = button('Renunță');
-    expect(ways).toHaveLength(2);
-    for (const way of ways) {
-      await fireEvent.press(way);
-    }
-    expect(cancel).toHaveBeenCalledTimes(2);
+    expect(ways).toHaveLength(1);
+    await fireEvent.press(ways[0] as (typeof ways)[number]);
+    expect(cancel).toHaveBeenCalledTimes(1);
     expect(confirm).not.toHaveBeenCalled();
   });
 

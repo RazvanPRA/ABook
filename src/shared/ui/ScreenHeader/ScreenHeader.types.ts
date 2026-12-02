@@ -9,6 +9,13 @@ export interface ScreenHeaderBack {
   onPress: () => void;
 }
 
+/** An action a screen reader offers on the compact title (the player: "Citește fraza curentă"). */
+export interface ScreenHeaderTitleAction {
+  /** Already translated. */
+  label: string;
+  onAction: () => void;
+}
+
 /**
  * `large`: display title on the left ("Biblioteca mea", "Setări"), after the back button if any
  * ("Importă PDF").
@@ -25,4 +32,5 @@ export interface ScreenHeaderProps {
   back?: ScreenHeaderBack;
   /** Right slot: IconButton(s). */
   right?: ReactNode;
+  titleAction?: ScreenHeaderTitleAction;
 }

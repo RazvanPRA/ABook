@@ -11,15 +11,21 @@ export const styles = StyleSheet.create({
   },
 });
 
+/**
+ * The vertical padding only shows with a large font scale: the label then grows the button instead
+ * of filling it edge to edge (M8 step 9).
+ */
 export const sizeStyles = StyleSheet.create<Record<ButtonSize, ViewStyle>>({
   md: {
     minHeight: size.touchTarget,
     paddingHorizontal: space.lg,
+    paddingVertical: space.xs,
     borderRadius: radius.button,
   },
   lg: {
     minHeight: size.buttonLg,
     paddingHorizontal: space.xxl,
+    paddingVertical: space.sm,
     borderRadius: radius.pill,
   },
 });

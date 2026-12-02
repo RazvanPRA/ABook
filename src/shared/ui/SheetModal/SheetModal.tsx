@@ -3,6 +3,13 @@ import { Modal, Pressable, View } from 'react-native';
 import { styles } from './SheetModal.styles';
 import type { SheetModalProps } from './SheetModal.types';
 
+/** A backdrop TalkBack and VoiceOver skip, so the cancel button isn't listed twice. */
+const HIDDEN = {
+  accessible: false,
+  importantForAccessibility: 'no',
+  accessibilityElementsHidden: true,
+} as const;
+
 /**
  * A dialog over a dimmed screen, the shell of `Select`, `MenuSheet` and `ConfirmDialog`. The back
  * button and the backdrop close it.
@@ -23,8 +30,10 @@ export function SheetModal({
     >
       <View style={styles.overlay}>
         <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={closeLabel}
+          {...(closeLabel === undefined
+            ? HIDDEN
+            : { accessibilityRole: 'button', accessibilityLabel: closeLabel })}
+          testID="sheet-backdrop"
           onPress={onClose}
           style={styles.scrim}
         />

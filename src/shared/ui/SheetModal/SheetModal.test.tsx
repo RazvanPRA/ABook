@@ -24,4 +24,23 @@ describe('SheetModal', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Închide' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('without a close label, hides the backdrop from screen readers (M8 step 9)', async () => {
+    const onClose = jest.fn();
+    await render(
+      <SheetModal visible onClose={onClose}>
+        <Text>Conținut</Text>
+      </SheetModal>,
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+    const backdrop = screen.getByTestId('sheet-backdrop', {
+      includeHiddenElements: true,
+    });
+    expect(backdrop.props).toMatchObject({
+      accessible: false,
+      accessibilityElementsHidden: true,
+    });
+    await fireEvent.press(backdrop);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });
