@@ -110,6 +110,23 @@ class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec
   override fun removeAllPrepared(promise: Promise) =
       neural.removeAllPrepared { promise.resolve(null) }
 
+  override fun getPreparedProgress(request: ReadableMap, promise: Promise) {
+    val bookId = request.getString("bookId").orEmpty()
+    val voiceId = request.getString("voiceId").orEmpty()
+    val texts = request.getArray("texts")?.toArrayList()?.filterIsInstance<String>().orEmpty()
+    // The folder's index is read once, walking its files: never on the JS or main thread
+    Thread(
+            {
+              val found =
+                  neural.preparedProgress(bookId, voiceId, texts)
+                      ?: PrepareProgress(
+                          bookId, voiceId, 0, 0, texts.size, 0.0, null, true, false, false, 0, 0)
+              promise.resolve(progressMap(found))
+            },
+            "abook-prepared-progress")
+        .start()
+  }
+
   override fun getStorageInfo(promise: Promise) {
     // Counting the audio folder the first time walks every file: never on the JS or main thread
     Thread(
@@ -184,7 +201,10 @@ class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec
 
   private fun emitPrepare(progress: PrepareProgress) {
     if (!reactApplicationContext.hasActiveReactInstance()) return
-    emitOnPrepare(
+    emitOnPrepare(progressMap(progress))
+  }
+
+  private fun progressMap(progress: PrepareProgress) =
         Arguments.createMap().apply {
           putString("bookId", progress.bookId)
           putString("voiceId", progress.voiceId)
@@ -199,8 +219,7 @@ class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec
           putInt("inRow", progress.inRow)
           putDouble("inRowMs", progress.inRowMs.toDouble())
           putBoolean("finished", progress.finished)
-        })
-  }
+        }
 
   /** Critical memory pressure frees the neural model (M6 decision 14); it loads again when needed. */
   private inner class MemoryWatch : ComponentCallbacks2 {

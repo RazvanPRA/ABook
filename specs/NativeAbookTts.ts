@@ -89,6 +89,13 @@ export interface PrepareEvent {
   finished: boolean;
 }
 
+/** Sentences of a book whose audio on disk is asked for (M9). */
+export interface PreparedProgressRequest {
+  bookId: string;
+  voiceId: string;
+  texts: Array<string>;
+}
+
 /** What the voices keep on the device (M7 step 3), in bytes. */
 export interface StorageInfo {
   /** Kokoro's prepared audio of every book. */
@@ -154,6 +161,11 @@ export interface Spec extends TurboModule {
   keepPrepared(bookIds: Array<string>): void;
   /** Removes everything prepared, for every book, after stopping the whole book's preparation. */
   removeAllPrepared(): Promise<void>;
+  /**
+   * What of `texts` is on disk for the voice, without preparing anything (M9): `whole`, never
+   * `working`; `finished` when every sentence is there. Read off the main thread. iOS: nothing ready.
+   */
+  getPreparedProgress(request: PreparedProgressRequest): Promise<PrepareEvent>;
   /** Sizes for the Settings storage section; read off the main thread. iOS: zeros. */
   getStorageInfo(): Promise<StorageInfo>;
   stop(): Promise<void>;

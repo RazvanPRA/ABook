@@ -5,7 +5,11 @@ import {
 } from '@reduxjs/toolkit';
 import { bookUpserted } from '@/features/library';
 import { selectSettings } from '@/features/settings';
-import type { PrepareProgress, WholeBookNotice } from '@/services/tts';
+import {
+  preparedAhead,
+  type PrepareProgress,
+  type WholeBookNotice,
+} from '@/services/tts';
 import type { BookId } from '@/shared/domain';
 import type {
   BookDependencies,
@@ -14,14 +18,10 @@ import type {
 } from '../model/dependencies';
 import { selectBookContent } from './contentSlice';
 
-/**
- * "Pregătește toată cartea": every sentence of the book, in order, for the saved voice; the
- * engine prepares them while charging (M6 step 7), and a `keep` book on battery too (M9).
- */
-export const prepareWholeBook =
-  (id: BookId, notice: WholeBookNotice, keep = false): BookThunk =>
-  async (_dispatch, getState, { bookRepository, ttsEngine }) => {
-    const { voiceId } = selectSettings(getState());
+/** Every sentence of the book, in order; the toc from the screen, or from storage for the queue. */
+const bookSentences =
+  (id: BookId): BookThunk<string[]> =>
+  async (_dispatch, getState, { bookRepository }) => {
     const toc =
       selectBookContent(getState(), id)?.toc ??
       (await bookRepository.getToc(id)) ??
@@ -31,7 +31,34 @@ export const prepareWholeBook =
       const chunk = await bookRepository.getChapter(id, chapter.index);
       texts.push(...(chunk?.sentences ?? []));
     }
+    return texts;
+  };
+
+/**
+ * "Pregătește toată cartea": every sentence of the book, in order, for the saved voice; the
+ * engine prepares them while charging (M6 step 7), and a `keep` book on battery too (M9).
+ */
+export const prepareWholeBook =
+  (id: BookId, notice: WholeBookNotice, keep = false): BookThunk =>
+  async (dispatch, getState, { ttsEngine }) => {
+    const { voiceId } = selectSettings(getState());
+    const texts = await dispatch(bookSentences(id));
     ttsEngine.prepare({ bookId: id, voiceId, texts, wholeBook: notice, keep });
+  };
+
+/**
+ * What of the book is on disk for the saved voice, without preparing anything (M9); `null` for a
+ * voice that isn't prepared ahead.
+ */
+export const readPreparedProgress =
+  (id: BookId): BookThunk<PrepareProgress | null> =>
+  async (dispatch, getState, { ttsEngine }) => {
+    const { voiceId } = selectSettings(getState());
+    if (voiceId === null || !preparedAhead(voiceId)) {
+      return null;
+    }
+    const texts = await dispatch(bookSentences(id));
+    return ttsEngine.preparedProgress({ bookId: id, voiceId, texts });
   };
 
 /** "Păstrează audio pregătit" (M9): the queue of kept books follows the meta. */

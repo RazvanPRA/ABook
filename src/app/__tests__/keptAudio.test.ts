@@ -207,6 +207,33 @@ describe('kept books (M9 step 5)', () => {
   });
 });
 
+describe('kept books already on disk (M9 audit, C)', () => {
+  it('skips a book complete on disk without starting it', async () => {
+    const app = await keptLibrary();
+    app.tts.onDisk.set(B, { ready: 12 });
+    await withVoice(app, KOKORO);
+    expect(app.tts.prepares.map(request => request.bookId)).toEqual([A]);
+  });
+
+  it('starts nothing when every kept book is complete', async () => {
+    const app = await keptLibrary();
+    app.tts.onDisk.set(A, { ready: 12 });
+    app.tts.onDisk.set(B, { ready: 12 });
+    await withVoice(app, KOKORO);
+    expect(app.tts.prepares).toEqual([]);
+    expect(app.tts.wholeCancels).toBe(0);
+  });
+
+  it('a check overtaken by a newer change starts nothing', async () => {
+    const app = await keptLibrary();
+    await withVoice(app, KOKORO);
+    app.store.dispatch(settingsChanged({ voiceId: KOKORO_OTHER }));
+    app.store.dispatch(settingsChanged({ voiceId: KOKORO }));
+    await settle();
+    expect(app.tts.prepares.map(request => request.voiceId)).toEqual([KOKORO]);
+  });
+});
+
 describe('kept audio is not reset (M9 audit)', () => {
   /** Nothing restarted, cancelled or removed since the first preparation. */
   const untouched = (app: Awaited<ReturnType<typeof keptLibrary>>) => {

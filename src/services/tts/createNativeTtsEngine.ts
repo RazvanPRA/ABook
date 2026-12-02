@@ -7,6 +7,8 @@ import NativeAbookTts, {
 import {
   TTS_ERROR_CODES,
   TtsError,
+  type PrepareProgress,
+  type PreparedProgressRequest,
   type SpeakOptions,
   type TtsEngine,
   type TtsErrorCode,
@@ -97,6 +99,19 @@ async function usableVoices(native: Pick<NativeTts, 'getVoices'>) {
   }
 }
 
+/** What is on disk (M9); the texts go as a copy, the native error code as ours. */
+async function preparedProgressOf(
+  native: NativeTts,
+  { bookId, voiceId, texts }: PreparedProgressRequest,
+): Promise<PrepareProgress> {
+  const { error, ...progress } = await native.getPreparedProgress({
+    bookId,
+    voiceId,
+    texts: [...texts],
+  });
+  return { ...progress, error: error ? toErrorCode(error) : null };
+}
+
 /** Only the three sizes: the native map may carry more. */
 async function storageInfoOf(
   native: Pick<NativeTts, 'getStorageInfo'>,
@@ -143,6 +158,7 @@ export function createNativeTtsEngine(
       );
       return () => subscription.remove();
     },
+    preparedProgress: request => preparedProgressOf(native, request),
     removePrepared: bookId => native.removePrepared(bookId),
     setKeptBooks: bookIds => native.setKeptBooks([...bookIds]),
     setPreparedCap: bytes => native.setPreparedCap(bytes),

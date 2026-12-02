@@ -156,6 +156,32 @@ class NeuralEngine(
     }
   }
 
+  /**
+   * What of `texts` is on disk for the voice, without preparing anything (M9): the whole book's
+   * counts, never `working`; `finished` when every sentence is there. `null` for a voice that isn't
+   * neural. Reads the folder's index the first time: call it off the main thread.
+   */
+  fun preparedProgress(bookId: String, voiceId: String, texts: List<String>): PrepareProgress? {
+    val (model, speaker) = NeuralModel.parse(voiceId) ?: return null
+    val job = PrepareJob(bookId, voiceId, texts.map { SynthKey(model, speaker, it) }, whole = true)
+    val found = progressOf(job)
+    return PrepareProgress(
+        bookId,
+        voiceId,
+        found.ready,
+        found.readyMs,
+        found.total,
+        found.rtf,
+        error = null,
+        whole = true,
+        working = false,
+        lowBattery = false,
+        inRow = found.inRow,
+        inRowMs = found.inRowMs,
+        finished = found.ready >= found.total,
+    )
+  }
+
   /** Loads the voice's model on the synthesis thread, when it is free; nothing for other voices. */
   fun warmUp(voiceId: String) {
     NeuralModel.parse(voiceId)?.let { (model, _) -> queue.warmUp(model) }

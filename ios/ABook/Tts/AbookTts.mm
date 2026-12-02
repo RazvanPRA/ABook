@@ -122,6 +122,27 @@ RCT_EXPORT_MODULE(AbookTts)
 }
 
 // No neural voices on iOS: nothing prepared, no models
+- (void)getPreparedProgress:(JS::NativeAbookTts::PreparedProgressRequest &)request
+                    resolve:(RCTPromiseResolveBlock)resolve
+                     reject:(RCTPromiseRejectBlock)reject
+{
+  resolve(@{
+    @"bookId" : request.bookId(),
+    @"voiceId" : request.voiceId(),
+    @"ready" : @0,
+    @"readyMs" : @0,
+    @"total" : @(request.texts().size()),
+    @"rtf" : @0,
+    @"error" : @"",
+    @"whole" : @YES,
+    @"working" : @NO,
+    @"lowBattery" : @NO,
+    @"inRow" : @0,
+    @"inRowMs" : @0,
+    @"finished" : @NO,
+  });
+}
+
 - (void)getStorageInfo:(RCTPromiseResolveBlock)resolve
                 reject:(RCTPromiseRejectBlock)reject
 {

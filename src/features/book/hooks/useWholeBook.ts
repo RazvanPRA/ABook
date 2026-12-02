@@ -6,7 +6,7 @@ import { preparedAhead, type PrepareProgress } from '@/services/tts';
 import type { BookMeta, Chapter } from '@/shared/domain';
 import { readyChapters } from '../services/readyChapters';
 import { wholeBookNotice } from '../services/wholeBookNotice';
-import { wholeBookState } from '../services/wholeBookState';
+import { wholeBookView } from '../services/wholeBookState';
 import {
   cancelWholeBook,
   prepareWholeBook,
@@ -14,6 +14,7 @@ import {
   watchWholeBook,
 } from '../state/wholeBookThunks';
 import { useBookDispatch } from './useBookDispatch';
+import { useDiskProgress } from './useDiskProgress';
 
 /**
  * The whole book's preparation, for a voice prepared ahead (Kokoro) and a fully imported book;
@@ -24,6 +25,7 @@ export function useWholeBook(book: BookMeta, toc: readonly Chapter[]) {
   const dispatch = useBookDispatch();
   const { voiceId, readyChapters: threshold } = useSelector(selectSettings);
   const [progress, setProgress] = useState<PrepareProgress | null>(null);
+  const disk = useDiskProgress(book, voiceId);
   const shown = preparedAhead(voiceId) && book.status === 'ready';
   useEffect(
     () => dispatch(watchWholeBook(book.id, setProgress)),
@@ -46,18 +48,18 @@ export function useWholeBook(book: BookMeta, toc: readonly Chapter[]) {
     [dispatch, book.id],
   );
   const current = progress?.voiceId === voiceId ? progress : null;
-  const state = useMemo(() => wholeBookState(current), [current]);
+  const view = useMemo(() => wholeBookView(current, disk), [current, disk]);
   const chapters = useMemo(
-    () => readyChapters(current?.inRow ?? 0, toc, threshold),
-    [current, toc, threshold],
+    () => readyChapters(view.inRow, toc, threshold),
+    [view.inRow, toc, threshold],
   );
   return {
     shown,
     kept: book.keepAudio,
-    state,
+    state: view.state,
     chapters,
     /** Audio on disk in a row from the start, in ms at 1×. */
-    aheadMs: current?.inRowMs ?? 0,
+    aheadMs: view.inRowMs,
     start,
     stop,
     setKept,

@@ -27,7 +27,11 @@ import type {
 } from '../model/dependencies';
 import { wholeBookNotice } from '../services/wholeBookNotice';
 import { KeptAudioQueue } from './keptAudioQueue';
-import { prepareWholeBook, wholeBookStopped } from './wholeBookThunks';
+import {
+  prepareWholeBook,
+  readPreparedProgress,
+  wholeBookStopped,
+} from './wholeBookThunks';
 
 type Dispatch = ThunkDispatch<BookRootState, BookDependencies, UnknownAction>;
 type StartListening = TypedStartListening<
@@ -86,6 +90,11 @@ export function createKeptAudioListeners(extra: BookDependencies) {
             ),
           ).catch(error => logger.warn('keptAudio: starting a book', error));
         },
+        isComplete: book =>
+          dispatch(readPreparedProgress(book.id)).then(
+            found => found?.finished === true,
+            () => false,
+          ),
       });
       queue.sync();
     },

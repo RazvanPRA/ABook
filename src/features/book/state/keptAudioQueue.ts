@@ -4,6 +4,7 @@ import {
   type TtsEngine,
 } from '@/services/tts';
 import type { BookId, BookMeta } from '@/shared/domain';
+import { logger } from '@/shared/utils';
 import { doneKey, keptBookIds, nextKeptBook } from '../services/keptBooks';
 
 /** What the queue reads and does; the store's listener gives it (M9 step 5). */
@@ -15,6 +16,8 @@ export interface KeptAudioHost {
   voiceId(): string | null;
   /** Sends the whole book to the voice, kept. */
   start(book: BookMeta, voiceId: string): void;
+  /** Every sentence of the book is on disk for the voice already (M9); `false` when unknown. */
+  isComplete(book: BookMeta, voiceId: string): Promise<boolean>;
 }
 
 interface Running {
@@ -26,12 +29,16 @@ interface Running {
  * Books marked `keepAudio` are turned into audio one at a time, in library order, with the saved
  * voice when it is prepared ahead (Kokoro). `sync` after anything that may change which book is next
  * (boot, a book, the voice); the native side reports when the book is over, and the next one starts.
+ * A book already complete on disk is skipped without starting it (no notification at every start).
  */
 export class KeptAudioQueue {
   private running: Running | null = null;
   private readonly done = new Set<string>();
   private sentKept: string | null = null;
   private readonly leave: () => void;
+  /** The latest `sync`: an older one still checking the disk gives up. */
+  private token = 0;
+  private disposed = false;
 
   constructor(private readonly host: KeptAudioHost) {
     this.leave = host.ttsEngine.onPrepare(progress =>
@@ -40,18 +47,36 @@ export class KeptAudioQueue {
   }
 
   sync(): void {
-    const books = this.host.books();
-    this.sendKept(books);
-    const voiceId = this.host.voiceId();
-    const next =
-      voiceId !== null && preparedAhead(voiceId)
-        ? nextKeptBook(books, voiceId, this.done)
-        : null;
-    if (next === null || voiceId === null) {
+    this.token += 1;
+    this.advance(this.token).catch(error =>
+      logger.warn('keptAudio: choosing the next book', error),
+    );
+  }
+
+  /** A new store took over: the old one's job stops with it. */
+  dispose(): void {
+    this.disposed = true;
+    this.leave();
+    this.stop();
+  }
+
+  private async advance(token: number): Promise<void> {
+    const found = this.nextBook();
+    if (found === null) {
       this.stop();
       return;
     }
-    if (this.running?.bookId === next.id && this.running.voiceId === voiceId) {
+    const { next, voiceId } = found;
+    if (this.isRunning(next.id, voiceId)) {
+      return;
+    }
+    const complete = await this.host.isComplete(next, voiceId);
+    if (token !== this.token || this.disposed) {
+      return;
+    }
+    if (complete) {
+      this.done.add(doneKey(next.id, voiceId));
+      await this.advance(token);
       return;
     }
     // Its audio in other voices stays, kept too (owner, 2026-12-02: trying a voice loses nothing)
@@ -59,10 +84,20 @@ export class KeptAudioQueue {
     this.host.start(next, voiceId);
   }
 
-  /** A new store took over: the old one's job stops with it. */
-  dispose(): void {
-    this.leave();
-    this.stop();
+  /** The next kept book and the voice, after sending the kept ids; `null`: nothing to prepare. */
+  private nextBook(): { next: BookMeta; voiceId: string } | null {
+    const books = this.host.books();
+    this.sendKept(books);
+    const voiceId = this.host.voiceId();
+    if (voiceId === null || !preparedAhead(voiceId)) {
+      return null;
+    }
+    const next = nextKeptBook(books, voiceId, this.done);
+    return next === null ? null : { next, voiceId };
+  }
+
+  private isRunning(bookId: BookId, voiceId: string): boolean {
+    return this.running?.bookId === bookId && this.running.voiceId === voiceId;
   }
 
   private progressed(progress: PrepareProgress): void {

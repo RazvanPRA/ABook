@@ -100,3 +100,18 @@ it('records the kept books', () => {
   engine.setKeptBooks(['b1']);
   expect(engine.keptBooks).toEqual([['b1']]);
 });
+
+it('reports nothing on disk unless a test sets it', async () => {
+  const engine = new FakeTtsEngine();
+  const request = { bookId: 'b1', voiceId: 'v', texts: ['Unu.', 'Doi.'] };
+  expect(await engine.preparedProgress(request)).toMatchObject({
+    ready: 0,
+    total: 2,
+    finished: false,
+  });
+  engine.onDisk.set('b1', { ready: 2 });
+  expect(await engine.preparedProgress(request)).toMatchObject({
+    inRow: 2,
+    finished: true,
+  });
+});

@@ -24,6 +24,24 @@ function setup() {
     setPreparedCap: jest.fn((_bytes: number) => {}),
     keepPrepared: jest.fn((_bookIds: string[]) => {}),
     removeAllPrepared: jest.fn(async () => {}),
+    getPreparedProgress: jest.fn<
+      ReturnType<Spec['getPreparedProgress']>,
+      Parameters<Spec['getPreparedProgress']>
+    >(async ({ bookId, voiceId, texts }) => ({
+      bookId,
+      voiceId,
+      ready: 1,
+      readyMs: 900,
+      total: texts.length,
+      rtf: 0,
+      error: 'storage',
+      whole: true,
+      working: false,
+      lowBattery: false,
+      inRow: 1,
+      inRowMs: 900,
+      finished: false,
+    })),
     getStorageInfo: jest.fn(async () => ({
       audioBytes: 5_000_000,
       audioCapBytes: 1_073_741_824,
@@ -318,6 +336,26 @@ describe('preparing to disk', () => {
     const { native, engine } = setup();
     await engine.removePrepared('b1');
     expect(native.removePrepared).toHaveBeenCalledWith('b1');
+  });
+
+  it('reads what is on disk, as a copy, with its error code', async () => {
+    const { native, engine } = setup();
+    const texts = ['Unu.', 'Doi.'];
+    const found = await engine.preparedProgress({
+      bookId: 'b1',
+      voiceId: PROGRESS.voiceId,
+      texts,
+    });
+    expect(found).toMatchObject({ ready: 1, total: 2, error: 'storage' });
+    expect(native.getPreparedProgress.mock.calls[0]?.[0].texts).not.toBe(texts);
+    native.getPreparedProgress.mockResolvedValueOnce({ ...found, error: '' });
+    expect(
+      await engine.preparedProgress({
+        bookId: 'b1',
+        voiceId: PROGRESS.voiceId,
+        texts,
+      }),
+    ).toMatchObject({ error: null });
   });
 
   it('sends the kept books, as a copy', () => {

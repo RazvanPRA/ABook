@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { BookScreen } from '@/features/book';
+import type { PrepareProgress } from '@/services/tts';
 import {
   continueImport,
   importPdf,
@@ -475,8 +476,12 @@ describe('the whole book for a voice prepared ahead', () => {
   async function withVoice(
     voiceId: string | null,
     meta: Partial<BookMeta> = {},
+    disk: Partial<PrepareProgress> | null = null,
   ) {
     const all = await setup({ meta });
+    if (disk) {
+      all.tts.onDisk.set(A, disk);
+    }
     for (const chapter of TOC) {
       await all.services.bookRepository.saveChapter(A, chapter.index, {
         sentences: [`Fraza ${chapter.index}.0.`, `Fraza ${chapter.index}.1.`],
@@ -620,6 +625,45 @@ describe('the whole book for a voice prepared ahead', () => {
     ).toBeOnTheScreen();
     await act(async () => tts.progress(kept(20, { error: 'storage' })));
     expect(screen.getByText(/Nu mai e loc pentru audio/)).toBeOnTheScreen();
+  });
+
+  it('shows what is on disk when it opens: a kept book done, with every chapter', async () => {
+    const all = await setup({ meta: { keepAudio: true } });
+    all.tts.onDisk.set(A, { ready: 6, inRow: 30, inRowMs: 3_600_000 });
+    for (const chapter of TOC) {
+      await all.services.bookRepository.saveChapter(A, chapter.index, {
+        sentences: [`Fraza ${chapter.index}.0.`, `Fraza ${chapter.index}.1.`],
+        sentencePages: [chapter.startPage, chapter.startPage].map(toPageNumber),
+      });
+    }
+    all.store.dispatch({
+      type: 'settings/settingsChanged',
+      payload: { voiceId: KOKORO },
+    });
+    await render(all.element());
+    expect(
+      await screen.findByText('Toată cartea e pregătită și păstrată.'),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getAllByRole('button', { name: /audio pregătit$/ }),
+    ).toHaveLength(3);
+    expect(all.tts.prepares.filter(request => request.wholeBook)).toEqual([]);
+  });
+
+  it('shows the chapters on disk of a book that is not kept, without a job', async () => {
+    await withVoice(KOKORO, {}, { ready: 2, inRow: 10 });
+    expect(
+      await screen.findByRole('button', {
+        name: /^Partea I, .*audio pregătit$/,
+      }),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getAllByRole('button', { name: /audio pregătit$/ }),
+    ).toHaveLength(1);
+    expect(button('Pregătește toată cartea')).toBeOnTheScreen();
+    expect(
+      screen.getByText(/Vocea aleasă se pregătește dinainte/),
+    ).toBeOnTheScreen();
   });
 
   it('can be stopped', async () => {

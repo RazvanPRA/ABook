@@ -1,5 +1,5 @@
 import type { PrepareProgress } from '@/services/tts';
-import { wholeBookState } from '../wholeBookState';
+import { wholeBookState, wholeBookView } from '../wholeBookState';
 
 const PROGRESS: PrepareProgress = {
   bookId: 'b',
@@ -49,5 +49,34 @@ describe('wholeBookState', () => {
       type: 'working',
       percent: 0,
     });
+  });
+});
+
+describe('wholeBookView', () => {
+  const disk = { ...PROGRESS, working: false, inRow: 2, inRowMs: 2000 };
+
+  it('shows the disk until a job reports, never as working', () => {
+    expect(wholeBookView(null, null)).toEqual({
+      state: { type: 'idle' },
+      inRow: 0,
+      inRowMs: 0,
+    });
+    expect(wholeBookView(null, disk)).toMatchObject({
+      state: { type: 'idle' },
+      inRow: 2,
+    });
+    expect(wholeBookView(null, { ...disk, finished: true })).toMatchObject({
+      state: { type: 'done' },
+    });
+  });
+
+  it('lets the job decide the state, with the audio ahead of the two', () => {
+    expect(wholeBookView(PROGRESS, disk)).toMatchObject({
+      state: { type: 'working' },
+      inRow: 2,
+      inRowMs: 2000,
+    });
+    const further = { ...PROGRESS, inRow: 3, inRowMs: 3000 };
+    expect(wholeBookView(further, disk)).toMatchObject({ inRow: 3 });
   });
 });

@@ -13,6 +13,7 @@ export { TtsError } from './types';
 export type {
   PrefetchRequest,
   PrepareProgress,
+  PreparedProgressRequest,
   PrepareRequest,
   SpeakOptions,
   TtsEngine,

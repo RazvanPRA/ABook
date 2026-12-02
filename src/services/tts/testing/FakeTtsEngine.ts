@@ -2,6 +2,7 @@ import {
   TtsError,
   type PrefetchRequest,
   type PrepareProgress,
+  type PreparedProgressRequest,
   type PrepareRequest,
   type SpeakOptions,
   type TtsEngine,
@@ -139,6 +140,34 @@ export class FakeTtsEngine implements TtsEngine {
   async removeAllPrepared(): Promise<void> {
     this.allRemoved += 1;
     this.storage = { ...this.storage, audioBytes: 0 };
+  }
+
+  /** What `preparedProgress` reports per book; nothing on disk for the others. */
+  readonly onDisk = new Map<string, Partial<PrepareProgress>>();
+
+  async preparedProgress({
+    bookId,
+    voiceId,
+    texts,
+  }: PreparedProgressRequest): Promise<PrepareProgress> {
+    const found = this.onDisk.get(bookId) ?? {};
+    const ready = found.ready ?? 0;
+    return {
+      bookId,
+      voiceId,
+      ready,
+      readyMs: 0,
+      total: texts.length,
+      rtf: 0,
+      error: null,
+      whole: true,
+      working: false,
+      lowBattery: false,
+      inRow: ready,
+      inRowMs: 0,
+      finished: ready >= texts.length,
+      ...found,
+    };
   }
 
   async storageInfo(): Promise<TtsStorageInfo> {
