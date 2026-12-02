@@ -168,7 +168,8 @@ describe('the M8 gap marker', () => {
     await setup.finish(SLOW);
     await setup.finish(0);
     await setup.finish(250.4);
-    expect(mark.mock.calls).toEqual([['wait', { ms: 250 }]]);
+    const waits = mark.mock.calls.filter(([event]) => event === 'wait');
+    expect(waits).toEqual([['wait', { ms: 250 }]]);
     mark.mockRestore();
   });
 });

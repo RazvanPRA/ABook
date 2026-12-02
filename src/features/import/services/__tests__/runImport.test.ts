@@ -31,6 +31,29 @@ describe('runImport', () => {
     mark.mockRestore();
   });
 
+  it('gives a long chapter a JS task of its own before building its text', async () => {
+    const { repo, extractor, context, yieldToJs } = createImportContext();
+    extractor.addPdf(STORED, {
+      pages: book(30),
+      outline: [
+        { title: 'Lung', page: 1, items: [] },
+        { title: 'Scurt', page: 26, items: [] },
+      ],
+    });
+    const events: string[] = [];
+    yieldToJs.mockImplementation(async () => {
+      events.push('yield');
+    });
+    const save = repo.saveChapter.bind(repo);
+    jest.spyOn(repo, 'saveChapter').mockImplementation(async (...args) => {
+      events.push('save');
+      return save(...args);
+    });
+    await runImport(context, PICKED);
+    // 25 pages: a yield before it, one after; 5 pages: only the one after
+    expect(events).toEqual(['yield', 'save', 'yield', 'save', 'yield']);
+  });
+
   it('writes in the storage order: file, processing meta, each chapter with the toc, ready', async () => {
     const { repo, extractor, context } = createImportContext();
     extractor.addPdf(STORED, { pages: book(30), outline: OUTLINE });

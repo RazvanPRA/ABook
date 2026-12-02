@@ -152,6 +152,34 @@ Findings:
 - **Highlight (M5 risk):** an animated or rounded highlight is tried (overlay from `onTextLayout`) **only if** it stays ≤ 16 ms a frame on the phone. Otherwise the risk is closed as "plain styles kept".
 - **Tests:** the LRU cache never holds more than 3 chapters; the memoization comparators.
 
+**Done** (2026-12-02), with three items left to the owner (below). Pixel 8 Pro, release builds, `AbookPerf` markers. To find causes, two temporary builds logged how long each suspect phase took (rows, paragraphs, chapter cleanup and save, page messages, the start of an import). Those marks were removed before the commit.
+
+| | Step 3 | Now | Target |
+| --- | --- | --- | --- |
+| Library scroll (first swipes after a cold start) | stall 301 ms (116–420) | none while swiping; 0% janky, p99 8 ms | no stall > 100 ms ✅ |
+| Player text scroll (ch. 3) | stall 904 ms (303, 131–193) | none while swiping; 0.15% janky, p99 9 ms | ✅ |
+| Import 522 p.: stalls during extraction | 5–9 per import, 101–130 ms | one, 104 ms (the dense index chapter) | none > 100 ms ⚠ |
+| Import: pick → duplicate check | 147 ms | 131 ms | ⚠ owner |
+| Import: the PDF WebView starts (first import of a session) | 190–338 ms | 235 ms | ❌ owner |
+| Import: first PDF chunk sent | — | 104 ms | ⚠ |
+| Chapters in memory | not visible | ≤ 3 by construction, tested; `AbookPerf chapters inMemory=…` marker | ≤ 3 ✅ |
+
+Findings:
+- **The first-scroll stalls of step 3 were caused by the measurement.** `dumpsys gfxinfo com.abook reset` alone, with no touch, blocks the app's JS thread for 0.26–1.15 s, and so does the final `gfxinfo` dump (~100–230 ms). `perf scroll` swiped right after the reset. Without it, swiping caused no stall: Library rows mount in 2–7 ms, player paragraphs in 5–13 ms. `perf scroll` now waits 3 s after the reset; stalls in the first 3 s and at the end of a run are the tool's.
+- **Import, per chapter:** cleanup and segmentation (`buildChapterChunk` 44–73 ms; the other stages ~10 ms) plus the save's synchronous part (zod check, split, serialize: 10–15 ms) ran in one task with the last page message and the progress re-render, 101–130 ms. Fixes:
+  - `saveChapter` reads the stored part count first, so the native read splits the save from the build. Same writes; a test checks the read comes before the chunk is checked.
+  - A chapter of `OWN_TASK_PAGES` (16) pages or more gets a `yieldToJs` before its text is built. Shorter chapters keep their tasks, so the resume and cancel tests, which stop an import at a given yield, are unchanged.
+- **Page messages are cheap:** 119 messages, 27 ms of JSON and 243 ms of zod in total, at most 22 ms each. The PDF goes to the WebView in 11 chunks of 512 KB, each read (55–89 ms) and sent (44–76 ms) in its own task.
+- **The fingerprint** (SHA-256 of the first 64 KB, in JS) is now hashed in 8 KB pieces with a `TimeSlice`, with the same result (tested against the one-shot hash, so books imported before still match). The stall at the pick only went from 147 to 131 ms, so the rest of that block is elsewhere (reading the head through RNFS base64, listing 15 metas, the duplicate dialog's render); not looked into further.
+- **The WebView start (235 ms) is the 2.4 MB page passed as a prop.** `react-native-webview` passes `source={{ html }}` both as `source` and `newSource`, and both cross to native. The fix is M3's plan B: the page as an Android asset loaded by URL. It changes how pdf.js loads (file:// origin, blob workers; iOS in M9), so it is left to the owner.
+- **The dense index chapter** (19 pages, 73 ms to build) still makes one 104 ms stall in its own task. Going lower means splitting `buildChapterChunk` itself.
+- **Chapters in memory:** `chapterCache` already capped at `CACHED_CHAPTERS` = 3. A 200-step random walk of reads and prefetches never holds more than 3, and the cache marks `chapters inMemory=… chapter=…` once per new chapter. Not exercised on the phone: crossing chapters there means playing them (opening a chapter starts playback).
+- **Highlight (M5 risk): closed, plain styles kept.** Paragraphs render in 5–13 ms and the player text scrolls at p99 9 ms. An animated or rounded overlay would add per-frame work for no measured need.
+- **On the phone:**
+  - A `perf launch` right after `adb install` twice came up without the markers. Launch again and check for `jsStart`.
+  - `logcat -T 1` captured nothing here; stream without `-T` (it replays the buffer, so filter by the phone's `date +%s`).
+  - The library now has 15 test books ("MP perf 3–13", "CC perf 1, 4–6").
+
 #### 7. Neural voice in release + the `files/tts/` clean-up
 - Windows of 3–4 min each: Piper, Kokoro (prepared chapter), system, at 1.0× and 2.0×, screen off: CPU %, the battery estimate per window, `waitedMs` > 0 between sentences (gaps), PSS memory at the start and end. Extrapolated to an hour, in a table. The optional 30-min / 1-h command is in this plan.
 - `StaleTtsFiles` (decision 3): runs before `EspeakData`, deletes everything under `files/tts/` except `espeak-ng-data`, then sets the flag. `ModelSize` unchanged.

@@ -2,6 +2,7 @@ import { tocSchema, type BookId } from '@/shared/domain';
 import {
   FINGERPRINT_HEAD_BYTES,
   base64ToBytes,
+  createTimeSlicer,
   pdfFingerprint,
 } from '@/shared/utils';
 import { bookKey, type FileStore, type KeyValueStore } from '@/storage';
@@ -34,7 +35,11 @@ const storePdf = async (
   return {
     path,
     sizeBytes,
-    fingerprint: pdfFingerprint(sizeBytes, base64ToBytes(head)),
+    fingerprint: await pdfFingerprint(
+      sizeBytes,
+      base64ToBytes(head),
+      createTimeSlicer(),
+    ),
   };
 };
 

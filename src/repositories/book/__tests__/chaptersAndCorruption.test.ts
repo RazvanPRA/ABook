@@ -37,6 +37,8 @@ describe('LocalBookRepository – chapter rewrites', () => {
     const bad = { sentences: ['a'], sentencePages: [] };
     await expect(repoOver(kv).saveChapter(ID, CH, bad)).rejects.toThrow();
     expect(kv.snapshot()).toEqual({});
+    // The read comes first, so checking the chunk runs in a JS task of its own (M8 step 6)
+    expect(kv.calls.map(call => call.operation)).toEqual(['getMany']);
   });
 });
 

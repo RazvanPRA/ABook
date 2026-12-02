@@ -49,7 +49,7 @@ describe('LocalBookRepository – import flow', () => {
     expect(stored).toEqual({
       path: files.bookPdfPath(ID),
       sizeBytes: SOURCE_SIZE,
-      fingerprint: pdfFingerprint(SOURCE_SIZE, head),
+      fingerprint: await pdfFingerprint(SOURCE_SIZE, head),
     });
     await expect(repo.storePdf(OTHER, '/cache/missing.pdf')).rejects.toThrow();
   });

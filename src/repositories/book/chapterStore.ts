@@ -46,14 +46,18 @@ const chapterEntries = (ref: ChapterRef, parts: ChapterChunk[]): Entries => {
   return entries;
 };
 
-/** Writes the chapter in one batch, then removes parts left over from a larger previous version. */
+/**
+ * Writes the chapter in one batch, then removes parts left over from a larger previous version.
+ * The stored part count is read first: that native read lets the UI in between building the
+ * chapter's text and checking and serializing it (~110 ms in one block on a Pixel 8 Pro, M8 step 6).
+ */
 export const saveChapter = async (
   kv: KeyValueStore,
   ref: ChapterRef,
   chunk: ChapterChunk,
 ): Promise<void> => {
-  const parts = splitChapterChunk(chapterChunkSchema.parse(chunk));
   const previous = await storedPartCount(kv, ref);
+  const parts = splitChapterChunk(chapterChunkSchema.parse(chunk));
   await kv.setMany(chapterEntries(ref, parts));
   const kept = parts.length === 1 ? 0 : parts.length;
   await kv.removeMany(partKeys(ref, kept, previous));

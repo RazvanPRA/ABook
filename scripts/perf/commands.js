@@ -70,6 +70,9 @@ async function scroll(adb, { swipes }) {
   const x = Math.round(width / 2);
   const [low, high] = [Math.round(height * 0.75), Math.round(height * 0.3)];
   adb.shell(`dumpsys gfxinfo ${APP_ID} reset`);
+  // The reset itself blocks the app's JS thread for up to ~1.2 s (M8 step 6): let it pass first,
+  // so the swipes' stalls are their own
+  await sleep(3000);
   for (const [from, to] of [
     [low, high],
     [high, low],
