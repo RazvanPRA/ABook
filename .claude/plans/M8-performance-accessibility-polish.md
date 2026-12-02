@@ -76,6 +76,41 @@ Each step ends with a green `npm run check` and its own commit. Its section here
 - Startup (cold / warm), library scroll (the books on the phone, re-imported up to ~10), player text scroll (a long chapter of *Microservices Patterns*), importing the 522-page book (stalls, total time), memory while playing (Piper, Kokoro, system; chapters in the cache), backup export and import (5–6 MB), release APK size.
 - **Result:** a table "measured / target / OK?" in this plan. It decides which of steps 4–7 have work.
 
+**Done** (2026-12-02), except the backup import timing and the battery windows (both below). Pixel 8 Pro over adb Wi-Fi (`192.168.0.122:5555`, later `192.168.1.4:5555`; Windows didn't see it on USB). Release APK from step 2 plus the `import` marker below, launched with `npm run perf -- launch`. The battery was at 10–12% and charging, so the battery / CPU windows move to step 7, as planned. Raw results are in `android/build/perf/*.json`.
+
+| What | Measured (release, phone) | Target | OK? |
+| --- | --- | --- | --- |
+| Cold start → `firstScreen` (×10) | median 325 ms, p90 334 ms (`am start` TotalTime 153 ms; `jsStart` 152 ms) | < 1.5 s | ✅ |
+| Warm start (×10) | median 35 ms (HOT) | — | ✅ |
+| Library scroll, 10 books (×2, 8 swipes each way) | 0 janky of ~1,560 frames, p99 8–9 ms; after a cold start 0.13% janky, p99 10 ms | janky < 5% | ✅ |
+| JS during the first library scroll | one stall of 301 ms at the first swipe after a cold start (116–420 ms in another first run); none after | no stall > 100 ms | ❌ step 6 |
+| Import, 522 p. (*Microservices Patterns*) | first chapter 2.6–2.8 s; whole 9.3 s (`import` marker) | — | ✅ |
+| Import, 244 p. (*The Clean Coder*) | first chapter 2.8 s; whole 6.3–6.6 s | — | ✅ |
+| JS stalls while importing | 5–6 stalls of 101–203 ms per import; 338 ms once (first import of the session, around the pick / duplicate check) | none > 100 ms | ❌ step 6 |
+| Player text scroll (ch. 3, 45 pages; ×2) | 0.25% janky of ~400 frames, p99 10–13 ms | janky < 5% | ✅ |
+| JS while scrolling the player text | 904 ms at the first swipe (303 ms at the next run's), plus 131–193 ms ones; 178 / 193 ms in an earlier try | no stall > 100 ms | ❌ step 6 |
+| Memory, player open and paused | 174 MB PSS (Java 8 MB, native 33 MB) | — | recorded |
+| Memory, system voice playing (~1 min) | 217–224 MB PSS for the app (Google TTS speaks in its own process) | — | recorded |
+| Memory, Piper playing (~1 min) | 443–667 MB PSS; model loaded in 945 ms; counted waits 13–25 ms | — | recorded |
+| Memory, Kokoro playing (~1 min, Piper reading while Kokoro prepares) | 1.05–1.24 GB PSS; waits 10–22 ms | — | recorded (M6: ~1 GB with one model) |
+| JS while playing | one stall of 122 ms (Piper) and one of 107 ms (Kokoro) in ~1 min each | no stall > 100 ms | ⚠ step 6 |
+| Chapters in memory | not visible from outside in a release build | ≤ 3 | step 6 (counter) |
+| Backup export, 10 books | tap → share sheet 4.27 s; **one JS stall of 3,734 ms** (frozen UI) | no frozen UI | ❌ step 5 |
+| Backup import | not measured: needs a backup file in `Download` (see below) | no frozen UI | step 5 |
+| Release APK | 303,831,879 B (289.8 MB); ~33 MB of RN libraries for 3 unused ABIs (step 2) | — | recorded |
+
+Findings:
+- **`console.log` reaches logcat in release** (`ReactNativeJS`): the markers work without native code.
+- **The import marker:** step 2 gave no total import time, because the book is ready before the UI can be polled (renaming and navigating take longer). `continueBook` now logs `AbookPerf import pages=… from=… ms=…` (the context's clock, from opening the copy to `ready`), with a test.
+- **The logcat main buffer is 256 KB** and `uiautomator` dumps fill it within minutes, so lines read afterwards with `logcat -d` were lost. Stream `adb logcat -v epoch -s ReactNativeJS:I` to a file during a measurement (it replays the buffer first, so compare times with the phone's `date +%s`).
+- **The system picker** opens on "Recent" and its search covers only Recent. Open "Downloads" from the drawer once and it remembers it. *The Clean Coder* isn't in Recent.
+- **Opening a chapter from the contents starts playback** (the player plays on open); it was paused after ~3 s. Measurements that must stay silent open the player and pause at once.
+- **adb over Wi-Fi asked for authorization again** mid-run ("device still authorizing", then `unauthorized`). After an adb server restart the phone also came back on a new address (DHCP): `adb mdns services` shows it.
+- **Memory is measured with media muted** (`cmd media_session volume --stream 3 --set 0`, restored after): the voice runs the same at volume 0. The system voice's track belongs to `com.google.android.tts`, not the app.
+- **The share sheet lists the owner's contacts as direct targets.** Never drive it by taps on the phone. The backup was not shared (dismissed with Back), so the import timing needs a backup the owner saves to `Download` (or one exported on the emulator). Measure it at the start of step 5, before the fix.
+- **Steps with work:** 4 (startup), **none**. 5 (backup), **yes**: a 3.7 s freeze on export. 6, **yes**: JS stalls over 100 ms while importing (101–338 ms), at the first library scroll (~300 ms) and at the first player text scroll (up to 904 ms); frames stay smooth everywhere, so the work is on the JS thread, not in rendering. 7: the measurements only (battery once the phone is charged) and the `files/tts/` clean-up.
+- **Left on the phone:** 10 books (re-imports of the two Book-PDF files, some titled "MP perf N" / "CC perf N"), for the later scroll checks; the voice is back on the system voice, as before the measurements.
+
 ### M8b – Performance fixes
 
 #### 4. Startup
