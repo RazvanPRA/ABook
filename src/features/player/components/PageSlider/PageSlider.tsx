@@ -34,7 +34,8 @@ export const PageSlider = memo(function PageSliderView({
     <View style={styles.root}>
       <SliderTrack
         accessibilityLabel={t('player.page.label')}
-        valueText={current}
+        // The label already says "Pagina" (M8 step 9)
+        valueText={t('player.page.of', { page: dragged ?? page, total })}
         value={page}
         range={{ min: 1, max: Math.max(total, 1), step: 1 }}
         onChange={setDragged}

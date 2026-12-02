@@ -36,6 +36,7 @@ export { ScreenHeader } from './ScreenHeader';
 export type {
   ScreenHeaderBack,
   ScreenHeaderProps,
+  ScreenHeaderTitleAction,
   ScreenHeaderVariant,
 } from './ScreenHeader';
 export { SearchField } from './SearchField';

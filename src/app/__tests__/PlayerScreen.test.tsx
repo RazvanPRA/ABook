@@ -165,7 +165,7 @@ describe('reading', () => {
       min: 1,
       max: 6,
       now: 1,
-      text: 'Pagina 1',
+      text: '1 din 6',
     });
     await app.run(() =>
       fireEvent(slider, 'accessibilityAction', {

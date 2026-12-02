@@ -66,6 +66,29 @@ describe('ScreenHeader', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
+  it('compact: offers the title action to a screen reader (M8 step 9)', async () => {
+    const onAction = jest.fn();
+    await render(
+      <ScreenHeader
+        variant="compact"
+        title="Carte"
+        titleAction={{ label: 'Citește fraza curentă', onAction }}
+      />,
+    );
+    const header = screen.getByRole('header', { name: 'Carte' });
+    expect(header.props.accessibilityActions).toEqual([
+      { name: 'titleAction', label: 'Citește fraza curentă' },
+    ]);
+    await fireEvent(header, 'accessibilityAction', {
+      nativeEvent: { actionName: 'other' },
+    });
+    expect(onAction).not.toHaveBeenCalled();
+    await fireEvent(header, 'accessibilityAction', {
+      nativeEvent: { actionName: 'titleAction' },
+    });
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
   it('compact without back renders no button', async () => {
     await render(<ScreenHeader variant="compact" title="Carte" />);
     expect(screen.queryByRole('button')).toBeNull();

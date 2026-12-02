@@ -62,11 +62,14 @@
       "read": "Citește de aici",
       "bookmark": "Adaugă semn de carte",
       "back": "Înapoi la fraza curentă",
+      "readCurrent": "Citește fraza curentă",
+      "noCurrent": "Textul nu s-a încărcat încă",
       "loading": "Se încarcă textul"
     },
     "page": {
       "label": "Pagina",
       "current": "Pagina {{page}}",
+      "of": "{{page}} din {{total}}",
       "remaining": "~ {{time}} rămase",
       "previous": "Pagina anterioară",
       "next": "Pagina următoare"
@@ -288,6 +291,7 @@
       "close": "Închide"
     },
     "submit": "Adaugă în bibliotecă",
+    "readyAnnounce": "Importul s-a terminat. Cartea e gata de ascultat.",
     "note": "Poți începe să asculți înainte să se termine procesarea.",
     "cancel": "Anulează importul",
     "failed": {

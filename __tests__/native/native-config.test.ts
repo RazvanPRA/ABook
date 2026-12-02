@@ -34,6 +34,13 @@ describe('Android manifests', () => {
   const release = read('android/app/src/release/AndroidManifest.xml');
   const debug = read('android/app/src/debug/AndroidManifest.xml');
 
+  it('keeps the screen when the system text size changes (M8 step 9)', () => {
+    const changes = /android:configChanges="([^"]*)"/.exec(main)?.[1] ?? '';
+    expect(changes.split('|')).toEqual(
+      expect.arrayContaining(['fontScale', 'uiMode', 'orientation']),
+    );
+  });
+
   it('main does not request INTERNET', () => {
     expect(main).not.toMatch(
       /android\.permission\.INTERNET"(?![^>]*tools:node="remove")/,
