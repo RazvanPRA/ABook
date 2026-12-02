@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { selectBookById, type LibraryRootState } from '@/features/library';
 import { isActivePhase } from '../model/steps';
@@ -13,6 +13,7 @@ import {
 } from '../state/selectors';
 import { cancelImport, keepDuplicate } from '../state/thunks';
 import { useAnnounceReady } from './useAnnounceReady';
+import { useCloseOnSubmit } from './useCloseOnSubmit';
 import { useImportDispatch } from './useImportDispatch';
 
 type ScreenState = ImportRootState & LibraryRootState;
@@ -49,14 +50,7 @@ export function useImportScreen(onClose: () => void) {
   }, []);
 
   useAnnounceReady(phase.type);
-
-  const wasSubmitted = useRef(submitted);
-  useEffect(() => {
-    if (submitted && !wasSubmitted.current) {
-      onClose();
-    }
-    wasSubmitted.current = submitted;
-  }, [submitted, onClose]);
+  useCloseOnSubmit(submitted, onClose);
 
   return {
     state,
