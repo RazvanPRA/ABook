@@ -33,6 +33,10 @@ export class FakeTtsEngine implements TtsEngine {
   readonly prepares: PrepareRequest[] = [];
   /** Books whose prepared audio was removed. */
   readonly removed: string[] = [];
+  /** Books whose audio in other voices was removed, with the voice kept (M9). */
+  readonly otherVoicesRemoved: { bookId: string; keptVoiceId: string }[] = [];
+  /** Every `setKeptBooks` list, in order. */
+  readonly keptBooks: string[][] = [];
   /** What `storageInfo` reports; tests set it. */
   storage: TtsStorageInfo = {
     audioBytes: 0,
@@ -117,8 +121,16 @@ export class FakeTtsEngine implements TtsEngine {
     this.wholeCancels += 1;
   }
 
-  async removePrepared(bookId: string): Promise<void> {
-    this.removed.push(bookId);
+  async removePrepared(bookId: string, exceptVoiceId?: string): Promise<void> {
+    if (exceptVoiceId === undefined) {
+      this.removed.push(bookId);
+    } else {
+      this.otherVoicesRemoved.push({ bookId, keptVoiceId: exceptVoiceId });
+    }
+  }
+
+  setKeptBooks(bookIds: readonly string[]): void {
+    this.keptBooks.push([...bookIds]);
   }
 
   setPreparedCap(bytes: number): void {

@@ -44,7 +44,10 @@ async function setupBridge(chapters = [ones(4), ones(3), ones(3)]) {
       rtf: 1.2,
       error: null,
       whole: false,
-      charging: false,
+      working: false,
+      lowBattery: false,
+      inRow: 0,
+      inRowMs: 0,
       ...extra,
     });
     await settle();

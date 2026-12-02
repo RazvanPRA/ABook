@@ -28,8 +28,10 @@ class PrepareJob(
     val bookId: String,
     val voiceId: String,
     val keys: List<SynthKey>,
-    /** The whole book, prepared only while charging; otherwise what the play needs next. */
+    /** The whole book, prepared only while allowed; otherwise what the play needs next. */
     val whole: Boolean = false,
+    /** A kept book (M9): the whole book is also prepared on battery, above the threshold. */
+    val keep: Boolean = false,
 ) {
   private val keySet by lazy { keys.toHashSet() }
 
@@ -41,8 +43,8 @@ class PrepareJob(
 /**
  * Two synthesis threads (M6 step 10). The live one takes the `wanted` sentence (the one waiting to
  * be spoken), then the prefetch window in order. The preparing one takes the play's preparation
- * job, then (only while charging) the whole book's, so Piper reads live while Kokoro is prepared.
- * Live results are kept while their sentence is wanted or in the window, so a restarted sentence
+ * job, then (only while allowed: charging, or a kept book on battery) the whole book's, so Piper
+ * reads live while Kokoro is prepared. Live results are kept while their sentence is wanted or in the window, so a restarted sentence
  * plays at once; a sentence that leaves both is stopped and dropped. Prepared sentences go to
  * `cache`; live work with the same model stops a preparation midway. A preparing thread idle for a
  * minute frees the models prepared ahead; live models are freed only by `releaseIdleLive`, two
@@ -84,7 +86,7 @@ class SynthQueue(
   private val bookSkipped = HashMap<SynthKey, SpeechError>()
   /** Books that would go over the size cap even after eviction; asked again by the next job. */
   private val full = HashSet<String>()
-  private var charging = false
+  private var wholeAllowed = false
   private var runningLive: Task.Live? = null
   private var runningPrepare: Task.Prepare? = null
   /** Synthesis time over audio length of the prepared sentences, averaged; 0 before the first. */
@@ -133,9 +135,9 @@ class SynthQueue(
     pump()
   }
 
-  /** The whole book is prepared only while this is true. */
-  fun setCharging(on: Boolean) {
-    synchronized(lock) { charging = on }
+  /** The whole book is prepared only while this is true (`BookPreparation.working`). */
+  fun setWholeAllowed(on: Boolean) {
+    synchronized(lock) { wholeAllowed = on }
     pump()
   }
 
@@ -257,7 +259,7 @@ class SynthQueue(
   private fun liveNeeds(model: NeuralModel) = nextLive()?.model == model
 
   private fun nextPrepare(): Task.Prepare? =
-      listOfNotNull(job, bookJob.takeIf { charging })
+      listOfNotNull(job, bookJob.takeIf { wholeAllowed })
         .firstNotNullOfOrNull { current ->
           if (current.bookId in full) return@firstNotNullOfOrNull null
           if (current.keys.firstOrNull()?.model?.let(::liveNeeds) == true) {

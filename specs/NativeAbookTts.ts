@@ -39,10 +39,12 @@ export interface PrefetchRequest {
 /** The notification of a whole book being prepared; every text translated. */
 export interface WholeBookNotice {
   title: string;
-  /** While charging; the percentage follows. */
+  /** While it is being prepared; the percentage follows. */
   working: string;
-  /** While unplugged. */
+  /** While it waits for the charger. */
   waiting: string;
+  /** While a kept book waits because the battery is low (M9). */
+  lowBattery: string;
   channelName: string;
 }
 
@@ -57,6 +59,8 @@ export interface PrepareRequest {
    * The two are kept apart, so the play never replaces the whole book's job.
    */
   wholeBook: WholeBookNotice | null;
+  /** A kept book (M9): the whole book is also prepared on battery, above 20%. */
+  keep: boolean;
 }
 
 /** How far the last `prepare` is; sent at once, then after each sentence. */
@@ -74,8 +78,13 @@ export interface PrepareEvent {
   error: string;
   /** For the whole book: `ready` counts every sentence on disk, not only those in a row. */
   whole: boolean;
-  /** For the whole book: it is being prepared now (the phone is charging). */
-  charging: boolean;
+  /** For the whole book: it is being prepared now (charging, or a kept book on battery). */
+  working: boolean;
+  /** For a kept whole book: it waits because the battery is low and the phone isn't charging. */
+  lowBattery: boolean;
+  /** Sentences on disk in a row from the first of the request, and their audio in ms. */
+  inRow: number;
+  inRowMs: number;
 }
 
 /** What the voices keep on the device (M7 step 3), in bytes. */
@@ -130,8 +139,10 @@ export interface Spec extends TurboModule {
   cancelWholeBook(): void;
   /** Loads a neural voice's model now; nothing for a system voice. iOS: nothing. */
   warmUp(voiceId: string): void;
-  /** Removes everything prepared for a book. */
-  removePrepared(bookId: string): Promise<void>;
+  /** Removes everything prepared for a book, or with `exceptVoiceId`, its audio in every other voice. */
+  removePrepared(bookId: string, exceptVoiceId: string | null): Promise<void>;
+  /** The books whose prepared audio is never removed to make room (M9). iOS: nothing. */
+  setKeptBooks(bookIds: Array<string>): void;
   /**
    * The limit for every book's prepared audio, in bytes (M7 step 5). Lowering it removes the least
    * recently played books' audio until it fits. iOS: nothing.

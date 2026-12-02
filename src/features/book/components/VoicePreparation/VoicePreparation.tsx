@@ -50,7 +50,7 @@ function useLine(state: WholeBookState): string {
       return t('book.prepare.full');
     case 'working':
       return t(
-        state.charging ? 'book.prepare.working' : 'book.prepare.waiting',
+        state.working ? 'book.prepare.working' : 'book.prepare.waiting',
         {
           percent: state.percent,
         },

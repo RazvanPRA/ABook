@@ -191,6 +191,7 @@ jest.mock('./specs/NativeAbookTts', () => ({
     removePrepared: jest.fn(async () => {}),
     setPreparedCap: jest.fn(),
     keepPrepared: jest.fn(),
+    setKeptBooks: jest.fn(),
     removeAllPrepared: jest.fn(async () => {}),
     getStorageInfo: jest.fn(async () => ({
       audioBytes: 0,

@@ -498,7 +498,10 @@ describe('the whole book for a voice prepared ahead', () => {
     rtf: 1.2,
     error: null,
     whole: true,
-    charging: true,
+    working: true,
+    lowBattery: false,
+    inRow: 0,
+    inRowMs: 0,
     ...extra,
   });
 
@@ -523,6 +526,8 @@ describe('the whole book for a voice prepared ahead', () => {
         title: makeMeta(A).title,
         working: 'Se pregătește vocea',
         waiting: 'Continuă când pui telefonul la încărcat',
+        lowBattery:
+          'Bateria e sub 20% · continuă când pui telefonul la încărcat',
         channelName: 'Pregătirea vocii',
       },
     });
@@ -532,7 +537,7 @@ describe('the whole book for a voice prepared ahead', () => {
     const { tts } = await withVoice(KOKORO);
     await act(async () => tts.progress(progress(3)));
     expect(screen.getByText(/toată cartea · 50%/)).toBeOnTheScreen();
-    await act(async () => tts.progress(progress(3, { charging: false })));
+    await act(async () => tts.progress(progress(3, { working: false })));
     expect(screen.getByText(/50% pregătit · continuă/)).toBeOnTheScreen();
     await act(async () => tts.progress(progress(6)));
     expect(screen.getByText(/Toată cartea e pregătită/)).toBeOnTheScreen();

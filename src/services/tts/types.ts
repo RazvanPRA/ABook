@@ -62,15 +62,19 @@ export interface PrepareRequest {
   readonly texts: readonly string[];
   /** The whole book, only while charging, with its notification's texts; missing: what the play needs. */
   readonly wholeBook?: WholeBookNotice | null;
+  /** A kept book (M9): the whole book is also prepared on battery, above 20%. */
+  readonly keep?: boolean;
 }
 
 /** The notification of a whole book being prepared; every text translated. */
 export interface WholeBookNotice {
   readonly title: string;
-  /** While charging; the percentage follows. */
+  /** While it is being prepared; the percentage follows. */
   readonly working: string;
-  /** While unplugged. */
+  /** While it waits for the charger. */
   readonly waiting: string;
+  /** While a kept book waits because the battery is low (M9). */
+  readonly lowBattery: string;
   readonly channelName: string;
 }
 
@@ -89,8 +93,13 @@ export interface PrepareProgress {
   readonly error: TtsErrorCode | null;
   /** The whole book's job: `ready` counts every sentence on disk, not only those in a row. */
   readonly whole: boolean;
-  /** For the whole book: being prepared now (charging). */
-  readonly charging: boolean;
+  /** For the whole book: being prepared now (charging, or a kept book on battery). */
+  readonly working: boolean;
+  /** For a kept whole book: waiting, because the battery is low and the phone isn't charging. */
+  readonly lowBattery: boolean;
+  /** Sentences on disk in a row from the first of the request, and their audio in ms. */
+  readonly inRow: number;
+  readonly inRowMs: number;
 }
 
 /** Bytes the voices keep on the device (M7 step 3). */
@@ -120,8 +129,10 @@ export interface TtsEngine {
   cancelWholeBook(): void;
   /** Loads a neural voice's model now (a voice was just chosen); nothing for the others. */
   warmUp(voiceId: string): void;
-  /** Removes everything prepared for a book. */
-  removePrepared(bookId: string): Promise<void>;
+  /** Removes everything prepared for a book, or with `exceptVoiceId`, its audio in every other voice. */
+  removePrepared(bookId: string, exceptVoiceId?: string): Promise<void>;
+  /** The books whose prepared audio is never removed to make room (M9). */
+  setKeptBooks(bookIds: readonly string[]): void;
   /** The limit for every book's prepared audio, in bytes; a lower one frees the least recently played. */
   setPreparedCap(bytes: number): void;
   /** Removes the prepared audio of every book not in `bookIds` (after a restore). */

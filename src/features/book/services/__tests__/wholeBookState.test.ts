@@ -10,7 +10,10 @@ const PROGRESS: PrepareProgress = {
   rtf: 1.2,
   error: null,
   whole: true,
-  charging: true,
+  working: true,
+  lowBattery: false,
+  inRow: 1,
+  inRowMs: 1000,
 };
 
 describe('wholeBookState', () => {
@@ -18,14 +21,14 @@ describe('wholeBookState', () => {
     expect(wholeBookState(null)).toEqual({ type: 'idle' });
   });
 
-  it('is working, with the percentage rounded down and the charger', () => {
+  it('is working, with the percentage rounded down and whether it runs now', () => {
     expect(wholeBookState(PROGRESS)).toEqual({
       type: 'working',
       percent: 33,
-      charging: true,
+      working: true,
     });
-    expect(wholeBookState({ ...PROGRESS, charging: false })).toMatchObject({
-      charging: false,
+    expect(wholeBookState({ ...PROGRESS, working: false })).toMatchObject({
+      working: false,
     });
   });
 

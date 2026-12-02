@@ -7,38 +7,46 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import androidx.core.content.ContextCompat
 
-/** Whether the phone is charging, and every change of it, while started. */
-class PowerWatch(private val context: Context, private val onChange: (Boolean) -> Unit) {
+/** Whether the phone is charging, and its battery level in percent. */
+data class PowerState(val charging: Boolean, val level: Int)
+
+/**
+ * The battery's state, and every change of it that matters (charging, or the level in percent),
+ * while started. `ACTION_BATTERY_CHANGED` also comes for voltage and temperature; those are dropped.
+ */
+class PowerWatch(private val context: Context, private val onChange: (PowerState) -> Unit) {
   private var started = false
+  private var last: PowerState? = null
 
   private val receiver =
       object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) =
-            onChange(intent.action == Intent.ACTION_POWER_CONNECTED)
+        override fun onReceive(context: Context, intent: Intent) {
+          val next = stateOf(intent)
+          val changed = synchronized(this@PowerWatch) { (next != last).also { last = next } }
+          if (changed) onChange(next)
+        }
       }
 
   /** Read from the last battery broadcast, which the system keeps. */
-  val charging: Boolean
-    get() {
-      val battery =
-          ContextCompat.registerReceiver(
-              context,
-              null,
-              IntentFilter(Intent.ACTION_BATTERY_CHANGED),
-              ContextCompat.RECEIVER_NOT_EXPORTED)
-      return (battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
-    }
+  val state: PowerState
+    get() =
+        stateOf(
+            ContextCompat.registerReceiver(
+                context,
+                null,
+                IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED))
 
   @Synchronized
   fun start() {
     if (started) return
     started = true
-    val filter =
-        IntentFilter().apply {
-          addAction(Intent.ACTION_POWER_CONNECTED)
-          addAction(Intent.ACTION_POWER_DISCONNECTED)
-        }
-    ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+    last = null
+    ContextCompat.registerReceiver(
+        context,
+        receiver,
+        IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+        ContextCompat.RECEIVER_NOT_EXPORTED)
   }
 
   @Synchronized
@@ -46,5 +54,17 @@ class PowerWatch(private val context: Context, private val onChange: (Boolean) -
     if (!started) return
     started = false
     context.unregisterReceiver(receiver)
+  }
+
+  private companion object {
+    /** No broadcast (never seen on a phone): charging and full, so nothing waits for it. */
+    fun stateOf(battery: Intent?): PowerState {
+      if (battery == null) return PowerState(charging = true, level = 100)
+      val plugged = battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+      val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+      val scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+      val percent = if (level < 0 || scale <= 0) 100 else level * 100 / scale
+      return PowerState(plugged, percent)
+    }
   }
 }

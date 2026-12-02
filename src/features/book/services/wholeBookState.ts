@@ -6,7 +6,7 @@ export type WholeBookState =
   | {
       readonly type: 'working';
       readonly percent: number;
-      readonly charging: boolean;
+      readonly working: boolean;
     }
   | { readonly type: 'done' }
   | { readonly type: 'full' };
@@ -28,5 +28,5 @@ export function wholeBookState(
     progress.total > 0
       ? Math.floor((progress.ready * 100) / progress.total)
       : 0;
-  return { type: 'working', percent, charging: progress.charging };
+  return { type: 'working', percent, working: progress.working };
 }

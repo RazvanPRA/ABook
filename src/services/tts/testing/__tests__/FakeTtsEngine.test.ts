@@ -81,7 +81,10 @@ it('records preparations, tells progress and removals', async () => {
     rtf: 1,
     error: null,
     whole: false,
-    charging: false,
+    working: false,
+    lowBattery: false,
+    inRow: 0,
+    inRowMs: 0,
   };
   engine.progress(progress);
   leave();
@@ -89,4 +92,15 @@ it('records preparations, tells progress and removals', async () => {
   expect(listener).toHaveBeenCalledTimes(1);
   await engine.removePrepared('b1');
   expect(engine.removed).toEqual(['b1']);
+});
+
+it('records removals of other voices and the kept books', async () => {
+  const engine = new FakeTtsEngine();
+  await engine.removePrepared('b1', 'v');
+  expect(engine.removed).toEqual([]);
+  expect(engine.otherVoicesRemoved).toEqual([
+    { bookId: 'b1', keptVoiceId: 'v' },
+  ]);
+  engine.setKeptBooks(['b1']);
+  expect(engine.keptBooks).toEqual([['b1']]);
 });

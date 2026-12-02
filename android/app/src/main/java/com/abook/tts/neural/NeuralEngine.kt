@@ -24,7 +24,13 @@ class PrepareProgress(
     /** Why the first sentence not ready couldn't be prepared; `null` while it may still be. */
     val error: SpeechError?,
     val whole: Boolean,
-    val charging: Boolean,
+    /** The whole book is being prepared now (charging, or kept on battery). */
+    val working: Boolean,
+    /** The whole book is kept but waits: low battery, not charging (M9). */
+    val lowBattery: Boolean,
+    /** Sentences on disk in a row from the first, and their audio (the same as `ready` for a play). */
+    val inRow: Int,
+    val inRowMs: Long,
 )
 
 /** What the voices keep on the device, in bytes (`getStorageInfo`). */
@@ -119,7 +125,13 @@ class NeuralEngine(
    * Replaces what is prepared to disk: `texts` of `bookId`, in reading order; an unknown or system
    * voice stops preparing. Reports at once, then after each sentence.
    */
-  fun prepare(bookId: String, voiceId: String?, texts: List<String>, notice: PrepareNotice?) {
+  fun prepare(
+      bookId: String,
+      voiceId: String?,
+      texts: List<String>,
+      notice: PrepareNotice?,
+      keep: Boolean,
+  ) {
     handler.post {
       val voice = NeuralModel.parse(voiceId)
       val whole = notice != null
@@ -127,7 +139,12 @@ class NeuralEngine(
           if (voice == null || voiceId == null) null
           else
               PrepareJob(
-                  bookId, voiceId, texts.map { SynthKey(voice.first, voice.second, it) }, whole)
+                  bookId,
+                  voiceId,
+                  texts.map { SynthKey(voice.first, voice.second, it) },
+                  whole,
+                  keep = whole && keep,
+              )
       if (whole) {
         books.start(job, notice)
       } else {
@@ -147,13 +164,23 @@ class NeuralEngine(
     handler.post { books.start(null, null) }
   }
 
-  /** Removes everything prepared for the book; `done` once it is gone. */
-  fun removePrepared(bookId: String, done: () -> Unit) {
-    handler.post { if (books.isPreparing(bookId)) books.start(null, null) }
+  /**
+   * Removes everything prepared for the book, or with `exceptVoiceId`, its audio in every other
+   * voice (a kept book prepared for a new voice, M9 decision 9); `done` once it is gone.
+   */
+  fun removePrepared(bookId: String, exceptVoiceId: String?, done: () -> Unit) {
+    val except = NeuralModel.parse(exceptVoiceId)
+    if (except == null) handler.post { if (books.isPreparing(bookId)) books.start(null, null) }
     queue.afterCurrent {
-      cache.removeBook(bookId)
+      cache.removeBook(bookId, except?.let { (model, speaker) -> "${model.id}-${speaker.key}" })
       done()
     }
+  }
+
+  /** The books whose prepared audio is never removed to make room (M9 decision 3). */
+  fun setKeptBooks(bookIds: List<String>) {
+    cache.setKept(bookIds)
+    queue.capChanged()
   }
 
   /** The limit for every book's prepared audio; a lower one removes the least recently played. */
@@ -226,6 +253,8 @@ class NeuralEngine(
   private fun progressOf(job: PrepareJob): PrepareProgress {
     var ready = 0
     var readyMs = 0L
+    var inRow = 0
+    var inRowMs = 0L
     var firstMissing: SynthKey? = null
     for (key in job.keys) {
       val ms = cache.lengthMs(job.bookId, key)
@@ -236,6 +265,10 @@ class NeuralEngine(
       } else {
         ready += 1
         readyMs += ms
+        if (firstMissing == null) {
+          inRow += 1
+          inRowMs += ms
+        }
       }
     }
     val error = firstMissing?.let { queue.skippedError(job, it) }
@@ -248,7 +281,10 @@ class NeuralEngine(
         queue.rtf,
         error,
         job.whole,
-        job.whole && books.charging,
+        job.whole && books.working,
+        job.whole && books.lowBattery,
+        inRow,
+        inRowMs,
     )
   }
 

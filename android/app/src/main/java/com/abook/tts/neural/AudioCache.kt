@@ -18,6 +18,13 @@ class AudioCache(context: Context) {
   private var totalBytes = -1L
   /** Every book's prepared audio together stays under this (`Settings.audioCapMb`, M7 step 5). */
   @Volatile var capBytes = DEFAULT_CAP_BYTES
+  /** Folders of kept books (M9): never removed to make room. */
+  @Volatile private var kept: Set<String> = emptySet()
+
+  /** The books whose audio is kept out of the eviction under `capBytes` (M9 decision 3). */
+  fun setKept(bookIds: Collection<String>) {
+    kept = bookIds.mapTo(HashSet(), ::safe)
+  }
 
   /** The length of `key`'s prepared audio, `null` when it isn't on disk. */
   @Synchronized
@@ -62,12 +69,18 @@ class AudioCache(context: Context) {
     }
   }
 
-  /** Everything prepared for the book, in every voice. */
+  /** Everything prepared for the book, in every voice but `except` (`model-speaker`, M9). */
   @Synchronized
-  fun removeBook(bookId: String) {
+  fun removeBook(bookId: String, except: String? = null) {
     val book = File(root, safe(bookId))
-    lengths.keys.removeAll { it.parentFile == book }
-    book.deleteRecursively()
+    if (except == null) {
+      lengths.keys.removeAll { it.parentFile == book }
+      book.deleteRecursively()
+    } else {
+      val gone = book.listFiles().orEmpty().filter { it.isDirectory && it.name != except }
+      lengths.keys.removeAll { it in gone }
+      gone.forEach { it.deleteRecursively() }
+    }
     totalBytes = -1
   }
 
@@ -94,13 +107,16 @@ class AudioCache(context: Context) {
 
   /**
    * Makes room under `capBytes` by removing the other books (every book when `bookId` is `null`),
-   * the least recently played first; `false` when `bookId` alone is over it.
+   * the least recently played first, never a kept one; `false` when what is left is still over it.
    */
   @Synchronized
   fun makeRoom(bookId: String?, capBytes: Long): Boolean {
     if (bytes() <= capBytes) return true
     val keep = bookId?.let(::safe)
-    val others = root.listFiles().orEmpty().filter { it.isDirectory && it.name != keep }
+    val others =
+        root.listFiles().orEmpty().filter {
+          it.isDirectory && it.name != keep && it.name !in kept
+        }
     for (book in others.sortedBy { it.lastModified() }) {
       if (bytes() <= capBytes) break
       Log.i(TAG, "evicting " + book.name + " to stay under the cap")

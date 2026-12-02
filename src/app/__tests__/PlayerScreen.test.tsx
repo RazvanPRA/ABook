@@ -401,7 +401,10 @@ describe('states', () => {
         rtf: 1.2,
         error: null,
         whole: false,
-        charging: false,
+        working: false,
+        lowBattery: false,
+        inRow: 0,
+        inRowMs: 0,
       }),
     );
     expect(screen.queryByText(/Se pregătește vocea/)).toBeNull();
@@ -428,7 +431,10 @@ describe('states', () => {
         rtf: 1.2,
         error: null,
         whole: false,
-        charging: false,
+        working: false,
+        lowBattery: false,
+        inRow: 0,
+        inRowMs: 0,
       }),
     );
     expect(app.tts.speaking).toBe(sentence(0, 0));

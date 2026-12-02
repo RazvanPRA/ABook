@@ -133,8 +133,8 @@ export function createNativeTtsEngine(
     },
     prefetch: ({ voiceId, texts }) =>
       native.prefetch({ voiceId, texts: [...texts] }),
-    prepare: ({ bookId, voiceId, texts, wholeBook = null }) =>
-      native.prepare({ bookId, voiceId, texts: [...texts], wholeBook }),
+    prepare: ({ bookId, voiceId, texts, wholeBook = null, keep = false }) =>
+      native.prepare({ bookId, voiceId, texts: [...texts], wholeBook, keep }),
     cancelWholeBook: () => native.cancelWholeBook(),
     warmUp: voiceId => native.warmUp(voiceId),
     onPrepare(listener) {
@@ -143,7 +143,9 @@ export function createNativeTtsEngine(
       );
       return () => subscription.remove();
     },
-    removePrepared: bookId => native.removePrepared(bookId),
+    removePrepared: (bookId, exceptVoiceId) =>
+      native.removePrepared(bookId, exceptVoiceId ?? null),
+    setKeptBooks: bookIds => native.setKeptBooks([...bookIds]),
     setPreparedCap: bytes => native.setPreparedCap(bytes),
     keepPrepared: bookIds => native.keepPrepared([...bookIds]),
     removeAllPrepared: () => native.removeAllPrepared(),

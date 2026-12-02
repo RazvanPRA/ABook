@@ -85,18 +85,22 @@ class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec
                   title = it.getString("title").orEmpty(),
                   working = it.getString("working").orEmpty(),
                   waiting = it.getString("waiting").orEmpty(),
+                  lowBattery = it.getString("lowBattery").orEmpty(),
                   channelName = it.getString("channelName").orEmpty(),
               )
             }
-    neural.prepare(bookId, voiceId, texts, notice)
+    neural.prepare(bookId, voiceId, texts, notice, request.getBoolean("keep"))
   }
 
   override fun cancelWholeBook() = neural.cancelWholeBook()
 
   override fun warmUp(voiceId: String) = neural.warmUp(voiceId)
 
-  override fun removePrepared(bookId: String, promise: Promise) =
-      neural.removePrepared(bookId) { promise.resolve(null) }
+  override fun removePrepared(bookId: String, exceptVoiceId: String?, promise: Promise) =
+      neural.removePrepared(bookId, exceptVoiceId) { promise.resolve(null) }
+
+  override fun setKeptBooks(bookIds: ReadableArray) =
+      neural.setKeptBooks((0 until bookIds.size()).mapNotNull { bookIds.getString(it) })
 
   override fun setPreparedCap(bytes: Double) = neural.setPreparedCap(bytes.toLong())
 
@@ -190,7 +194,10 @@ class AbookTtsModule(reactContext: ReactApplicationContext) : NativeAbookTtsSpec
           putDouble("rtf", progress.rtf)
           putString("error", progress.error?.code.orEmpty())
           putBoolean("whole", progress.whole)
-          putBoolean("charging", progress.charging)
+          putBoolean("working", progress.working)
+          putBoolean("lowBattery", progress.lowBattery)
+          putInt("inRow", progress.inRow)
+          putDouble("inRowMs", progress.inRowMs.toDouble())
         })
   }
 

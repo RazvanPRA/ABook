@@ -97,6 +97,7 @@ RCT_EXPORT_MODULE(AbookTts)
 }
 
 - (void)removePrepared:(NSString *)bookId
+         exceptVoiceId:(NSString *)exceptVoiceId
                resolve:(RCTPromiseResolveBlock)resolve
                 reject:(RCTPromiseRejectBlock)reject
 {
@@ -108,6 +109,10 @@ RCT_EXPORT_MODULE(AbookTts)
 }
 
 - (void)keepPrepared:(NSArray *)bookIds
+{
+}
+
+- (void)setKeptBooks:(NSArray *)bookIds
 {
 }
 

@@ -19,7 +19,10 @@ function setup() {
     prepare: jest.fn<void, Parameters<Spec['prepare']>>(),
     cancelWholeBook: jest.fn(),
     warmUp: jest.fn((_voiceId: string) => {}),
-    removePrepared: jest.fn(async (_bookId: string) => {}),
+    removePrepared: jest.fn(
+      async (_bookId: string, _exceptVoiceId: string | null) => {},
+    ),
+    setKeptBooks: jest.fn((_bookIds: string[]) => {}),
     setPreparedCap: jest.fn((_bytes: number) => {}),
     keepPrepared: jest.fn((_bookIds: string[]) => {}),
     removeAllPrepared: jest.fn(async () => {}),
@@ -235,7 +238,10 @@ describe('preparing to disk', () => {
     rtf: 1.2,
     error: '',
     whole: false,
-    charging: false,
+    working: false,
+    lowBattery: false,
+    inRow: 0,
+    inRowMs: 0,
   };
 
   it('passes the book of a sentence, so its prepared audio can play', () => {
@@ -262,6 +268,7 @@ describe('preparing to disk', () => {
       voiceId: PROGRESS.voiceId,
       texts,
       wholeBook: null,
+      keep: false,
     });
     expect(native.prepare.mock.calls[0]?.[0].texts).not.toBe(texts);
   });
@@ -284,6 +291,7 @@ describe('preparing to disk', () => {
       title: 'Carte',
       working: 'Se pregătește',
       waiting: 'Așteaptă',
+      lowBattery: 'Baterie',
       channelName: 'Voce',
     };
     engine.prepare({
@@ -291,8 +299,12 @@ describe('preparing to disk', () => {
       voiceId: PROGRESS.voiceId,
       texts: [],
       wholeBook,
+      keep: true,
     });
-    expect(native.prepare.mock.lastCall?.[0].wholeBook).toEqual(wholeBook);
+    expect(native.prepare.mock.lastCall?.[0]).toMatchObject({
+      wholeBook,
+      keep: true,
+    });
     engine.cancelWholeBook();
     expect(native.cancelWholeBook).toHaveBeenCalled();
   });
@@ -306,7 +318,20 @@ describe('preparing to disk', () => {
   it('removes what was prepared for a book', async () => {
     const { native, engine } = setup();
     await engine.removePrepared('b1');
-    expect(native.removePrepared).toHaveBeenCalledWith('b1');
+    expect(native.removePrepared).toHaveBeenCalledWith('b1', null);
+    await engine.removePrepared('b1', PROGRESS.voiceId);
+    expect(native.removePrepared).toHaveBeenLastCalledWith(
+      'b1',
+      PROGRESS.voiceId,
+    );
+  });
+
+  it('sends the kept books, as a copy', () => {
+    const { native, engine } = setup();
+    const ids = ['b1', 'b2'];
+    engine.setKeptBooks(ids);
+    expect(native.setKeptBooks).toHaveBeenCalledWith(ids);
+    expect(native.setKeptBooks.mock.calls[0]?.[0]).not.toBe(ids);
   });
 
   it('sends the audio limit and clears every prepared book', async () => {

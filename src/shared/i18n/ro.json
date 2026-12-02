@@ -353,6 +353,7 @@
       "notice": {
         "working": "Se pregătește vocea",
         "waiting": "Continuă când pui telefonul la încărcat",
+        "lowBattery": "Bateria e sub 20% · continuă când pui telefonul la încărcat",
         "channel": "Pregătirea vocii"
       }
     },

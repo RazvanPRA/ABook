@@ -22,19 +22,24 @@ import com.abook.R
 data class PrepareNotice(
     val bookId: String,
     val title: String,
-    /** Shown while charging, followed by the percentage. */
+    /** Shown while it is being prepared, followed by the percentage. */
     val working: String,
-    /** Shown while unplugged. */
+    /** Shown while it waits for the charger. */
     val waiting: String,
+    /** Shown while a kept book waits because the battery is low (M9). */
+    val lowBattery: String,
     val channelName: String,
     val percent: Int = 0,
-    val charging: Boolean = false,
+    /** Being prepared now: charging, or a kept book on battery above the threshold. */
+    val running: Boolean = false,
+    val batteryLow: Boolean = false,
 )
 
 /**
- * Keeps the process, and while charging the CPU, alive while a whole book is prepared (M6 step 7,
- * decision 17). It stays while unplugged, without a wake lock, because Android 12+ doesn't let an
- * app start a foreground service from the background when the charger comes back.
+ * Keeps the process, and while it works the CPU, alive while a whole book is prepared (M6 step 7,
+ * decision 17; on battery too for a kept book, M9). While it waits for the charger it stays, without
+ * a wake lock, because Android 12+ doesn't let an app start a foreground service from the background
+ * when the charger comes back.
  */
 class PrepareService : Service() {
   private var wakeLock: PowerManager.WakeLock? = null
@@ -56,7 +61,7 @@ class PrepareService : Service() {
           ServiceCompat.startForeground(this, ID, build(this, notice ?: EMPTY), type)
         }
         .onFailure { stopSelf() }
-    if (notice == null) stopSelf() else keepAwake(notice.charging)
+    if (notice == null) stopSelf() else keepAwake(notice.running)
     return START_NOT_STICKY
   }
 
@@ -68,7 +73,7 @@ class PrepareService : Service() {
 
   private fun update(notice: PrepareNotice) {
     manager(this).notify(ID, build(this, notice))
-    keepAwake(notice.charging)
+    keepAwake(notice.running)
   }
 
   private fun keepAwake(awake: Boolean) {
@@ -86,7 +91,7 @@ class PrepareService : Service() {
     private const val ID = 2
     private const val CHANNEL = "prepare"
     private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-    private val EMPTY = PrepareNotice("", "", "", "", "ABook")
+    private val EMPTY = PrepareNotice("", "", "", "", "", "ABook")
     private var running: PrepareService? = null
     private var current: PrepareNotice? = null
 
@@ -115,7 +120,12 @@ class PrepareService : Service() {
             .createNotificationChannel(
                 NotificationChannel(CHANNEL, notice.channelName, NotificationManager.IMPORTANCE_LOW))
       }
-      val text = if (notice.charging) "${notice.working} · ${notice.percent}%" else notice.waiting
+      val text =
+          when {
+            notice.running -> "${notice.working} · ${notice.percent}%"
+            notice.batteryLow -> notice.lowBattery
+            else -> notice.waiting
+          }
       return NotificationCompat.Builder(context, CHANNEL)
           .setSmallIcon(R.drawable.ic_playback)
           .setContentTitle(notice.title)

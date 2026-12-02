@@ -32,6 +32,7 @@ export function useWholeBook(book: BookMeta) {
         title: book.title,
         working: t('book.prepare.notice.working'),
         waiting: t('book.prepare.notice.waiting'),
+        lowBattery: t('book.prepare.notice.lowBattery'),
         channelName: t('book.prepare.notice.channel'),
       }),
     );
