@@ -1,30 +1,18 @@
-import type { ZodType } from 'zod';
 import {
   bookOrderSchema,
   chapterPartsManifestSchema,
   toChapterIndex,
   type BookId,
 } from '@/shared/domain';
+import { noSlice, type TimeSlice } from '@/shared/utils';
 import { bookKey, chapterKey, rootKey, type Entries } from '@/storage';
 import { backupKey, type BackupKey } from './backupKey';
+import { isValidEntry, parsed } from './entryValue';
 
 export type EntriesCheck =
   | { ok: true; order: BookId[] }
   /** The first key that is unknown, invalid, or doesn't fit with the others. */
   | { ok: false; key: string };
-
-/** The value as its schema reads it; `undefined` when it isn't JSON or doesn't pass. */
-function parsed<T>(raw: string | undefined, schema: ZodType<T>): T | undefined {
-  if (raw === undefined) {
-    return undefined;
-  }
-  try {
-    const result = schema.safeParse(JSON.parse(raw));
-    return result.success ? result.data : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 /** The part count of a chapter stored in parts; 0 for a whole (or missing) chapter. */
 const partsOf = (entries: Readonly<Entries>, id: BookId, chapter: number) =>
@@ -66,31 +54,41 @@ function misplaced(
 }
 
 /**
- * Checks a backup's entries before anything is written (M7 decision 2): every key is one the app
- * writes and its value passes its schema; every listed book has a meta, every book key belongs to a
- * listed book, and a chapter stored in parts has all of them. A missing `abk:books` is an empty
- * library.
+ * How the entries fit together, once each value passed `isValidEntry`: every listed book has a
+ * meta, every book key belongs to a listed book, and a chapter stored in parts has all of them. A
+ * missing `abk:books` is an empty library. Cheap: it parses only the order and the manifests.
  */
-export function validateEntries(entries: Readonly<Entries>): EntriesCheck {
-  const kinds: [string, BackupKey][] = [];
-  for (const [key, raw] of Object.entries(entries)) {
-    const kind = backupKey(key);
-    if (kind === null || parsed(raw, kind.schema) === undefined) {
-      return { ok: false, key };
-    }
-    kinds.push([key, kind]);
-  }
+export function checkStructure(entries: Readonly<Entries>): EntriesCheck {
   const order = parsed(entries[rootKey('books')], bookOrderSchema) ?? [];
   const unlisted = order.find(id => entries[bookKey(id, 'meta')] === undefined);
   if (unlisted !== undefined) {
     return { ok: false, key: bookKey(unlisted, 'meta') };
   }
   const library: Library = { entries, listed: new Set(order) };
-  for (const [key, kind] of kinds) {
-    const wrong = misplaced(library, key, kind);
+  for (const key of Object.keys(entries)) {
+    const kind = backupKey(key);
+    const wrong = kind === null ? key : misplaced(library, key, kind);
     if (wrong !== null) {
       return { ok: false, key: wrong };
     }
   }
   return { ok: true, order };
+}
+
+/**
+ * Checks a backup's entries before anything is written (M7 decision 2): every key is one the app
+ * writes and its value passes its schema, then `checkStructure`. The value checks run in slices
+ * (M8 step 5), so a big backup doesn't freeze the UI.
+ */
+export async function validateEntries(
+  entries: Readonly<Entries>,
+  slice: TimeSlice = noSlice,
+): Promise<EntriesCheck> {
+  for (const [key, raw] of Object.entries(entries)) {
+    if (!isValidEntry(key, raw)) {
+      return { ok: false, key };
+    }
+    await slice();
+  }
+  return checkStructure(entries);
 }

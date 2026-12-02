@@ -37,6 +37,15 @@ const implementations: [string, () => FileStore][] = [
       return createReactNativeFsFileStore();
     },
   ],
+  [
+    'reactNativeFsFileStore, text in 4-unit pieces',
+    () => {
+      fsMock.__reset();
+      fsMock.__writeFile(SOURCE, CONTENT);
+      // Every cut then lands next to, or inside, a multi-byte character
+      return createReactNativeFsFileStore(RNFS, 4);
+    },
+  ],
 ];
 
 describe.each(implementations)('%s (FileStore contract)', (_name, create) => {
@@ -145,6 +154,15 @@ describe.each(implementations)('%s (FileStore contract)', (_name, create) => {
     expect(await store.list(store.cacheDir())).toEqual(['abook-backup.json']);
     await store.remove(path);
     expect(await store.exists(path)).toBe(false);
+  });
+
+  it('keeps every character across many pieces: 2-, 3- and 4-byte ones', async () => {
+    const path = `${store.cacheDir()}/lung.json`;
+    const text = '{"t":"Nică — ș📚ț„x”"}'.repeat(40);
+    await store.writeText(path, text);
+    expect(await store.readText(path)).toBe(text);
+    await store.writeText(path, '');
+    expect(await store.readText(path)).toBe('');
   });
 
   it('rejects text into a missing directory, and a missing text file', async () => {

@@ -30,6 +30,7 @@ async function coldRun(adb) {
 }
 
 async function warmRun(adb) {
+  adb.requireForeground();
   adb.shell('input keyevent KEYCODE_HOME');
   await sleep(1500);
   return p.parseAmStart(adb.shell(`am start -W -n ${ACTIVITY}`));
@@ -74,6 +75,7 @@ async function scroll(adb, { swipes }) {
     [high, low],
   ]) {
     for (let i = 0; i < swipes; i += 1) {
+      adb.requireForeground();
       adb.shell(`input swipe ${x} ${from} ${x} ${to} 250`);
       await sleep(500);
     }

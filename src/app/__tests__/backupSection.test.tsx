@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SettingsScreen, type RestoreBackup } from '@/features/settings';
 import { NOW } from '@/shared/domain/__fixtures__/rawValues';
 import { CURRENT_SCHEMA_VERSION } from '@/storage';
@@ -121,6 +121,53 @@ describe('Settings › Backup', () => {
         ok: true,
         summary: expect.objectContaining({ bookIds: [A] }),
       }),
+    );
+  });
+
+  it('says what it is doing while it works, and stops saying it after', async () => {
+    const app = await playerApp({ id: A });
+    let shared: () => void = () => {};
+    jest.spyOn(app.sharer, 'share').mockImplementation(
+      () =>
+        new Promise<void>(resolve => {
+          shared = resolve;
+        }),
+    );
+    await show(app);
+    await fireEvent.press(exportButton());
+    await settle();
+    const status = screen.getByTestId('backup-status');
+    expect(status).toHaveTextContent('Se pregătește backup-ul…');
+    expect(status.props.accessibilityLiveRegion).toBe('polite');
+    await act(async () => shared());
+    await settle();
+    expect(screen.queryByTestId('backup-status')).toBeNull();
+  });
+
+  it('says it checks the picked backup, then that it restores', async () => {
+    const app = await playerApp({ id: A });
+    const { path } = await app.services.backupRepository.exportTo(new Date());
+    let picked: (uri: string) => void = () => {};
+    jest.spyOn(app.backupPicker, 'pickBackup').mockImplementation(
+      () =>
+        new Promise(resolve => {
+          picked = uri => resolve({ name: 'b.json', uri, sizeBytes: 1 });
+        }),
+    );
+    await show(app, () => new Promise<void>(() => {}));
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Importă backup' }),
+    );
+    await settle();
+    expect(screen.getByTestId('backup-status')).toHaveTextContent(
+      'Se verifică backup-ul…',
+    );
+    await act(async () => picked(path));
+    await settle();
+    expect(screen.queryByTestId('backup-status')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Restaurează' }));
+    expect(screen.getByTestId('backup-status')).toHaveTextContent(
+      'Se restaurează biblioteca…',
     );
   });
 
