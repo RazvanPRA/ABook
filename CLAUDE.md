@@ -34,6 +34,7 @@ npm run dev:pdfs -- --push [--samples]  # test PDFs → .dev-pdfs/ → the app's
 npm run perf -- launch|startup|scroll|memory|battery [--serial X] [--label Y]  # M8 measurements → android/build/perf/ (AbookPerf markers: am start --ez abookPerf true)
 npm run a11y -- --label <screen> [--serial X]  # accessibility audit of the screen on the device (labels, 44/48 dp targets, toggle states) → android/build/a11y/
 npm run tts:model      # sherpa-onnx AAR + Piper/Kokoro models (pinned SHA-256) → gitignored assets; needed before any native build
+npm run icon           # app icon from assets/brand/app-icon.svg on color.bg: Android adaptive + themed, legacy, Play Store, iOS (PNGs are committed)
 ```
 
 The PDF WebView page (2.4 MB, gitignored) is generated from `src/services/pdf/webview/page` + `pdfjs-dist` by `scripts/build-pdf-webview.js`, twice: as a TS module (`src/services/pdf/webview/generated/`, for iOS, tsc and Jest) and as `android/app/src/main/assets/pdf-webview.html`, which Android loads by URL (`loadPdfWebViewSource.android.ts`, since M8 step 6; the Gradle build stops without it). A test fails when either is stale.

@@ -334,6 +334,14 @@ Differences kept:
 - **`PLAN.md`:** M8 ✅ with its result; the risks closed in M8 (backup speed, highlight, stale `files/tts/`, interrupted imports, the WebView page as an asset) marked. iOS stays in M9.
 - **Left open, for the owner:** the TalkBack gestures on the phone (step 9), the 30-minute / 1-hour runs (step 7), Kokoro playing an already prepared chapter (step 7), the one-off stalls of 102–159 ms per session (step 6a).
 
+#### 13. App icon (after closing)
+- The app still had React Native's default Android icon. The owner chose, from four concepts (open book + waves, headphones + book, PDF page + waveform, book + play), **headphones around a book**, in `color.accent` on `color.bg`.
+
+**Done** (2026-12-02).
+- One source: `assets/brand/app-icon.svg` (the motif on the 108 dp adaptive canvas, inside the safe circle). `scripts/build-app-icon.js` (`npm run icon`) renders it with sharp, which `react-native-bootsplash` already brings: an Android 8+ adaptive icon (`mipmap-anydpi-v26`, background `@color/ic_launcher_background` = `color.bg`, foreground PNG and a **monochrome** layer for themed icons on Android 13+, whose alpha follows the motif's brightness so the book's details stay visible), the legacy `ic_launcher` / `ic_launcher_round` PNGs for Android 7, `ic_launcher-playstore.png` (512 px) and the iOS AppIcon set (opaque, with filenames in `Contents.json`). The PNGs are committed. Unlike the licences, they are not rebuilt in `check`, because rendered bytes can change with a sharp version.
+- `__tests__/native/app-icon.test.ts` guards the adaptive XML, the background token and the size of every PNG (Android densities, Play Store, every iOS slot).
+- *Emulator:* the debug APK lists `res/mipmap-anydpi-v26/ic_launcher.xml` as the app icon (`aapt2 dump badging`), and "Audiobook PDF" shows the new icon in the app list. The default icon still in the emulator's hotseat belongs to another app.
+
 ## Reused
 
 The M3 stall ticker, `readStorageStats` / `readUsage` (batching), `validateEntries` / `pruneEntries` / `backupKey`, `settingsWriter`, `useBootstrap` (boot order), the player's LRU cache, `EspeakData` / `ModelSize`, the M1 contrast test, `uiautomator dump` (M1), `run-android.ps1` and its logs, `dumpsys` / `logcat AbookNeural` (M6), `Section`, `Card`, `ListRow`, `ScreenHeader`.

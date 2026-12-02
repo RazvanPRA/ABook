@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108">
+  <!--
+    App icon motif: headphones around a book, in color.accent (#F0B13C); details in color.onAccent.
+    The 108 x 108 canvas is Android's adaptive-icon foreground: keep the motif inside the safe circle
+    (r = 33 around 54,54). The background (color.bg) is added by scripts/build-app-icon.js.
+    After a change: npm run icon.
+  -->
+  <g transform="translate(54 54) scale(0.92) translate(-54 -55)">
+    <rect x="43" y="45" width="22" height="30" rx="3" fill="#F0B13C"/>
+    <rect x="43" y="45" width="5" height="30" rx="2" fill="#1A1405" fill-opacity="0.35"/>
+    <path d="M52 53 H60 M52 58 H60" stroke="#1A1405" stroke-opacity="0.6" stroke-width="2" stroke-linecap="round" fill="none"/>
+    <path d="M31 66 V58 A23 23 0 0 1 77 58 V66" stroke="#F0B13C" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <rect x="27" y="60" width="10" height="17" rx="4" fill="#F0B13C"/>
+    <rect x="71" y="60" width="10" height="17" rx="4" fill="#F0B13C"/>
+  </g>
+</svg>
