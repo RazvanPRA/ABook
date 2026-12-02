@@ -197,10 +197,6 @@ const importSlice = createSlice({
       state.form[field] = value;
       state.edited[field] = true;
     },
-    /** "Pregătește audio imediat" (M9); saved with the rest of the form. */
-    keepAudioChanged: (state, action: PayloadAction<boolean>) => {
-      state.form.keepAudio = action.payload;
-    },
     /** "Adaugă în bibliotecă": only while the import runs or after it ended well, with a title. */
     importSubmitted: state => {
       const running = allowed(state, 'importSubmitted', [
@@ -232,7 +228,6 @@ export const {
   importFailed,
   importCancelled,
   formChanged,
-  keepAudioChanged,
   importSubmitted,
   importReset,
 } = importSlice.actions;

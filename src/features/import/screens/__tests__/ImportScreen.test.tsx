@@ -82,31 +82,6 @@ describe('ImportScreen before a file is picked', () => {
     expect(button('Adaugă în bibliotecă')).toBeEnabled();
   });
 
-  it('writes the audio option into the new book, whenever the import ends', async () => {
-    const setup = createScreenStore({ pages: book(12) });
-    setup.store.dispatch(
-      settingsHydrated({ ...DEFAULT_SETTINGS, voiceId: KOKORO }),
-    );
-    setup.picker.next(PICKED);
-    await renderImportScreen(setup);
-    await fireEvent.press(button('Alege PDF'));
-    await fireEvent(
-      screen.getByRole('switch', { name: 'Pregătește audio imediat' }),
-      'valueChange',
-      true,
-    );
-    // Before or after the import ends, as the user may: submitting saves the form
-    await fireEvent.press(button('Adaugă în bibliotecă'));
-    await waitFor(async () => {
-      const { bookId } = setup.store.getState().import;
-      expect(bookId).not.toBeNull();
-      expect(await setup.repo.getMeta(bookId as BookId)).toMatchObject({
-        status: 'ready',
-        keepAudio: true,
-      });
-    });
-  });
-
   it('stays as it is when the picker is closed', async () => {
     const setup = createScreenStore();
     setup.picker.next(null);
@@ -147,22 +122,13 @@ describe('ImportScreen while importing', () => {
     });
   });
 
-  it('offers to prepare the audio at once only with a Kokoro voice', async () => {
+  it('asks nothing about audio: Kokoro prepares every book by itself', async () => {
     const setup = extracting();
+    setup.store.dispatch(
+      settingsHydrated({ ...DEFAULT_SETTINGS, voiceId: KOKORO }),
+    );
     await renderImportScreen(setup);
     expect(screen.queryByRole('switch')).toBeNull();
-    expect(screen.getByText(/alege o voce Kokoro în Setări/)).toBeOnTheScreen();
-    await act(async () => {
-      setup.store.dispatch(
-        settingsHydrated({ ...DEFAULT_SETTINGS, voiceId: KOKORO }),
-      );
-    });
-    const option = screen.getByRole('switch', {
-      name: 'Pregătește audio imediat',
-    });
-    expect(option.props.accessibilityState).toMatchObject({ checked: false });
-    await fireEvent(option, 'valueChange', true);
-    expect(setup.store.getState().import.form.keepAudio).toBe(true);
   });
 
   it('offers no voice language: books are read in English', async () => {
@@ -247,7 +213,7 @@ describe('ImportScreen when the import stopped', () => {
   it('a resumed import can be submitted, and its failure says the chapters are kept', async () => {
     const setup = createScreenStore();
     const { dispatch } = setup.store;
-    const form = { title: 'Ion', author: '', keepAudio: false };
+    const form = { title: 'Ion', author: '' };
     dispatch(
       importResumed({
         bookId: BOOK,

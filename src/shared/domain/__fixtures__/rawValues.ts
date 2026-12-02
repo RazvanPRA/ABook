@@ -18,7 +18,6 @@ export const rawMeta = (overrides: Record<string, unknown> = {}) => ({
   coverColor: 'cover-sample',
   fingerprint: null,
   failure: null,
-  keepAudio: false,
   ...overrides,
 });
 

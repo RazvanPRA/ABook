@@ -1,4 +1,5 @@
 import type { Chapter } from '@/shared/domain';
+import { chapterAudio } from './chapterAudio';
 
 /** How much of a kept book plays from disk (M9 decision 10). */
 export interface ReadyChapters {
@@ -16,16 +17,10 @@ export function readyChapters(
   toc: readonly Pick<Chapter, 'sentenceCount'>[],
   threshold: number,
 ): ReadyChapters {
-  let ready = 0;
-  let sentences = 0;
-  for (const chapter of toc) {
-    sentences += chapter.sentenceCount;
-    if (sentences > inRow) {
-      break;
-    }
-    ready += 1;
-  }
+  const chapters = chapterAudio(inRow, toc, { type: 'idle' });
+  const notReady = chapters.findIndex(chapter => chapter.type !== 'ready');
   const total = toc.length;
+  const ready = notReady < 0 ? total : notReady;
   const needed = Math.min(threshold, total);
   return { ready, total, needed, listenable: total > 0 && ready >= needed };
 }

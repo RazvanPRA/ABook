@@ -35,7 +35,7 @@ describe('005-keep-audio', () => {
   it('is version 5, registered after 004', () => {
     expect(keepAudioMigration.version).toBe(5);
     expect(MIGRATIONS[4]).toBe(keepAudioMigration);
-    expect(CURRENT_SCHEMA_VERSION).toBe(5);
+    expect(CURRENT_SCHEMA_VERSION).toBeGreaterThanOrEqual(5);
   });
 
   it('turns the option off for every book and sets 2 chapters, valid for the new schemas', () => {
@@ -67,13 +67,13 @@ describe('005-keep-audio', () => {
     expect(keepAudioMigration.migrate(once)).toEqual(once);
   });
 
-  it('migrates stored schema-4 values through the runner', async () => {
+  it('migrates stored schema-4 values through the runner, up to 5', async () => {
     const kv = new InMemoryKeyValueStore({
       [META]: v4Meta(),
       [SETTINGS]: v4Settings(),
       [rootKey('schemaVersion')]: '4',
     });
-    await runMigrations(kv, MIGRATIONS);
+    await runMigrations(kv, MIGRATIONS.slice(0, 5));
     const stored = kv.snapshot();
     expect(stored[rootKey('schemaVersion')]).toBe('5');
     expect(parsed(stored[META])).toMatchObject({ keepAudio: false });

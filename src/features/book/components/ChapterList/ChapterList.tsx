@@ -2,14 +2,15 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Chapter, ChapterIndex, Progress } from '@/shared/domain';
 import { AppText, Section } from '@/shared/ui';
+import type { ChapterAudio } from '../../services/chapterAudio';
 import { deriveChapterStatus } from '../../services/deriveChapterStatus';
 import { ChapterRow } from './ChapterRow';
 
 interface ChapterListProps {
   toc: readonly Chapter[];
   progress: Progress | null;
-  /** Chapters whose audio is on disk, from the first (M9); 0 for a live voice. */
-  audioReady: number;
+  /** Each chapter's audio, in toc order (M9 step 6d); `null` for a voice that isn't Kokoro. */
+  audio: readonly ChapterAudio[] | null;
   onPlay: (index: ChapterIndex) => void;
 }
 
@@ -17,7 +18,7 @@ interface ChapterListProps {
 export function ChapterList({
   toc,
   progress,
-  audioReady,
+  audio,
   onPlay,
 }: ChapterListProps) {
   const { t } = useTranslation();
@@ -31,7 +32,7 @@ export function ChapterList({
           key={chapter.index}
           chapter={chapter}
           status={deriveChapterStatus(chapter, progress)}
-          audioReady={chapter.index < audioReady}
+          audio={audio?.[chapter.index]}
           onPlay={onPlay}
         />
       ))}

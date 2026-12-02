@@ -70,7 +70,7 @@ export function BookContentView({
         <ChapterList
           toc={toc}
           progress={progress}
-          audioReady={audio.shown ? audio.chapters.ready : 0}
+          audio={audio.perChapter}
           onPlay={playChapter}
         />
         <BookmarkList

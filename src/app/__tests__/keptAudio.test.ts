@@ -1,4 +1,3 @@
-import { cancelWholeBook } from '@/features/book';
 import { bookRemoved, bookUpserted } from '@/features/library';
 import { settingsChanged, settingsHydrated } from '@/features/settings';
 import type { PrepareProgress } from '@/services/tts';
@@ -20,12 +19,12 @@ const KOKORO = 'neural:kokoro:af_heart';
 const KOKORO_OTHER = 'neural:kokoro:am_michael';
 const PIPER = 'neural:piper:lessac';
 
-/** Two kept books and one that isn't; the library lists them C, B, A. */
+/** Two ready books and one still importing; the library lists them C, B, A. */
 async function keptLibrary() {
   const app = await playerApp(
-    { id: A, meta: { keepAudio: true } },
-    { id: B, meta: { keepAudio: true } },
-    { id: C },
+    { id: A },
+    { id: B },
+    { id: C, meta: { status: 'processing' } },
   );
   return app;
 }
@@ -58,8 +57,8 @@ const whole = (
   ...extra,
 });
 
-describe('kept books (M9 step 5)', () => {
-  it('prepares the first kept book in library order, kept, with every sentence', async () => {
+describe('every ready book is kept (M9 step 5, 6d)', () => {
+  it('prepares the first ready book in library order, kept, with every sentence', async () => {
     const app = await keptLibrary();
     await withVoice(app, KOKORO);
     expect(app.tts.prepares).toHaveLength(1);
@@ -98,29 +97,6 @@ describe('kept books (M9 step 5)', () => {
     expect(app.tts.prepares).toHaveLength(1);
   });
 
-  it('gives the slot to a book prepared on demand, and takes it back after', async () => {
-    const app = await keptLibrary();
-    await withVoice(app, KOKORO);
-    app.tts.progress(whole(C, { ready: 1 }));
-    await settle();
-    expect(app.tts.prepares).toHaveLength(1);
-    app.tts.progress(whole(C, { ready: 12, finished: true }));
-    await settle();
-    expect(app.tts.prepares.at(-1)).toMatchObject({ bookId: B, keep: true });
-    expect(app.tts.prepares).toHaveLength(2);
-  });
-
-  it('takes the slot back when the book prepared on demand is stopped', async () => {
-    const app = await keptLibrary();
-    await withVoice(app, KOKORO);
-    app.tts.progress(whole(C, { ready: 1 }));
-    await settle();
-    await app.store.dispatch(cancelWholeBook());
-    await settle();
-    expect(app.tts.prepares.at(-1)).toMatchObject({ bookId: B, keep: true });
-    expect(app.tts.prepares).toHaveLength(2);
-  });
-
   it('waits for a voice prepared ahead, and stops when another kind is chosen', async () => {
     const app = await keptLibrary();
     await withVoice(app, PIPER);
@@ -153,29 +129,24 @@ describe('kept books (M9 step 5)', () => {
     expect(app.tts.allRemoved).toBe(0);
   });
 
-  it('moves on when the book being prepared is removed or no longer kept', async () => {
+  it('moves on when the book being prepared is removed', async () => {
     const app = await keptLibrary();
     await withVoice(app, KOKORO);
     app.store.dispatch(bookRemoved(B));
     await settle();
     expect(app.tts.prepares.at(-1)).toMatchObject({ bookId: A });
     expect(app.tts.keptBooks.at(-1)).toEqual([A]);
-    const a = app.store.getState().library.entities[A];
-    if (a) {
-      app.store.dispatch(bookUpserted({ ...a, keepAudio: false }));
-    }
+    app.store.dispatch(bookRemoved(A));
     await settle();
     expect(app.tts.wholeCancels).toBe(1);
     expect(app.tts.keptBooks.at(-1)).toEqual([]);
   });
 
   it('starts an imported book once it is ready, not while it is imported', async () => {
-    const app = await playerApp({
-      id: A,
-      meta: { keepAudio: true, status: 'processing' },
-    });
+    const app = await playerApp({ id: A, meta: { status: 'processing' } });
     await withVoice(app, KOKORO);
     expect(app.tts.prepares).toHaveLength(0);
+    expect(app.tts.keptBooks.at(-1) ?? []).toEqual([]);
     const a = app.store.getState().library.entities[A];
     if (a) {
       app.store.dispatch(bookUpserted({ ...a, status: 'ready' }));
@@ -184,17 +155,22 @@ describe('kept books (M9 step 5)', () => {
     expect(app.tts.prepares.at(-1)).toMatchObject({ bookId: A, keep: true });
   });
 
-  it('"Șterge audio generat" turns the option off for every book', async () => {
+  it('"Șterge audio generat" removes the audio, then prepares every book again', async () => {
     const app = await keptLibrary();
     await withVoice(app, KOKORO);
+    app.tts.progress(whole(B, { ready: 12, finished: true }));
+    await settle();
+    expect(app.tts.prepares.at(-1)).toMatchObject({ bookId: A });
     app.store.dispatch(generatedAudioClearRequested());
     await settle();
-    const { bookRepository } = app.services;
-    expect(await bookRepository.getMeta(A)).toMatchObject({ keepAudio: false });
-    expect(await bookRepository.getMeta(B)).toMatchObject({ keepAudio: false });
-    expect(app.tts.wholeCancels).toBeGreaterThanOrEqual(1);
-    expect(app.tts.keptBooks.at(-1)).toEqual([]);
+    expect(app.tts.allRemoved).toBe(1);
+    expect(app.tts.prepares.at(-1)).toMatchObject({ bookId: B, keep: true });
+    expect(app.tts.prepares.filter(request => request.wholeBook)).toHaveLength(
+      3,
+    );
+    expect(app.tts.keptBooks.at(-1)).toEqual([B, A]);
   });
+
   it('stops the job of the old store when a new store takes over', async () => {
     const app = await keptLibrary();
     await withVoice(app, KOKORO);
@@ -320,7 +296,7 @@ describe('every Kokoro voice (M9 step 6c)', () => {
 
   /** One kept book, A, with the four Kokoro voices listed. */
   async function oneKept() {
-    const app = await playerApp({ id: A, meta: { keepAudio: true } });
+    const app = await playerApp({ id: A });
     app.tts.voices = [...app.tts.voices, ...KOKORO_VOICES];
     return app;
   }

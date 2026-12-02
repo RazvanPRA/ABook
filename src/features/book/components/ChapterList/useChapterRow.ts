@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import type { Chapter } from '@/shared/domain';
 import type { ColorToken } from '@/shared/theme';
 import type { IconName, ListRowTone } from '@/shared/ui';
+import type { ChapterAudio } from '../../services/chapterAudio';
 import { chapterTitle } from '../../services/chapterTitle';
 import type { ChapterStatus } from '../../services/deriveChapterStatus';
 
@@ -38,7 +39,7 @@ const LOOKS: Record<ChapterStatus, ChapterLook> = {
 export function useChapterRow(
   chapter: Chapter,
   status: ChapterStatus,
-  audioReady = false,
+  audio?: ChapterAudio,
 ) {
   const { t } = useTranslation();
   const { startPage: from, endPage: to } = chapter;
@@ -55,12 +56,16 @@ export function useChapterRow(
   const statusLabel = t(`book.chapters.status.${status}`);
   return {
     title,
-    pages: audioReady ? t('book.chapters.audioReady', { pages }) : pages,
+    pages: audio
+      ? t(`book.chapters.audio.${audio.type}`, { pages, ...audio })
+      : pages,
     label: [
       title,
       pagesLabel,
       statusLabel,
-      ...(audioReady ? [t('book.chapters.audioReadyLabel')] : []),
+      ...(audio
+        ? [t(`book.chapters.audioLabel.${audio.type}`, { ...audio })]
+        : []),
     ].join(', '),
     look: LOOKS[status],
   };

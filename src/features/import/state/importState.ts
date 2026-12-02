@@ -41,7 +41,7 @@ export const initialImportState: ImportState = {
   stored: null,
   pageCount: 0,
   chaptersSaved: 0,
-  form: { title: '', author: '', keepAudio: false },
+  form: { title: '', author: '' },
   edited: { title: false, author: false },
   submitted: false,
   resumed: false,

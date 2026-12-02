@@ -9,15 +9,15 @@ export interface VoicesDone {
 }
 
 /**
- * How many Kokoro voices hold a kept book whole on disk (M9 step 6c): read when the screen opens,
+ * How many Kokoro voices hold the book whole on disk (M9 step 6c): read when the screen opens,
  * and again each time one of the book's voices finishes. `null` until read, or for a book that
- * isn't kept and ready.
+ * isn't ready.
  */
 export function useKokoroVoicesDone(book: BookMeta): VoicesDone | null {
   const dispatch = useBookDispatch();
   const [found, setFound] = useState<VoicesDone | null>(null);
   const [revision, setRevision] = useState(0);
-  const readable = book.status === 'ready' && book.keepAudio;
+  const readable = book.status === 'ready';
   useEffect(
     () =>
       dispatch(

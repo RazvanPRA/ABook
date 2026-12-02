@@ -27,9 +27,10 @@ interface Running {
 }
 
 /**
- * Books marked `keepAudio` are turned into audio one at a time, in library order, in every voice
- * prepared ahead (Kokoro): the saved one for every book first, then the others (M9 step 6c). `sync` after anything that may change which book is next
- * (boot, a book, the voice); the native side reports when the book is over, and the next one starts.
+ * Every fully imported book is turned into audio one at a time, in library order, in every voice
+ * prepared ahead (Kokoro): the saved one for every book first, then the others (M9 step 6c, 6d).
+ * `sync` after anything that may change which book is next (boot, a book, the voice); the native
+ * side reports when the book is over, and the next one starts.
  * A book already complete on disk is skipped without starting it (no notification at every start).
  */
 export class KeptAudioQueue {
@@ -52,6 +53,13 @@ export class KeptAudioQueue {
     this.advance(this.token).catch(error =>
       logger.warn('keptAudio: choosing the next book', error),
     );
+  }
+
+  /** "Șterge audio generat" removed every book's audio: all of it is prepared again (M9 step 6d). */
+  reset(): void {
+    this.running = null;
+    this.done.clear();
+    this.sync();
   }
 
   /** A new store took over: the old one's job stops with it. */
@@ -105,22 +113,12 @@ export class KeptAudioQueue {
 
   private progressed(progress: PrepareProgress): void {
     const { running } = this;
-    if (!progress.whole) {
-      return;
-    }
-    if (running === null) {
-      // A book prepared on demand is over: the slot is free again
-      if (progress.finished) {
-        this.sync();
-      }
-      return;
-    }
-    if (progress.bookId !== running.bookId) {
-      // "Pregătește toată cartea" took the only slot; the queue waits until it is over
-      this.running = null;
-      return;
-    }
-    if (progress.voiceId !== running.voiceId) {
+    if (
+      !progress.whole ||
+      running === null ||
+      progress.bookId !== running.bookId ||
+      progress.voiceId !== running.voiceId
+    ) {
       return;
     }
     if (progress.finished || progress.error === 'storage') {

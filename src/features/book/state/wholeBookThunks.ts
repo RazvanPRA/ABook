@@ -1,9 +1,4 @@
-import {
-  createAction,
-  type ThunkAction,
-  type UnknownAction,
-} from '@reduxjs/toolkit';
-import { bookUpserted } from '@/features/library';
+import type { ThunkAction, UnknownAction } from '@reduxjs/toolkit';
 import { selectSettings } from '@/features/settings';
 import {
   preparedAhead,
@@ -35,28 +30,21 @@ const bookSentences =
     return texts;
   };
 
-/** How a whole book is prepared: kept (M9), and in which voice (the saved one by default). */
-export interface WholeBookOptions {
-  readonly keep?: boolean;
-  readonly voiceId?: string;
-}
-
 /**
- * "Pregătește toată cartea": every sentence of the book, in order, for the saved voice; the
- * engine prepares them while charging (M6 step 7), and a `keep` book on battery too (M9), in any
- * Kokoro voice the queue asks for (step 6c).
+ * The whole book, every sentence in order, kept, in the Kokoro voice the queue asks for (M9 steps
+ * 6c, 6d): the engine prepares it on battery too, above 20%.
  */
 export const prepareWholeBook =
-  (
-    id: BookId,
-    notice: WholeBookNotice,
-    options: WholeBookOptions = {},
-  ): BookThunk =>
-  async (dispatch, getState, { ttsEngine }) => {
-    const voiceId = options.voiceId ?? selectSettings(getState()).voiceId;
-    const keep = options.keep ?? false;
+  (id: BookId, notice: WholeBookNotice, voiceId: string): BookThunk =>
+  async (dispatch, _getState, { ttsEngine }) => {
     const texts = await dispatch(bookSentences(id));
-    ttsEngine.prepare({ bookId: id, voiceId, texts, wholeBook: notice, keep });
+    ttsEngine.prepare({
+      bookId: id,
+      voiceId,
+      texts,
+      wholeBook: notice,
+      keep: true,
+    });
   };
 
 /**
@@ -108,26 +96,6 @@ export const readKokoroVoicesDone =
     );
     const done = found.filter(progress => progress.finished).length;
     return { done, total: voices.length };
-  };
-
-/** "Păstrează audio pregătit" (M9): the queue of kept books follows the meta. */
-export const setKeepAudio =
-  (id: BookId, keepAudio: boolean): BookThunk =>
-  async (dispatch, _getState, { bookRepository }) => {
-    const meta = await bookRepository.updateMeta(id, { keepAudio });
-    if (meta) {
-      dispatch(bookUpserted(meta));
-    }
-  };
-
-/** The whole book prepared on demand was stopped: the queue of kept books may take the slot. */
-export const wholeBookStopped = createAction('book/wholeBookStopped');
-
-export const cancelWholeBook =
-  (): BookThunk =>
-  async (dispatch, _getState, { ttsEngine }) => {
-    ttsEngine.cancelWholeBook();
-    dispatch(wholeBookStopped());
   };
 
 /** Calls `listener` with each progress of the book's whole-book job; returns the unsubscribe. */

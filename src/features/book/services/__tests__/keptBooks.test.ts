@@ -7,9 +7,9 @@ const HEART = 'neural:kokoro:af_heart';
 const BELLA = 'neural:kokoro:af_bella';
 const MICHAEL = 'neural:kokoro:am_michael';
 const books = [
-  makeMeta(A, { status: 'processing', keepAudio: true }),
-  makeMeta(B, { status: 'ready', keepAudio: true }),
-  makeMeta(C, { status: 'ready', keepAudio: true }),
+  makeMeta(A, { status: 'processing' }),
+  makeMeta(B, { status: 'ready' }),
+  makeMeta(C, { status: 'ready' }),
 ];
 
 /** Every (book, voice) pair the queue would prepare, in order. */
@@ -26,8 +26,8 @@ function order(voiceIds: readonly string[]): string[] {
 }
 
 describe('keptBooks', () => {
-  it('lists the kept books in library order', () => {
-    expect(keptBookIds(books)).toEqual([A, B, C]);
+  it('keeps every fully imported book, in library order', () => {
+    expect(keptBookIds(books)).toEqual([B, C]);
   });
 
   it('prepares every book in the first voice, then each book in the other voices', () => {

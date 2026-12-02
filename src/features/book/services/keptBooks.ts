@@ -4,9 +4,15 @@ import type { BookId, BookMeta } from '@/shared/domain';
 export const doneKey = (id: BookId, voiceId: string): string =>
   `${id}|${voiceId}`;
 
-/** Every book whose audio is kept, in library order (M9 decision 3). */
+/**
+ * Every fully imported book, in library order: Kokoro keeps the audio of each (M9 decision 3, step
+ * 6d). A book still importing holds no space it can't use yet.
+ */
+export const keptBooks = (books: readonly BookMeta[]): BookMeta[] =>
+  books.filter(book => book.status === 'ready');
+
 export const keptBookIds = (books: readonly BookMeta[]): BookId[] =>
-  books.filter(book => book.keepAudio).map(book => book.id);
+  keptBooks(books).map(book => book.id);
 
 /** A kept book and the voice to prepare it in next. */
 export interface KeptJob {
@@ -24,7 +30,7 @@ export function nextKeptJob(
   voiceIds: readonly string[],
   done: ReadonlySet<string>,
 ): KeptJob | null {
-  const kept = books.filter(book => book.keepAudio && book.status === 'ready');
+  const kept = keptBooks(books);
   const [first, ...others] = voiceIds;
   const pending = (book: BookMeta, voiceId: string) =>
     !done.has(doneKey(book.id, voiceId));

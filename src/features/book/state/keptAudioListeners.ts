@@ -13,21 +13,16 @@ import {
 } from '@/features/library';
 import { settingsChanged, settingsHydrated } from '@/features/settings';
 import type { TtsEngine } from '@/services/tts';
-import { generatedAudioClearRequested } from '@/shared/domain';
+import { generatedAudioCleared } from '@/shared/domain';
 import { i18n } from '@/shared/i18n';
 import { logger } from '@/shared/utils';
-import type {
-  BookDependencies,
-  BookRootState,
-  BookThunk,
-} from '../model/dependencies';
+import type { BookDependencies, BookRootState } from '../model/dependencies';
 import { wholeBookNotice } from '../services/wholeBookNotice';
 import { KeptAudioQueue } from './keptAudioQueue';
 import {
   loadKokoroVoices,
   prepareWholeBook,
   readPreparedProgress,
-  wholeBookStopped,
 } from './wholeBookThunks';
 
 type Dispatch = ThunkDispatch<BookRootState, BookDependencies, UnknownAction>;
@@ -40,23 +35,10 @@ type StartListening = TypedStartListening<
 /** The queue of the newest store, per voice; Android may create the store again in one process. */
 const active = new WeakMap<TtsEngine, KeptAudioQueue>();
 
-/** "Șterge audio generat" also turns the option off, so nothing starts again (M9 decision 11). */
-const keepNothing =
-  (): BookThunk =>
-  async (dispatch, getState, { bookRepository }) => {
-    for (const book of selectBooksInOrder(getState())) {
-      if (book.keepAudio) {
-        const meta = await bookRepository.updateMeta(book.id, {
-          keepAudio: false,
-        });
-        if (meta) {
-          dispatch(bookUpserted(meta));
-        }
-      }
-    }
-  };
-
-/** Kept books are turned into audio after boot, an import, a book change or a new voice (M9). */
+/**
+ * Every ready book is turned into audio after boot, an import, a book change or a new voice (M9,
+ * step 6d), and all over again after "Șterge audio generat".
+ */
 export function createKeptAudioListeners(extra: BookDependencies) {
   const listeners = createListenerMiddleware({
     extra,
@@ -73,7 +55,6 @@ export function createKeptAudioListeners(extra: BookDependencies) {
       settingsChanged,
       bookUpserted,
       bookRemoved,
-      wholeBookStopped,
     ),
     effect: (_action, { getState, dispatch }) => {
       queue ??= takeOver(extra.ttsEngine, {
@@ -94,9 +75,9 @@ export function createKeptAudioListeners(extra: BookDependencies) {
             book.title,
             names.get(voiceId),
           );
-          dispatch(
-            prepareWholeBook(book.id, notice, { keep: true, voiceId }),
-          ).catch(error => logger.warn('keptAudio: starting a book', error));
+          dispatch(prepareWholeBook(book.id, notice, voiceId)).catch(error =>
+            logger.warn('keptAudio: starting a book', error),
+          );
         },
         isComplete: (book, voiceId) =>
           dispatch(readPreparedProgress(book.id, voiceId)).then(
@@ -108,8 +89,8 @@ export function createKeptAudioListeners(extra: BookDependencies) {
     },
   });
   startListening({
-    actionCreator: generatedAudioClearRequested,
-    effect: (_action, { dispatch }) => dispatch(keepNothing()),
+    actionCreator: generatedAudioCleared,
+    effect: () => queue?.reset(),
   });
   return listeners.middleware;
 }

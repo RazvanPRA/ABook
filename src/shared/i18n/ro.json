@@ -207,15 +207,14 @@
       "summary": "Stocare: fișiere PDF {{pdf}}, text {{text}}, audio generat {{audio}}, modele de voce {{models}}",
       "loading": "Se calculează spațiul folosit",
       "cap": "Limită audio generat",
-      "capDetail": "Când e depășită, se șterge audio-ul cărților ascultate cel mai demult. Cărțile cu audio păstrat nu se șterg.",
+      "capDetail": "Audio-ul pregătit al cărților nu se șterge singur; când limita e atinsă, pregătirea se oprește până mărești limita sau ștergi audio generat.",
       "readyChapters": "Capitole gata înainte de ascultare",
       "readyChaptersOption": "{{count}}",
-      "readyChaptersDetail": "O carte cu audio păstrat e „Gata de ascultat” după atâtea capitole pregătite; restul se pregătește în fundal.",
+      "readyChaptersDetail": "O carte e „Gata de ascultat” după atâtea capitole pregătite; restul se pregătește în fundal.",
       "clear": "Șterge audio generat",
       "clearTitle": "Ștergi audio-ul generat?",
       "clearSpace": "Se eliberează {{size}}, pentru toate cărțile.",
-      "clearAgain": "Vocea Kokoro îl pregătește din nou când asculți. Până atunci, redarea poate aștepta.",
-      "clearKept": "Cărțile cu audio păstrat nu mai sunt păstrate; îl poți porni din nou din pagina cărții.",
+      "clearAgain": "Vocile Kokoro îl pregătesc din nou automat, de la prima carte din bibliotecă. Până atunci, redarea poate aștepta.",
       "clearConfirm": "Șterge",
       "cancel": "Renunță",
       "pdfs": "PDF-urile cărților",
@@ -310,9 +309,6 @@
       "author": "Autor",
       "authorPlaceholder": "Necunoscut",
       "titleRequired": "Cartea are nevoie de un titlu.",
-      "keepAudio": "Pregătește audio imediat",
-      "keepAudioDetail": "Vocea Kokoro transformă cartea în audio, capitol cu capitol, și îl păstrează. Merge și pe baterie (peste 20%); o carte mare durează ore și ocupă sute de MB.",
-      "keepAudioUnavailable": "Pentru audio pregătit imediat, alege o voce Kokoro în Setări.",
       "close": "Închide"
     },
     "submit": "Adaugă în bibliotecă",
@@ -349,9 +345,9 @@
     }
   },
   "book": {
-    "keep": {
-      "title": "Păstrează audio pregătit",
-      "detail": "Vocile Kokoro transformă cartea în audio, capitol cu capitol, și îl păstrează: întâi vocea aleasă, apoi celelalte. Merge și pe baterie (peste 20%).",
+    "auto": {
+      "title": "Audio pregătit automat",
+      "detail": "Vocile Kokoro transformă automat fiecare carte în audio, capitol cu capitol, și îl păstrează: întâi vocea aleasă, apoi celelalte. Merge și pe baterie (peste 20%); nu trebuie să pornești nimic.",
       "queued": "Audio-ul se pregătește după cărțile dinaintea ei din bibliotecă.",
       "preparing": "Se pregătește audio · capitole gata: {{ready}} din {{needed}} până la ascultare",
       "ready": "Gata de ascultat · capitole gata: {{ready}}/{{total}} · {{time}} de audio",
@@ -361,13 +357,6 @@
       "voices": "Voci Kokoro gata: {{done}} din {{total}}"
     },
     "prepare": {
-      "hint": "Vocea aleasă se pregătește dinainte. Toată cartea se pregătește doar cât telefonul se încarcă.",
-      "action": "Pregătește toată cartea",
-      "working": "Se pregătește vocea pentru toată cartea · {{percent}}%",
-      "waiting": "{{percent}}% pregătit · continuă când pui telefonul la încărcat",
-      "done": "Toată cartea e pregătită pentru vocea aleasă.",
-      "full": "Nu mai e loc pentru vocea pregătită (1 GB). Cărțile ascultate demult se șterg primele.",
-      "stop": "Oprește pregătirea",
       "notice": {
         "working": "Se pregătește vocea",
         "waiting": "Continuă când pui telefonul la încărcat",
@@ -406,8 +395,18 @@
       "pagesLabel": "paginile {{from}}–{{to}}",
       "pageLabel": "pagina {{from}}",
       "empty": "Niciun capitol salvat încă.",
-      "audioReady": "{{pages}} · audio gata",
-      "audioReadyLabel": "audio pregătit",
+      "audio": {
+        "ready": "{{pages}} · audio gata",
+        "preparing": "{{pages}} · se pregătește {{percent}}%",
+        "paused": "{{pages}} · oprit la {{percent}}%",
+        "waiting": "{{pages}} · în așteptare"
+      },
+      "audioLabel": {
+        "ready": "audio pregătit",
+        "preparing": "audio în pregătire, {{percent}}%",
+        "paused": "audio oprit la {{percent}}%",
+        "waiting": "audio în așteptare"
+      },
       "status": {
         "done": "ascultat",
         "current": "în curs de ascultare",
