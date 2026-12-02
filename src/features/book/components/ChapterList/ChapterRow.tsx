@@ -46,6 +46,14 @@ export const ChapterRow = memo(function ChapterRowView({
 });
 
 const styles = StyleSheet.create({
-  /** One width for every status, so the titles line up. */
-  icon: { width: size.icon.md, alignItems: 'center' },
+  /**
+   * One width for every status, so the titles line up. Its height makes the row 60 dp tall
+   * (36 + `ListRow`'s padding), like mockup 03's table of contents; other lists keep 46.
+   */
+  icon: {
+    width: size.icon.md,
+    minHeight: size.chapterRowContent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

@@ -10,7 +10,9 @@ const circle = {
 } as const;
 
 export const styles = StyleSheet.create({
-  card: { gap: space.lg },
+  // Rows 48 dp apart, as in 02-import-pdf.png (each row is at least 44)
+  card: { gap: space.xs },
+  heading: { marginBottom: space.sm },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

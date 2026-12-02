@@ -36,7 +36,7 @@ export function ImportFileCard({
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         >
-          <AppText variant="caption" color="accent">
+          <AppText variant="overline" color="accent">
             {t('import.file.badge')}
           </AppText>
         </View>

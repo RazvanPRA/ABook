@@ -272,6 +272,26 @@ Not verified: real TalkBack gestures. On the emulator, input injected by adb byp
 - Screenshots on the emulator (`adb shell screencap` + `adb pull`) for the 6 screens and every state in the PROMPT §7 table, next to `01–05-*.png`. The Library with books has no mockup: it is checked against the components (card, `ProgressBar`, `BookCover`). Differences in spacing, typography, colors and texts are listed, fixed in batches, and screenshotted again.
 - States Book-PDF can't produce on the device (scanned, protected, corrupt, 200 books) are checked through the screen tests and noted as such.
 
+**Done** (2026-12-02), on the emulator (debug, 448 dp wide), with *The Clean Coder*. The mockups are drawn at 2 px per dp (the large button is 106 px = 53 dp, the play button 156 px = 78 dp), so sizes were compared in dp.
+
+Screenshotted: Library (books, mini player, end of the list above the FAB), Import (start, duplicate notice, running), Book (started, not started, ⋯ menu, delete confirmation), Player (paused), Settings. The empty library was checked against the code: texts word for word, `EmptyState` with the same parts in the same order. Emptying the emulator's library to see it is not worth the risk. Through screen tests only: loading skeletons, no search results, scanned / protected / corrupt PDFs, per-step import errors, failed book, player without a book / loading / voice error / end of book, no English voice.
+
+Fixed (each now matches its mockup):
+1. **Settings tab icon:** Lucide's `SlidersHorizontal` has ticks, the mockups have knobs. The new `sliders-knobs` icon is made with `createLucideIcon` on Lucide's grid.
+2. **Import header:** with a back button the title is `type.title` (22), not `display` (28); tab titles stay `display`.
+3. **Import steps:** rows 48 dp apart instead of 60, with 8 dp more under "PROCESARE LOCALĂ". The "PDF" badge is `overline` (12/600), as bold as the mockup's.
+4. **Book cover:** `coverLg` is 144 × 200, not 160 × 220.
+5. **Table of contents:** rows are 60 dp (mockup 59), not 46; unheard chapters show a small rounded square (`square`), not a circle. The unused `circle` icon is gone.
+6. **Settings voice card:** dividers between the selects, the speed slider and the pitch slider, as between the reading toggles.
+
+Differences kept:
+- **Agreed earlier:** no "Limba vocii" field at import (en-US only), the stacked engine and voice selects, "Pregătește toată cartea" on the Book screen, the player's "Voce" tile (M6), "Anulează importul" (the cancellation state). Also the Library header's settings button (PROMPT §7), which the empty-library mockup lacks.
+- **Required by the 44 dp touch target:** a slider row is 70 dp (label 22 + 4 + touch target 44); the mockup's is about 60.
+- **Minor, left as is:** the cover's soft shadow (barely visible on `bg`), the play button's amber glow, chips 31 dp tall (mockup 27).
+- **Android behaviour:** a long title in the import form shows its end, because the cursor is placed after the prefilled text.
+
+**Pitfall (automation):** the screenshots compare to the mockups only after converting to dp (emulator 3 px per dp, mockups 2). `sharp` (already in `node_modules`) crops and enlarges details; there is no Python on this PC.
+
 #### 11. Licences and device risks
 - The "Licențe" page (decision 4): Settings row → a screen with the notices. The text comes from one source (`assets/licenses/`), available to JS without native reads (e.g. a module generated at build time, checked by a test like the PDF WebView page).
 - On the phone, with Book-PDF: two interrupted imports (kill during both, relaunch → both resume), "Reia importul" on a `failed` book, deleting a book frees all its space (PDF + keys + generated audio).
