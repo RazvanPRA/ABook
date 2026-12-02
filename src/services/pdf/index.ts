@@ -47,4 +47,5 @@ export type {
   PdfTextExtractor,
   ReadChunk,
 } from './extractor/types';
-export { loadPdfWebViewHtml } from './webview/loadPdfWebViewHtml';
+export { loadPdfWebViewSource } from './webview/loadPdfWebViewSource';
+export type { PdfWebViewSource } from './webview/pdfWebViewSource';

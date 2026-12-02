@@ -1,10 +1,12 @@
 import React from 'react';
 import { act, render, screen } from '@testing-library/react-native';
-import { createWebViewTransport, loadPdfWebViewHtml } from '@/services/pdf';
+import { createWebViewTransport, loadPdfWebViewSource } from '@/services/pdf';
 import { PdfExtractorHost } from '../PdfExtractorHost';
 
-jest.mock('@/services/pdf/webview/loadPdfWebViewHtml', () => ({
-  loadPdfWebViewHtml: jest.fn(async () => '<html>pdf page</html>'),
+jest.mock('@/services/pdf/webview/loadPdfWebViewSource', () => ({
+  loadPdfWebViewSource: jest.fn(async () => ({
+    html: '<html>pdf page</html>',
+  })),
 }));
 
 function setup() {
@@ -24,13 +26,13 @@ const HIDDEN = { includeHiddenElements: true };
 /** The jest mock of the WebView (jest.setup.js): its props, plus `posted` for this instance. */
 const webView = () => screen.getByTestId('webview', HIDDEN);
 
-beforeEach(() => jest.mocked(loadPdfWebViewHtml).mockClear());
+beforeEach(() => jest.mocked(loadPdfWebViewSource).mockClear());
 
 test('renders no WebView until the extractor asks for one', async () => {
   const { transport } = setup();
   await render(<PdfExtractorHost transport={transport} />);
   expect(screen.queryByTestId('webview', HIDDEN)).toBeNull();
-  expect(loadPdfWebViewHtml).not.toHaveBeenCalled();
+  expect(loadPdfWebViewSource).not.toHaveBeenCalled();
 });
 
 test('mounts a hidden WebView with the page HTML and forwards messages both ways', async () => {
@@ -47,6 +49,18 @@ test('mounts a hidden WebView with the page HTML and forwards messages both ways
     webView().props.onMessage({ nativeEvent: { data: '{"type":"ready"}' } }),
   );
   expect(messages).toEqual(['{"type":"ready"}']);
+});
+
+test('passes an asset URL to the WebView as it is (Android)', async () => {
+  jest
+    .mocked(loadPdfWebViewSource)
+    .mockResolvedValueOnce({ uri: 'file:///android_asset/pdf-webview.html' });
+  const { transport } = setup();
+  await render(<PdfExtractorHost transport={transport} />);
+  await act(async () => transport.mount());
+  expect(webView().props.source).toEqual({
+    uri: 'file:///android_asset/pdf-webview.html',
+  });
 });
 
 test('reports WebView errors and crashes as failures', async () => {
@@ -74,11 +88,13 @@ test('removes the WebView on unmount and starts a fresh one on the next mount', 
 
   await act(async () => transport.mount());
   expect(webView().props.posted).not.toBe(first);
-  expect(loadPdfWebViewHtml).toHaveBeenCalledTimes(1);
+  expect(loadPdfWebViewSource).toHaveBeenCalledTimes(1);
 });
 
 test('reports a failure when the page HTML cannot be loaded', async () => {
-  jest.mocked(loadPdfWebViewHtml).mockRejectedValueOnce(new Error('no module'));
+  jest
+    .mocked(loadPdfWebViewSource)
+    .mockRejectedValueOnce(new Error('no module'));
   const { transport, failures } = setup();
   await render(<PdfExtractorHost transport={transport} />);
   await act(async () => transport.mount());
