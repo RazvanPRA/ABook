@@ -18,7 +18,7 @@ export const sample = {
     { value: 'done', label: 'Terminate' },
   ],
   empty: {
-    title: 'Încă nu ai nicio carte',
+    title: 'Importă un PDF',
     description:
       'Alege un PDF de pe telefon. Îl copiem în memoria aplicației, extragem textul și ți-l citim cu voce tare — totul offline, nimic nu pleacă de pe dispozitiv.',
     action: 'Importă primul PDF',

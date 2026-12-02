@@ -34,7 +34,7 @@
       "finished": "Terminat"
     },
     "empty": {
-      "title": "Încă nu ai nicio carte",
+      "title": "Importă un PDF",
       "detail": "Alege un PDF de pe telefon. Îl copiem în memoria aplicației, extragem textul și ți-l citim cu voce tare — totul offline, nimic nu pleacă de pe dispozitiv.",
       "action": "Importă primul PDF",
       "note": "Funcționează cu PDF-uri cu text. Cele scanate (doar imagini) nu pot fi citite."

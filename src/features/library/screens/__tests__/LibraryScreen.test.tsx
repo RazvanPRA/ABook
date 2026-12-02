@@ -60,7 +60,7 @@ describe('LibraryScreen', () => {
   it('is empty as in the mockup: no settings button, search nor FAB', async () => {
     const { onImport } = await show([]);
     expect(
-      screen.getByRole('header', { name: 'Încă nu ai nicio carte' }),
+      screen.getByRole('header', { name: 'Importă un PDF' }),
     ).toBeOnTheScreen();
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(screen.queryByLabelText('Caută titlu sau autor')).toBeNull();
@@ -181,6 +181,6 @@ describe('LibraryScreen', () => {
   it('becomes empty when the last book is deleted', async () => {
     const { store } = await show([ready(C)]);
     await act(async () => store.dispatch(bookRemoved(C)));
-    expect(screen.getByText('Încă nu ai nicio carte')).toBeOnTheScreen();
+    expect(screen.getByText('Importă un PDF')).toBeOnTheScreen();
   });
 });
