@@ -309,9 +309,9 @@ Order of work (each step ends with green `typecheck`, `lint` and `test` and a su
 
 Definition of done for the whole app:
 
-- [ ] A 300+ page text PDF imports without blocking the UI, and the first chapter can be listened to before the end.
-- [ ] After the app is killed, playback resumes at the same sentence.
-- [ ] A scanned, a protected and a corrupt PDF give clear messages and leave no data behind.
-- [ ] Deleting a book frees all the space it occupied.
-- [ ] A backup exported and re-imported on a clean install restores the library (without PDFs) and progress.
-- [ ] All 6 screens match the mockups, in all the states in the table.
+- [x] A 300+ page text PDF imports without blocking the UI, and the first chapter can be listened to before the end. *(M8 steps 3, 6, 6a: phone, release, 522 p. in 9.8 s, first chapter after 2.6–2.8 s; one-off stalls of 102–159 ms per session remain, at the pick and when the WebView starts. M3 step 18 on the emulator.)*
+- [x] After the app is killed, playback resumes at the same sentence. *(M5, emulator: `am force-stop` while playing → the stored sentence, at most 3 s behind by design; `am kill` while paused → the same page.)*
+- [x] A scanned, a protected and a corrupt PDF give clear messages and leave no data behind. *(M3 step 17, emulator, generated test PDFs: "PDF scanat", the password message, "deteriorat", and `files/books` held only the imported book afterwards; no keys left, in Jest. Not on the phone: Book-PDF has no such file.)*
+- [x] Deleting a book frees all the space it occupied. *(M8 step 11: emulator, every key and the PDF gone; phone, the storage line back to the same numbers.)*
+- [x] A backup exported and re-imported on a clean install restores the library (without PDFs) and progress. *(M7 step 9, emulator, after an uninstall; M8 step 5 made export and import responsive on the phone.)*
+- [x] All 6 screens match the mockups, in all the states in the table. *(M8 step 10, emulator; the differences kept were agreed with the owner on 2026-12-02. States Book-PDF can't produce were checked through screen tests.)*

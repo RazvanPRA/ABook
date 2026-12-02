@@ -184,7 +184,7 @@ Steps, decisions and findings: `.claude/plans/M7-settings-storage-backup.md` (br
 
 **Result:** done on the emulator (step 9). A backup exported, then imported after an uninstall and reinstall, brought back 9 books, progress, bookmarks, voice, speed and the audio limit; the restored book plays without its PDF. Owner decisions (2026-12-01): deleting a book's PDF replaces deleting the extracted text; the backup carries the chapter text; a restore replaces everything after a dialog showing both libraries. Notable choices: a restore re-boots the app in place (`App` → `AppSession` keyed by a generation); the export leaves out whatever wouldn't restore; generated audio stays native-owned (`getStorageInfo`, `setPreparedCap`, `removeAllPrepared`, `keepPrepared`); `Settings.audioCapMb` with migration 004. Found on the device and fixed: with the Piper bridge, pausing didn't hold (an M6 bug). Not measured: export and import in a release build (the phone wasn't connected); see the risks.
 
-## M8 – Performance, accessibility and polish  *(step 10)*
+## M8 – Performance, accessibility and polish ✅  *(step 12; closed 2026-12-02)*
 
 Steps, decisions and findings: `.claude/plans/M8-performance-accessibility-polish.md` (branch `m8-performanta`, from `dev` after M7 is merged).
 
@@ -195,6 +195,9 @@ Steps, decisions and findings: `.claude/plans/M8-performance-accessibility-polis
 - Checks with TalkBack, contrast, enlarged font (VoiceOver in M9).
 - Comparison with the mockups, for all 6 screens and all states.
 - Licence notices (sherpa-onnx, Kokoro, espeak-ng) checked before any store release.
+- Ticking the PROMPT *Definition of done* (final section).
+
+**Result:** done, on the owner's phone (Pixel 8 Pro, release) and the emulator. Startup 325 ms to the first useful screen; library and player text scroll with 0% janky frames; 522 pages imported in 9.8 s with no stall during extraction (the PDF page is now an Android asset); backup export and import show progress and no longer freeze the UI (3.7 s → 103 ms at most); ≤ 3 chapters in memory. Battery for an hour of listening: about 2% with the system voice or Piper at 1.0×, 4% with Piper at 2.0×, ~13% while Kokoro prepares. Accessibility: labels, states, 44 dp targets, contrast and 2.0× text pass on every screen; the current sentence is announced on request; the system text size no longer restarts the UI. The screens match the mockups (differences agreed), and a "Licențe" page lists the notices. PROMPT's *Definition of done* is ticked, each item with where it was seen. **Left to the owner:** TalkBack gestures on the phone, the 30-min / 1-hour runs, Kokoro playing an already prepared chapter, and the one-off stalls of 102–159 ms per session (the pick and the WebView's start).
 
 **Before a store release** (step 11; the app is for personal use now, and its "Licențe" page lists what it ships):
 - **Piper lessac:** its dataset (Lessac Blizzard 2013) rules out voice synthesis products and services. Replace it with a Piper voice trained on a permissive dataset, or ship Kokoro only (Apache 2.0).
@@ -202,7 +205,6 @@ Steps, decisions and findings: `.claude/plans/M8-performance-accessibility-polis
 - **Transitive JS dependencies:** the page lists the direct dependencies of `package.json` with their licence texts, not their dependencies; a store build needs the full list (for example from the Metro bundle), and the native ones (Android libraries, onnxruntime inside sherpa-onnx) too.
 - **iOS (M9):** the same page, with the iOS native libraries.
 - **Packages without a licence file** (`@react-native-async-storage/async-storage` today): add the text of their declared licence.
-- Ticking the PROMPT *Definition of done* (final section).
 
 ## M9 – iOS  *(new; owner's decision, 2026-12-01; needs a Mac and an iPhone)*
 
@@ -227,23 +229,23 @@ Steps, decisions and findings: `.claude/plans/M8-performance-accessibility-polis
 | `react-native-tts` | **Confirmed in M0:** doesn't compile with Gradle 9 (`jcenter()`), so it was removed | **M5: custom TurboModule** `AbookTts` (Android `TextToSpeech`, iOS `AVSpeechSynthesizer`) behind `TtsEngine` |
 | `AbookTts` on iOS written but never compiled | M9 (Mac and a device; owner, 2026-12-01) | — |
 | Playback with the screen locked (iOS) | M9 (Mac and a device) | `AVAudioSession` with the `playback` category in the TurboModule |
-| pdf.js as a local asset in RN CLI (no Expo asset bundler) | **Solved in the M3 spike (step 7):** inline HTML generated at build time (2.38 MB), passed as `source={{ html }}`, the same on both platforms; the WebView is mounted on demand, not at startup | HTML in `android/app/src/main/assets` + iOS bundle |
+| pdf.js as a local asset in RN CLI (no Expo asset bundler) | **Solved in the M3 spike (step 7):** inline HTML generated at build time (2.38 MB), passed as `source={{ html }}`; the WebView is mounted on demand, not at startup. **M8 step 6a:** Android loads it as an asset by URL (the prop cost 235 ms per first import); iOS still uses the inline HTML (M9) | iOS bundle resource |
 | WKWebView: `import()` from blob URLs and the fake worker on iOS | M9 (Mac and a device) | `baseUrl` + a real Worker, or a classic-script build of pdf.js |
 | Missing `ro-RO` voices on the emulator | **Moot since M5:** books are read only in `en-US` | — |
 | Mockups: 5 of 6 screens are in `.claude/design/` (the Library with books is missing) | before M4 | ask for the missing mockup or derive it from existing components (card, `ProgressBar`, `BookCover`) |
 | Native `Slider` (`@react-native-community/slider`): on Android the node is ≈ 18 dp tall (below the 44 pt target), and the empty track is barely visible | **Found in M1** (emulator); moved to M5 (step 12), where the page slider needs it | custom slider with Gesture Handler + Reanimated, with the same API as `shared/ui/Slider` |
 | JS timers stop in the background on Android (`JavaTimerManager.onHostPause`) | **Solved in M5** | the sleep timer and the progress throttle compare an injected clock at sentence boundaries |
-| Rounded, animated sentence highlight in nested `Text` (Fabric, Android) | **M5 step 10:** animated nested text costs 57 ms a frame (17 ms plain), so plain styles; revisit in M8 | overlay from `onTextLayout`, or no transition |
+| Rounded, animated sentence highlight in nested `Text` (Fabric, Android) | **M5 step 10:** animated nested text costs 57 ms a frame (17 ms plain), so plain styles. **Closed in M8 step 6:** plain styles kept (player text p99 9 ms on the phone; no measured need for an overlay) | overlay from `onTextLayout`, or no transition |
 | Foreground service refused (Android 12+), or events lost with the screen off | **Checked in M5:** 15 min with the screen off, no gap, with a partial wake lock | start only from the foreground; partial wake lock |
 | Tab labels in the mockups: Bibliotecă / **Ascultă** / Setări (not "Player") | M0 (`ro.json`) | — |
 | ~~Kokoro too slow on the owner's phone~~ | M6 step 2 | **happened** (RTF ≥ 1.19 on a Pixel 8 Pro): Piper read live, Kokoro prepared ahead into a disk cache (M6 step 7) |
 | The APK grows by ~200–250 MB (Piper + Kokoro v1.0 + ONNX Runtime) | M6 step 9 ✅ (release 395.7 → 289.7 MB) | release `arm64-v8a` only; `espeak-ng-data` trimmed to English; drop Kokoro if size matters more |
 | The Piper lessac voice is trained on a research-only dataset (Lessac Blizzard 2013: no voice synthesis products or services) | M6 step 9 | fine for personal use; before any public release swap it for a Piper voice with a permissive dataset, or keep Kokoro only (Apache 2.0) |
 | sherpa-onnx native libraries with RN 0.88 / Gradle 9 / NDK, 16 KB page alignment; 1.13.8 (pinned for espeak-ng) gets no more fixes | M6 step 2 ✅ (aligned, builds) | Kokoro alone runs on 2.x if Piper is ever dropped |
-| espeak-ng (GPL-3), used by Kokoro and Piper for pronunciation | M8, before any store release | personal use only, or a licence review |
+| espeak-ng (GPL-3), used by Kokoro and Piper for pronunciation | M8 step 11: listed on the "Licențe" page; review before any store release (M8 → "Before a store release") | personal use only, or a licence review |
 | Pitch without a native knob in Kokoro | M6 step 5 ✅ | `PlaybackParams.setPitch` on `AudioTrack` |
 | Memory: Piper and Kokoro loaded together reach ~2 GB PSS (onnxruntime arenas grow with long sentences) | M6 step 10 ✅ (idle models freed: ~1 GB with one) | `onTrimMemory` frees both; the 30-minute run (postponed) measures memory over time |
-| The 30-minute Piper run with the screen off (M6 "Done when") | postponed by the owner (2026-12-01); M8 measures short windows and extrapolates | optional, run by the owner on the phone |
-| Export and import of a large backup block the JS thread (debug emulator, 9 books / 5.8 MB: export → share sheet 6.3 s, pick → dialog 7–9 s; mostly the full schema check of every chunk) | M8, in a release build on the phone | export checks only structure and keys (full checks stay on import); validate in batches with a yield; show progress |
+| The 30-minute Piper run with the screen off (M6 "Done when") | postponed by the owner (2026-12-01); **M8 step 7** measured 3-min windows on the phone and extrapolated (Piper ≈ 2% of the battery per hour at 1.0×, no gaps) | optional, run by the owner on the phone |
+| Export and import of a large backup block the JS thread (debug emulator, 9 books / 5.8 MB: export → share sheet 6.3 s, pick → dialog 7–9 s; mostly the full schema check of every chunk) | **Solved in M8 step 5** (phone, release): checks sliced, JSON built and files moved in pieces; longest stall 3,734 → 103 ms on export, none over 100 ms on import; progress lines | — |
 | A restore stops the player and cancels imports, then rebuilds the store in place: a listener or service left on the old store would write after the restore | M7 step 8 ✅ (emulator; `takeOver`, `flushSettings`, `bookRelease`) | native activity restart |
-| Stale files left in the app's storage by earlier builds (the M6 spike's model copies in `files/tts/`, 245 MB on the emulator) are invisible in the storage section | M8 step 7 (owner, 2026-12-01: automatic, once per install) | a one-time clean-up of `files/tts/` except `espeak-ng-data` |
+| Stale files left in the app's storage by earlier builds (the M6 spike's model copies in `files/tts/`, 245 MB on the emulator) are invisible in the storage section | **Solved in M8 step 7:** `StaleTtsFiles`, once per install (owner, 2026-12-01) | a one-time clean-up of `files/tts/` except `espeak-ng-data` |

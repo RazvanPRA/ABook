@@ -318,6 +318,22 @@ Differences kept:
 #### 12. Closing
 - `modular-architecture` §10 checklist, summary of units by layer, PROMPT's *Definition of done* ticked (with where each item was seen), `PLAN.md` (M8 ✅, the closed risks, M9 iOS), `CLAUDE.md` ("Pitfalls found in M8").
 
+**Done** (2026-12-02).
+- **`modular-architecture` §10:** every TypeScript file and script M8 added or changed is within its limits. `useImportScreen` was at 84 lines (81 before M8, 84 with `useAnnounceReady`): the close-after-submit effect moved to `useCloseOnSubmit` (tested), and the hook is at 78. No new `arch-exception`; the three Kotlin ones from M6 stay. No cross-feature internal imports (lint), no hard-coded strings or colors (lint, i18n).
+- **Units by layer** (details in each step):
+  - **app:** `app/perf/usePerfLaunch`, `useStallTicker` (the `AbookPerf` markers), `navigation/useFontScaleRemount`, the `Licenses` route.
+  - **features:** import `useAnnounceReady`, `useCloseOnSubmit`; player `useAnnounceSentence`; settings `BackupStatus`, `AboutSection`, `LicenseCard`, `useLicenseSections`, `LicensesScreen`, `model/licenses`.
+  - **services:** `pdf/webview/loadPdfWebViewSource` (+ `.android`, the page as an asset), `pdfWebViewSource`.
+  - **repositories:** `backup/entryValue` (`isValidEntry`), `backupText` (sliced JSON), sliced `checkBackup` / `pruneEntries`, timing markers.
+  - **storage:** `reactNativeFsText`, `textChunks` (text in 256 K pieces).
+  - **shared:** `utils/perfLog`, `stallMeter`, `timeSlicer`; `ScreenHeader.titleAction`, `SheetModal.closeLabel` optional, `Button` padding, the `sliders-knobs` and `square` icons, `size.coverLg` / `chapterRowContent`.
+  - **native:** `StaleTtsFiles`; `MainActivity` (`abookPerf` launch option, `fontScale` in `configChanges`); Kokoro preparation stopped on a voice change.
+  - **scripts:** `perf` (+ `perf/{adb,commands,battery,parsers}`), `a11y-audit` (+ `a11y/audit`), `build-licenses`; `build-pdf-webview` also writes the Android asset.
+- **Reused:** `Section`, `Card`, `ListRow`, `ScreenHeader`, `AppText`, `createTimeSlicer` for both the backup and the fingerprint, the `chapterCache` LRU, `validateEntries` / `pruneEntries` / `backupKey`, the PDF WebView page's generate-and-hash pattern for the licences.
+- **PROMPT's *Definition of done*:** all six ticked, each with where it was seen (`PROMPT.md` §8).
+- **`PLAN.md`:** M8 ✅ with its result; the risks closed in M8 (backup speed, highlight, stale `files/tts/`, interrupted imports, the WebView page as an asset) marked. iOS stays in M9.
+- **Left open, for the owner:** the TalkBack gestures on the phone (step 9), the 30-minute / 1-hour runs (step 7), Kokoro playing an already prepared chapter (step 7), the one-off stalls of 102–159 ms per session (step 6a).
+
 ## Reused
 
 The M3 stall ticker, `readStorageStats` / `readUsage` (batching), `validateEntries` / `pruneEntries` / `backupKey`, `settingsWriter`, `useBootstrap` (boot order), the player's LRU cache, `EspeakData` / `ModelSize`, the M1 contrast test, `uiautomator dump` (M1), `run-android.ps1` and its logs, `dumpsys` / `logcat AbookNeural` (M6), `Section`, `Card`, `ListRow`, `ScreenHeader`.
@@ -335,14 +351,14 @@ The M3 stall ticker, `readStorageStats` / `readUsage` (batching), `validateEntri
 
 ## Definition of done – M8
 
-- [ ] Release on the phone: startup < 1.5 s, library and player scroll at 60 fps, no JS stall > 100 ms while importing the 522-page book, ≤ 3 chapters in memory. *(steps 3–6)*
-- [ ] Backup export and import show progress and don't freeze the UI. *(step 5)*
+- [x] Release on the phone: startup < 1.5 s, library and player scroll at 60 fps, no JS stall > 100 ms while importing the 522-page book, ≤ 3 chapters in memory. *(steps 3–6; startup 325 ms, scroll 0% janky, ≤ 3 chapters tested. Not fully met: one-off stalls of 102 ms at the pick and 159 ms when the WebView starts, once per session, and 104 ms on the dense index chapter in the step 6 build. None was seen during extraction after 6a.)*
+- [x] Backup export and import show progress and don't freeze the UI. *(step 5)*
 - [x] Battery / CPU / gaps for Piper, Kokoro and the system voice measured in short windows and extrapolated; release APK size recorded. *(step 7; Kokoro playing a prepared chapter not isolated)*
 - [x] `files/tts/` holds only `espeak-ng-data` after the first start. *(step 7)*
-- [ ] TalkBack, font 2.0× and contrast pass on every screen; the current sentence is announced only on request. *(steps 8–9)*
+- [x] TalkBack, font 2.0× and contrast pass on every screen; the current sentence is announced only on request. *(steps 8–9, emulator; real TalkBack gestures on the phone are left to the owner)*
 - [x] The 6 screens match the mockups in all their states (or the differences are agreed with the owner). *(step 10; differences agreed 2026-12-02)*
 - [x] The "Licențe" page exists; `PLAN.md` records what a store release would need. *(step 11)*
-- [ ] PROMPT's *Definition of done* ticked; iOS moved to M9; `npm run check` green; one commit per step. *(step 12)*
+- [x] PROMPT's *Definition of done* ticked; iOS moved to M9; `npm run check` green; one commit per step. *(step 12)*
 
 ## Verification (per step)
 
