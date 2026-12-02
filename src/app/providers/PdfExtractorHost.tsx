@@ -6,7 +6,11 @@ import React, {
 } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { loadPdfWebViewHtml, type WebViewTransport } from '@/services/pdf';
+import {
+  loadPdfWebViewSource,
+  type PdfWebViewSource,
+  type WebViewTransport,
+} from '@/services/pdf';
 
 // react-native-webview 14.0.1 declares `WebView<P = undefined>` with props `WebViewProps & P`,
 // and `X & undefined` is `never` under strict TS: `WebView<object>` is the workaround, kept here.
@@ -14,7 +18,8 @@ type PdfWebViewRef = WebView<object>;
 
 /**
  * The hidden WebView that runs pdf.js, rendered only while the extractor wants it (first `open`
- * until `close`): its first start costs ~2 s and its page is 2.4 MB, so it isn't paid at app start.
+ * until `close`): its first start costs ~2 s and its page is 2.4 MB, so it isn't paid at app start
+ * (on Android the page is an asset, loaded by URL: M8 step 6).
  * Each transport session is a fresh WebView (`key`).
  */
 export function PdfExtractorHost({
@@ -23,29 +28,29 @@ export function PdfExtractorHost({
   transport: WebViewTransport;
 }) {
   const session = useSyncExternalStore(transport.subscribe, transport.session);
-  const html = usePdfWebViewHtml(session !== null, transport);
-  if (session === null || html === null) {
+  const source = usePdfWebViewSource(session !== null, transport);
+  if (session === null || source === null) {
     return null;
   }
-  return <PdfWebView key={session} html={html} transport={transport} />;
+  return <PdfWebView key={session} source={source} transport={transport} />;
 }
 
-/** The page's HTML, loaded the first time a WebView is wanted and kept afterwards. */
-function usePdfWebViewHtml(
+/** The page's source, loaded the first time a WebView is wanted and kept afterwards. */
+function usePdfWebViewSource(
   wanted: boolean,
   transport: WebViewTransport,
-): string | null {
-  const [html, setHtml] = useState<string | null>(null);
-  const loading = html === null && wanted;
+): PdfWebViewSource | null {
+  const [source, setSource] = useState<PdfWebViewSource | null>(null);
+  const loading = source === null && wanted;
   useEffect(() => {
     if (!loading) {
       return;
     }
     let live = true;
-    loadPdfWebViewHtml()
+    loadPdfWebViewSource()
       .then(page => {
         if (live) {
-          setHtml(page);
+          setSource(page);
         }
       })
       .catch((error: unknown) => transport.fail(String(error)));
@@ -53,14 +58,14 @@ function usePdfWebViewHtml(
       live = false;
     };
   }, [loading, transport]);
-  return html;
+  return source;
 }
 
 function PdfWebView({
-  html,
+  source,
   transport,
 }: {
-  html: string;
+  source: PdfWebViewSource;
   transport: WebViewTransport;
 }) {
   const ref = useRef<PdfWebViewRef>(null);
@@ -77,7 +82,7 @@ function PdfWebView({
     >
       <WebView<object>
         ref={ref}
-        source={{ html }}
+        source={source}
         originWhitelist={['*']}
         onMessage={event => transport.receive(event.nativeEvent.data)}
         onError={event => transport.fail(event.nativeEvent.description)}

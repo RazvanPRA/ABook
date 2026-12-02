@@ -15,11 +15,8 @@ export function ConfirmDialog({
   cancel,
 }: ConfirmDialogProps) {
   return (
-    <SheetModal
-      visible={visible}
-      closeLabel={cancel.label}
-      onClose={cancel.onPress}
-    >
+    // Its cancel button is the only one a screen reader lists (M8 step 9)
+    <SheetModal visible={visible} onClose={cancel.onPress}>
       <View style={[sheet.box, styles.box]}>
         <AppText variant="title" accessibilityRole="header">
           {title}

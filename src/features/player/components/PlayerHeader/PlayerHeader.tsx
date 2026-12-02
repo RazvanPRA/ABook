@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { chapterTitle } from '@/features/book';
 import { IconButton, ScreenHeader } from '@/shared/ui';
+import { useAnnounceSentence } from '../../hooks/useAnnounceSentence';
 import type { PlayerAppState } from '../../model/dependencies';
 import { selectPlayerBook, selectSession } from '../../state/selectors';
 import { selectPlayerToc } from '../../state/tocs';
@@ -25,7 +26,10 @@ export function useCurrentChapterTitle(): string {
     : '';
 }
 
-/** Chevron, chapter and book, bookmark of the active sentence. */
+/**
+ * Chevron, chapter and book, bookmark of the active sentence. The title offers a screen reader
+ * the current sentence (M8 step 9).
+ */
 export const PlayerHeader = memo(function PlayerHeaderView({
   onClose,
   bookmark,
@@ -33,11 +37,13 @@ export const PlayerHeader = memo(function PlayerHeaderView({
   const { t } = useTranslation();
   const book = useSelector(selectPlayerBook);
   const chapter = useCurrentChapterTitle();
+  const announce = useAnnounceSentence();
   return (
     <ScreenHeader
       variant="compact"
       title={book?.title ?? ''}
       overline={chapter}
+      titleAction={{ label: t('player.text.readCurrent'), onAction: announce }}
       back={{
         icon: 'chevron-down',
         accessibilityLabel: t('player.close'),

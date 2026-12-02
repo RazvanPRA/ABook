@@ -1,5 +1,6 @@
 import { selectBookById } from '@/features/library';
 import { toChapterIndex } from '@/shared/domain';
+import { perfLog } from '@/shared/utils';
 import {
   BOOK,
   PICKED,
@@ -18,6 +19,41 @@ const OUTLINE = [
 ];
 
 describe('runImport', () => {
+  it('marks the whole extraction for the M8 measurements, once it is ready', async () => {
+    const mark = jest.spyOn(perfLog, 'mark').mockImplementation(() => {});
+    const { extractor, context } = createImportContext();
+    extractor.addPdf(STORED, { pages: book(30), outline: OUTLINE });
+    await runImport(context, PICKED);
+    // The fixture's clock stands still
+    expect(mark.mock.calls).toEqual([
+      ['import', { pages: 30, from: 0, ms: 0 }],
+    ]);
+    mark.mockRestore();
+  });
+
+  it('gives a long chapter a JS task of its own before building its text', async () => {
+    const { repo, extractor, context, yieldToJs } = createImportContext();
+    extractor.addPdf(STORED, {
+      pages: book(30),
+      outline: [
+        { title: 'Lung', page: 1, items: [] },
+        { title: 'Scurt', page: 26, items: [] },
+      ],
+    });
+    const events: string[] = [];
+    yieldToJs.mockImplementation(async () => {
+      events.push('yield');
+    });
+    const save = repo.saveChapter.bind(repo);
+    jest.spyOn(repo, 'saveChapter').mockImplementation(async (...args) => {
+      events.push('save');
+      return save(...args);
+    });
+    await runImport(context, PICKED);
+    // 25 pages: a yield before it, one after; 5 pages: only the one after
+    expect(events).toEqual(['yield', 'save', 'yield', 'save', 'yield']);
+  });
+
   it('writes in the storage order: file, processing meta, each chapter with the toc, ready', async () => {
     const { repo, extractor, context } = createImportContext();
     extractor.addPdf(STORED, { pages: book(30), outline: OUTLINE });

@@ -1,5 +1,10 @@
 import { bookOrderSchema, type BookId } from '@/shared/domain';
-import { logger } from '@/shared/utils';
+import {
+  createTimeSlicer,
+  logger,
+  perfLog,
+  type TimeSlicerOptions,
+} from '@/shared/utils';
 import {
   CURRENT_SCHEMA_VERSION,
   bookIdFromKey,
@@ -9,6 +14,7 @@ import {
   type KeyValueStore,
 } from '@/storage';
 import type { BackupRepository, ExportedBackup } from './BackupRepository';
+import { backupText } from './backupText';
 import { checkBackup, type BackupCheck } from './checkBackup';
 import { pruneEntries } from './pruneEntries';
 
@@ -48,12 +54,25 @@ interface Stores {
   files: FileStore;
 }
 
+/** How long checks run before letting the UI in (M8 step 5); the real clock and timer by default. */
+export type BackupTiming = Pick<TimeSlicerOptions, 'now' | 'pause'>;
+
+/** Milliseconds since `from`, by the timing's clock. */
+const since = (timing: BackupTiming, from: number) =>
+  (timing.now ?? Date.now)() - from;
+
 /** Every entry that would restore, at the current version, in a dated file of the cache. */
 async function exportTo(
   { kv, files }: Stores,
+  timing: BackupTiming,
   now: Date,
 ): Promise<ExportedBackup> {
-  const { entries, dropped } = pruneEntries(await readAll(kv));
+  const began = (timing.now ?? Date.now)();
+  const stored = await readAll(kv);
+  const readMs = since(timing, began);
+  const slice = createTimeSlicer(timing);
+  const { entries, dropped } = await pruneEntries(stored, slice);
+  const checked = since(timing, began);
   if (dropped.length > 0) {
     logger.warn('backup: entries left out, they would not restore', {
       dropped,
@@ -66,16 +85,38 @@ async function exportTo(
     entries,
   };
   const path = `${files.cacheDir()}/abook-backup-${backup.exportedAt.slice(0, 10)}.json`;
-  await files.writeText(path, JSON.stringify(backup));
+  const text = await backupText(backup, slice);
+  await files.writeText(path, text);
+  perfLog.mark('backupExport', {
+    entries: Object.keys(entries).length,
+    bytes: text.length,
+    readMs,
+    checkMs: checked - readMs,
+    ms: since(timing, began),
+  });
   return { path, books: booksIn(entries) };
 }
 
 /** A picked document is a content:// URI: copied like a picked PDF (M3), read, then removed. */
-async function read(files: FileStore, uri: string): Promise<BackupCheck> {
+async function read(
+  files: FileStore,
+  timing: BackupTiming,
+  uri: string,
+): Promise<BackupCheck> {
   const copy = `${files.cacheDir()}/${RESTORE_FILE}`;
   try {
+    const began = (timing.now ?? Date.now)();
     await files.copy(uri, copy);
-    return checkBackup(await files.readText(copy));
+    const text = await files.readText(copy);
+    const loaded = since(timing, began);
+    const check = await checkBackup(text, { slice: createTimeSlicer(timing) });
+    perfLog.mark('backupRead', {
+      bytes: text.length,
+      loadMs: loaded,
+      checkMs: since(timing, began) - loaded,
+      ok: String(check.ok),
+    });
+    return check;
   } catch (error) {
     logger.warn('backup: the file could not be read', error);
     return { ok: false, reason: 'file' };
@@ -99,8 +140,9 @@ async function restore(kv: KeyValueStore, entries: Entries): Promise<void> {
 /** `BackupRepository` over the key-value store and the app's cache directory. */
 export const createLocalBackupRepository = (
   stores: Stores,
+  timing: BackupTiming = {},
 ): BackupRepository => ({
-  exportTo: now => exportTo(stores, now),
-  read: uri => read(stores.files, uri),
+  exportTo: now => exportTo(stores, timing, now),
+  read: uri => read(stores.files, timing, uri),
   restore: entries => restore(stores.kv, entries),
 });

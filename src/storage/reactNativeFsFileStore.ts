@@ -6,25 +6,33 @@ import {
   assertByteRange,
   type FileStore,
 } from './FileStore';
+import { createReactNativeFsText } from './reactNativeFsText';
+import { TEXT_CHUNK } from './textChunks';
 
 /** The part of `@dr.pogodin/react-native-fs` the adapter uses; injectable for tests. */
 export type FsApi = Pick<
   typeof RNFS,
   | 'CachesDirectoryPath'
+  | 'appendFile'
   | 'DocumentDirectoryPath'
   | 'copyFile'
   | 'exists'
   | 'mkdir'
   | 'read'
-  | 'readFile'
   | 'readdir'
   | 'stat'
   | 'unlink'
   | 'writeFile'
 >;
 
-/** `FileStore` over `@dr.pogodin/react-native-fs`, rooted in the app's document directory. */
-export const createReactNativeFsFileStore = (fs: FsApi = RNFS): FileStore => {
+/**
+ * `FileStore` over `@dr.pogodin/react-native-fs`, rooted in the app's document directory. Text
+ * moves in pieces of `textChunk` (`createReactNativeFsText`).
+ */
+export const createReactNativeFsFileStore = (
+  fs: FsApi = RNFS,
+  textChunk: number = TEXT_CHUNK,
+): FileStore => {
   const booksDir = `${fs.DocumentDirectoryPath}/${BOOKS_DIR_NAME}`;
   return {
     booksDir: () => booksDir,
@@ -52,7 +60,6 @@ export const createReactNativeFsFileStore = (fs: FsApi = RNFS): FileStore => {
       return available > 0 ? fs.read(path, available, offset, 'base64') : '';
     },
     cacheDir: () => fs.CachesDirectoryPath,
-    writeText: (path, text) => fs.writeFile(path, text, 'utf8'),
-    readText: path => fs.readFile(path, 'utf8'),
+    ...createReactNativeFsText(fs, textChunk),
   };
 };

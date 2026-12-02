@@ -59,7 +59,7 @@ export function DisplaySection() {
         <ListRow
           title="Partea a III-a"
           divider={false}
-          leading={<Icon name="circle" size="sm" color="textMuted" />}
+          leading={<Icon name="square" size="sm" color="textMuted" />}
           trailing={<AppText color="textMuted">p. 44–63</AppText>}
           onPress={() => {}}
         />

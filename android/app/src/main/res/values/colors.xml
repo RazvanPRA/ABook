@@ -1,3 +1,5 @@
 <resources>
     <color name="bootsplash_background">#111316</color>
+    <!-- Adaptive icon background: color.bg (scripts/build-app-icon.js). -->
+    <color name="ic_launcher_background">#111316</color>
 </resources>

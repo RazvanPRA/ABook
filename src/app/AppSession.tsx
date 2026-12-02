@@ -3,12 +3,14 @@ import {
   NavigationContainer,
   type LinkingOptions,
 } from '@react-navigation/native';
+import { useWindowDimensions } from 'react-native';
 import BootSplash from 'react-native-bootsplash';
 import type { CheckedBackup } from '@/repositories';
-import { logger } from '@/shared/utils';
+import { logger, perfLog } from '@/shared/utils';
 import { featureDependencies, type AppServices } from './dependencies';
 import { navigationTheme, RootNavigator } from './navigation';
 import type { RootStackParamList } from './navigation/types';
+import { useFontScaleRemount } from './navigation/useFontScaleRemount';
 import { BackupRestoreProvider } from './providers/BackupRestoreProvider';
 import { StoreProvider } from './providers/StoreProvider';
 import { restoreLibrary } from './restore/restoreLibrary';
@@ -36,8 +38,11 @@ export function AppSession({ services, link, onRestart }: AppSessionProps) {
   const ready = useBootstrap(services.bootRepository, store.dispatch);
   useAppBackground(store.dispatch);
   const { linking, release } = link;
+  const remount = useFontScaleRemount(useWindowDimensions().fontScale);
   const onReady = useCallback(() => {
     release();
+    // The first useful screen (Library with its data, or any linked screen): startup ends here
+    perfLog.markOnce('firstScreen');
     BootSplash.hide({ fade: true });
   }, [release]);
   const restore = useCallback(
@@ -58,6 +63,9 @@ export function AppSession({ services, link, onRestart }: AppSessionProps) {
       <BackupRestoreProvider restore={restore}>
         {ready && (
           <NavigationContainer
+            key={remount.key}
+            initialState={remount.initialState}
+            onStateChange={remount.onStateChange}
             linking={linking}
             theme={navigationTheme}
             onReady={onReady}

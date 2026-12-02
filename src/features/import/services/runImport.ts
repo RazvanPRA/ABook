@@ -4,6 +4,7 @@ import type { PdfDocument } from '@/services/pdf';
 import type { OutlineItem } from '@/services/text';
 import { READING_LANGUAGE, type BookId, type BookMeta } from '@/shared/domain';
 import { pickCoverColor } from '@/shared/theme';
+import { perfLog } from '@/shared/utils';
 import type { ImportContext } from '../model/dependencies';
 import type { PickedFile } from '../model/types';
 import {
@@ -63,6 +64,7 @@ export async function continueBook(
   context: ImportContext,
   { bookId, path, resume }: BookInProgress,
 ): Promise<void> {
+  const began = context.now().getTime();
   const { document, outline } = await openDocument(context, { bookId, path });
   throwIfCancelled(context);
   const toc = await extractChapters(context, {
@@ -84,6 +86,12 @@ export async function continueBook(
     context.dispatch(bookUpserted(meta));
   }
   context.dispatch(importFinished());
+  // M8: the whole extraction, from opening the copy (off unless launched for measuring)
+  perfLog.mark('import', {
+    pages: document.pageCount,
+    from: resume.fromPage,
+    ms: context.now().getTime() - began,
+  });
 }
 
 /** Writes the `processing` meta; the book shows in the library from here. */

@@ -21,10 +21,25 @@ it('MainActivity keeps a link that arrives while JS is loading', () => {
   expect(activity).toMatch(/onNewIntent[^}]*setIntent\(intent\)/);
 });
 
+it('MainActivity turns the perf markers on only from the abookPerf extra (App prop perf)', () => {
+  const activity = read('android/app/src/main/java/com/abook/MainActivity.kt');
+  expect(activity).toMatch(/override fun getLaunchOptions\(\)/);
+  expect(activity).toContain('const val PERF_EXTRA = "abookPerf"');
+  expect(activity).toContain('const val PERF_PROP = "perf"');
+  expect(activity).toContain('getBooleanExtra(PERF_EXTRA, false)');
+});
+
 describe('Android manifests', () => {
   const main = read('android/app/src/main/AndroidManifest.xml');
   const release = read('android/app/src/release/AndroidManifest.xml');
   const debug = read('android/app/src/debug/AndroidManifest.xml');
+
+  it('keeps the screen when the system text size changes (M8 step 9)', () => {
+    const changes = /android:configChanges="([^"]*)"/.exec(main)?.[1] ?? '';
+    expect(changes.split('|')).toEqual(
+      expect.arrayContaining(['fontScale', 'uiMode', 'orientation']),
+    );
+  });
 
   it('main does not request INTERNET', () => {
     expect(main).not.toMatch(
@@ -107,7 +122,8 @@ describe('the neural voice (M6)', () => {
   });
 
   it('ships the licence notices of the voices, and keeps the models out of git', () => {
-    const notices = read('android/app/src/main/assets/licenses/NOTICES.txt');
+    // Shown on the "Licențe" page (M8 step 11), generated from assets/licenses/
+    const notices = read('assets/licenses/voices.txt');
     for (const name of [
       'sherpa-onnx',
       'ONNX Runtime',
@@ -175,6 +191,20 @@ describe('the neural voice (M6)', () => {
     expect(host).toContain(
       'synchronized(lockOf(model)) { block(obtain(model)) }',
     );
+  });
+
+  it('removes the stale files in files/tts/ once, before espeak-ng-data is copied (M8 step 7)', () => {
+    const neural = 'android/app/src/main/java/com/abook/tts/neural';
+    const stale = read(`${neural}/StaleTtsFiles.kt`);
+    expect(stale).toContain('private const val KEEP = "espeak-ng-data"');
+    expect(stale).toContain('.filter { it.name != KEEP }');
+    expect(stale).toContain('if (prefs.getBoolean(DONE, false)) return');
+    expect(read(`${neural}/EspeakData.kt`)).toMatch(
+      /fun folder\(context: Context\): File \{\s*StaleTtsFiles\.remove\(context\)/,
+    );
+    expect(
+      read('android/app/src/main/java/com/abook/MainApplication.kt'),
+    ).toContain('StaleTtsFiles.removeInBackground(this)');
   });
 
   it('gives the generate callback a real invoke (a Kotlin 2 lambda aborts the JNI)', () => {

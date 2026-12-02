@@ -23,8 +23,9 @@ export function VoiceSection() {
   return (
     <Section title={t('settings.voice.title')}>
       <Card>
-        <View style={styles.rows}>
+        <View>
           <VoicePickerView picker={picker} />
+          <View style={styles.afterPicker} />
           <Slider
             label={t('settings.rate')}
             valueLabel={rate.label}
@@ -33,6 +34,7 @@ export function VoiceSection() {
             onChange={rate.onChange}
             onComplete={rate.onComplete}
           />
+          <View style={styles.afterSlider} />
           <Slider
             label={t('settings.pitch.label')}
             valueLabel={pitch.label}

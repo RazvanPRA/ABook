@@ -5,6 +5,7 @@ import { AppText, Button, Card, Section } from '@/shared/ui';
 import type { RestoreBackup } from '../../hooks/useBackupImport';
 import { useBackupExport } from '../../hooks/useBackupExport';
 import { BackupImport } from './BackupImport';
+import { BackupStatus } from './BackupStatus';
 import { styles } from './BackupSection.styles';
 
 export interface BackupSectionProps {
@@ -32,6 +33,11 @@ export function BackupSection({ restore }: BackupSectionProps) {
               onPress={backup.start}
             />
           </View>
+          <BackupStatus
+            text={
+              backup.state === 'working' ? t('settings.backup.exporting') : null
+            }
+          />
           {backup.state === 'failed' ? (
             <AppText variant="caption" color="danger" accessibilityRole="alert">
               {t('settings.backup.exportFailed')}

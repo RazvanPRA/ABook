@@ -11,7 +11,7 @@ const items = (onPress = jest.fn()): BottomTabItem[] => [
   {
     key: 'c',
     label: 'Setări',
-    icon: 'sliders-horizontal',
+    icon: 'sliders-knobs',
     focused: false,
     onPress,
   },

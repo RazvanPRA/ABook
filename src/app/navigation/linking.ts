@@ -13,7 +13,7 @@ const devScreens = __DEV__
     }
   : {};
 
-/** Deep links: abook://library, abook://player, abook://settings, abook://import, abook://book/<id> */
+/** Deep links: abook://library, abook://player, abook://settings, abook://import, abook://book/<id>, abook://licenses */
 export const linking: LinkingOptions<RootStackParamList> = {
   prefixes: [`${URL_SCHEME}://`],
   config: {
@@ -25,6 +25,7 @@ export const linking: LinkingOptions<RootStackParamList> = {
       },
       Import: 'import',
       Book: 'book/:id',
+      Licenses: 'licenses',
       ...devScreens,
     },
   },

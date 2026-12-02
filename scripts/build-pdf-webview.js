@@ -8,7 +8,9 @@
  *   because a page loaded from an HTML string has an opaque origin and blob Workers are refused;
  * - a CSP allows only the inline scripts and blob modules: no network.
  * Output: src/services/pdf/webview/generated/pdfWebViewHtml.ts (gitignored), with a hash of every
- * input so a test can tell when it is stale. Runs on postinstall and at the start of `npm run check`.
+ * input so a test can tell when it is stale, and the same page as an Android asset (gitignored),
+ * which Android loads by URL: passed as a 2.4 MB `html` prop it blocked the JS thread for ~250 ms
+ * on a Pixel 8 Pro (M8 step 6). Runs on postinstall and at the start of `npm run check`.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -19,6 +21,11 @@ const ROOT = path.resolve(__dirname, '..');
 const PDF_DIR = path.join(ROOT, 'src/services/pdf');
 const PDFJS_DIR = path.join(ROOT, 'node_modules/pdfjs-dist/legacy/build');
 const OUTPUT = path.join(PDF_DIR, 'webview/generated/pdfWebViewHtml.ts');
+/** Served at file:///android_asset/pdf-webview.html (`loadPdfWebViewSource.android.ts`). */
+const ANDROID_ASSET = path.join(
+  ROOT,
+  'android/app/src/main/assets/pdf-webview.html',
+);
 
 /** Page sources, in dependency order (a file may only use the ones before it). */
 const PAGE_FILES = [
@@ -154,11 +161,13 @@ function main() {
   ].join('\n');
   fs.mkdirSync(path.dirname(OUTPUT), { recursive: true });
   fs.writeFileSync(OUTPUT, output);
+  fs.mkdirSync(path.dirname(ANDROID_ASSET), { recursive: true });
+  fs.writeFileSync(ANDROID_ASSET, html);
   const size = (Buffer.byteLength(html) / 1024 / 1024).toFixed(2);
   console.log(`pdf webview: ${path.relative(ROOT, OUTPUT)} (${size} MB)`);
 }
 
-module.exports = { OUTPUT, PAGE_FILES, buildHtml, sourceHash };
+module.exports = { ANDROID_ASSET, OUTPUT, PAGE_FILES, buildHtml, sourceHash };
 
 if (require.main === module) {
   main();

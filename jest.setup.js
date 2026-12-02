@@ -51,7 +51,8 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 // @dr.pogodin/react-native-fs ships no mock, and importing it reads native constants. In-memory file
 // system with the native semantics the app relies on: unlink/stat reject on a missing path, unlink
 // removes a directory recursively, copyFile needs an existing source and parent directory, mkdir
-// creates intermediate directories, read(…, 'base64') returns the bytes cut at the end of the file.
+// creates intermediate directories, read(…, 'base64' | 'utf8') returns the bytes cut at the end of
+// the file, appendFile adds to a file (creating it).
 // Files are byte buffers; tests seed them with __writeFile(path, bytes | size), a size meaning zeros.
 jest.mock('@dr.pogodin/react-native-fs', () => {
   const ROOT = '/data/user/0/com.abook/files';
@@ -113,13 +114,13 @@ jest.mock('@dr.pogodin/react-native-fs', () => {
     },
     read: async (path, length, position, encoding) => {
       if (!files.has(path)) return missing(path);
-      if (encoding !== 'base64') {
-        throw new Error(`mock read supports base64 only, got ${encoding}`);
+      if (encoding !== 'base64' && encoding !== 'utf8') {
+        throw new Error(`mock read supports base64 and utf8, got ${encoding}`);
       }
       return files
         .get(path)
         .subarray(position, position + length)
-        .toString('base64');
+        .toString(encoding);
     },
     writeFile: async (path, data, encoding) => {
       if (encoding !== 'utf8') {
@@ -127,6 +128,19 @@ jest.mock('@dr.pogodin/react-native-fs', () => {
       }
       if (!dirs.has(parentOf(path))) return missing(parentOf(path));
       files.set(path, Buffer.from(data, 'utf8'));
+    },
+    appendFile: async (path, data, encoding) => {
+      if (encoding !== 'utf8') {
+        throw new Error('mock appendFile supports utf8 only, got ' + encoding);
+      }
+      if (!dirs.has(parentOf(path))) return missing(parentOf(path));
+      files.set(
+        path,
+        Buffer.concat([
+          files.get(path) ?? Buffer.alloc(0),
+          Buffer.from(data, 'utf8'),
+        ]),
+      );
     },
     readFile: async (path, encoding) => {
       if (encoding !== 'utf8') {

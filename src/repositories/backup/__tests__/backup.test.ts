@@ -8,7 +8,7 @@ import {
 } from '@/shared/domain';
 import { makeProgress } from '@/shared/domain/__fixtures__/progress';
 import { NOW, rawChapter } from '@/shared/domain/__fixtures__/rawValues';
-import { logger } from '@/shared/utils';
+import { createTimeSlicer, logger, perfLog } from '@/shared/utils';
 import {
   CURRENT_SCHEMA_VERSION,
   bookKey,
@@ -27,7 +27,9 @@ import { createLocalProgressRepository } from '../../progress';
 import { createLocalSettingsRepository } from '../../settings';
 import { checkBackup, migrateBackup } from '../checkBackup';
 import { createLocalBackupRepository } from '../LocalBackupRepository';
-import { pruneEntries } from '../pruneEntries';
+import { backupText } from '../backupText';
+import { leaveOut, pruneEntries } from '../pruneEntries';
+import { validateEntries } from '../validateEntries';
 
 const [A, B, C] = BOOK_IDS as [BookId, BookId, BookId];
 const EXPORTED_AT = new Date('2026-12-01T18:30:00.000Z');
@@ -172,8 +174,8 @@ describe('checkBackup', () => {
       'envelope',
     ],
     ['a newer app', envelope({}, CURRENT_SCHEMA_VERSION + 1), 'newer'],
-  ])('rejects %s', (_name, text, reason) => {
-    expect(checkBackup(text)).toEqual({ ok: false, reason });
+  ])('rejects %s', async (_name, text, reason) => {
+    expect(await checkBackup(text)).toEqual({ ok: false, reason });
   });
 
   it.each([
@@ -222,13 +224,13 @@ describe('checkBackup', () => {
       }),
     ],
   ])('rejects %s, naming the entry', async (_name, breakIt) => {
-    const check = checkBackup(envelope(breakIt(await validEntries())));
+    const check = await checkBackup(envelope(breakIt(await validEntries())));
     expect(check).toMatchObject({ ok: false, reason: 'entry' });
     expect(check.ok === false && check.key).toEqual(expect.any(String));
   });
 
-  it('accepts an empty install', () => {
-    expect(checkBackup(envelope({}))).toEqual({
+  it('accepts an empty install', async () => {
+    expect(await checkBackup(envelope({}))).toEqual({
       ok: true,
       entries: {},
       summary: { bookIds: [], exportedAt: NOW },
@@ -239,7 +241,7 @@ describe('checkBackup', () => {
     const entries = await validEntries();
     const settings = JSON.parse(entries[rootKey('settings')] ?? '{}');
     delete settings.audioCapMb;
-    const check = checkBackup(
+    const check = await checkBackup(
       envelope(
         { ...entries, [rootKey('settings')]: JSON.stringify(settings) },
         3,
@@ -266,14 +268,17 @@ describe('pruneEntries', () => {
   it('keeps a valid library whole', async () => {
     const { kv } = await library();
     const stored = storedEntries(kv.snapshot());
-    expect(pruneEntries(stored)).toEqual({ entries: stored, dropped: [] });
+    expect(await pruneEntries(stored)).toEqual({
+      entries: stored,
+      dropped: [],
+    });
   });
 
   it('drops a chapter with a missing part, with its other parts', async () => {
     const { kv } = await library();
     const stored = storedEntries(kv.snapshot());
     delete stored[chapterKey(A, toChapterIndex(0), 1)];
-    const { entries, dropped } = pruneEntries(stored);
+    const { entries, dropped } = await pruneEntries(stored);
     expect(
       Object.keys(entries).some(key =>
         key.startsWith(chapterKey(A, toChapterIndex(0))),
@@ -287,8 +292,154 @@ describe('pruneEntries', () => {
     const { kv } = await library();
     const stored = storedEntries(kv.snapshot());
     stored[bookKey(B, 'meta')] = 'not json';
-    const { entries } = pruneEntries(stored);
+    const { entries } = await pruneEntries(stored);
     expect(JSON.parse(entries[rootKey('books')] ?? '[]')).toEqual([A]);
     expect(Object.keys(entries).some(key => key.includes(B))).toBe(false);
+  });
+});
+
+/** The pruning before M8: one whole `validateEntries` per round, one key left out per round. */
+async function pruneOneByOne(stored: Readonly<Entries>) {
+  const entries: Entries = { ...stored };
+  const dropped: string[] = [];
+  for (let round = 0; round <= 2 * Object.keys(stored).length + 1; round += 1) {
+    const check = await validateEntries(entries);
+    if (check.ok) {
+      break;
+    }
+    dropped.push(check.key);
+    leaveOut(entries, check.key);
+  }
+  return { entries, dropped };
+}
+
+/** A clock that moves `step` ms each time it is read, and a pause that only counts. */
+function steppingTiming(step: number) {
+  let time = 0;
+  const pause = jest.fn(() => Promise.resolve());
+  return {
+    timing: {
+      now: () => {
+        time += step;
+        return time;
+      },
+      pause,
+    },
+    pause,
+  };
+}
+
+describe('checks in slices (M8 step 5)', () => {
+  const breakages: [string, (e: Entries) => Entries][] = [
+    ['nothing', e => e],
+    ['an unreadable value', e => ({ ...e, [bookKey(B, 'bookmarks')]: 'x' })],
+    ['an orphan', e => ({ ...e, [bookKey(C, 'toc')]: '[]' })],
+    ['an unknown key', e => ({ ...e, 'abk:cache': '1' })],
+    ['a missing part', e => without(e, chapterKey(A, toChapterIndex(0), 1))],
+    ['an unreadable meta', e => ({ ...e, [bookKey(B, 'meta')]: 'x' })],
+    ['an unreadable order', e => ({ ...e, [rootKey('books')]: '{' })],
+    [
+      'several at once',
+      e => ({
+        ...without(e, chapterKey(A, toChapterIndex(0), 2)),
+        [bookKey(A, 'progress')]: '{}',
+        [bookKey(C, 'meta')]: JSON.stringify(makeMeta(C)),
+      }),
+    ],
+  ];
+
+  it.each(breakages)(
+    'export prunes the same as before (%s)',
+    async (_name, breakIt) => {
+      const { kv } = await library();
+      const stored = breakIt(storedEntries(kv.snapshot()));
+      const { timing } = steppingTiming(30);
+      expect(await pruneEntries(stored, createTimeSlicer(timing))).toEqual(
+        await pruneOneByOne(stored),
+      );
+    },
+  );
+
+  it.each(breakages)(
+    'import gives the same verdict as one pass (%s)',
+    async (_name, breakIt) => {
+      const { kv } = await library();
+      const text = envelope(breakIt(storedEntries(kv.snapshot())));
+      const sliced = await checkBackup(text, {
+        slice: createTimeSlicer(steppingTiming(30).timing),
+      });
+      expect(sliced).toEqual(await checkBackup(text));
+    },
+  );
+
+  it('lets the UI in while checking a big library, on export and on import', async () => {
+    const stores = await library();
+    const { timing, pause } = steppingTiming(20);
+    const backups = createLocalBackupRepository(stores, timing);
+    const { path } = await backups.exportTo(EXPORTED_AT);
+    const onExport = pause.mock.calls.length;
+    expect(onExport).toBeGreaterThan(0);
+    await expect(backups.read(path)).resolves.toMatchObject({ ok: true });
+    expect(pause.mock.calls.length).toBeGreaterThan(onExport);
+  });
+
+  it('a bad backup still writes nothing, checked in slices', async () => {
+    const stores = await library();
+    const { timing } = steppingTiming(20);
+    const backups = createLocalBackupRepository(stores, timing);
+    await stores.files.writeText(
+      '/cache/rau.json',
+      envelope({
+        ...storedEntries(stores.kv.snapshot()),
+        [bookKey(C, 'toc')]: '[]',
+      }),
+    );
+    stores.kv.calls.length = 0;
+    await expect(backups.read('/cache/rau.json')).resolves.toEqual({
+      ok: false,
+      reason: 'entry',
+      key: bookKey(C, 'toc'),
+    });
+    expect(stores.kv.calls).toEqual([]);
+  });
+
+  it('marks how long export and read took, for the M8 measurements', async () => {
+    const mark = jest.spyOn(perfLog, 'mark').mockImplementation(() => {});
+    const { backups } = await library();
+    const { path } = await backups.exportTo(EXPORTED_AT);
+    await backups.read(path);
+    expect(mark.mock.calls.map(([event]) => event)).toEqual([
+      'backupExport',
+      'backupRead',
+    ]);
+    expect(mark.mock.calls[0]?.[1]).toMatchObject({
+      entries: expect.any(Number),
+      bytes: expect.any(Number),
+      ms: expect.any(Number),
+    });
+    expect(mark.mock.calls[1]?.[1]).toMatchObject({ ok: 'true' });
+    mark.mockRestore();
+  });
+});
+
+describe('backupText', () => {
+  it('is the same text as one JSON.stringify of the backup, in slices or not', async () => {
+    const { kv } = await library();
+    const backup = {
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      exportedAt: NOW,
+      entries: {
+        ...storedEntries(kv.snapshot()),
+        'abk:book:"ciudat"\n': 'ghilimele " și \\ și 📚',
+      },
+    };
+    const { timing, pause } = steppingTiming(30);
+    expect(await backupText(backup, createTimeSlicer(timing))).toBe(
+      JSON.stringify(backup),
+    );
+    expect(pause).toHaveBeenCalled();
+    expect(await backupText({ ...backup, entries: {} })).toBe(
+      JSON.stringify({ ...backup, entries: {} }),
+    );
   });
 });

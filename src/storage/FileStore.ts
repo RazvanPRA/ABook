@@ -30,7 +30,7 @@ export interface FileStore {
   cacheDir(): string;
   /** Writes `text` as UTF-8, replacing the file; the parent directory must exist. */
   writeText(path: string, text: string): Promise<void>;
-  /** The file as UTF-8 text (a path or a URI the platform can read); rejects when it is missing. */
+  /** The file at `path` (not a URI) as UTF-8 text; rejects when it is missing. */
   readText(path: string): Promise<string>;
 }
 

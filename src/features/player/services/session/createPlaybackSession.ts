@@ -5,7 +5,11 @@ import { remainingCharacters } from '../remainingTime';
 import { startSleepTimer, type SleepOption } from '../sleepTimer';
 import { createCore, currentChunk, report, update } from './core';
 import { advance, enter, seekPage, seekSentence } from './navigation';
-import { noteProgress, restartPreparation } from './preparation';
+import {
+  noteProgress,
+  restartPreparation,
+  stopPreparation,
+} from './preparation';
 import { startSpeaking } from './speech';
 import {
   close,
@@ -55,13 +59,14 @@ export interface PlaybackSession {
 }
 
 function settingsChanged(core: SessionCore): void {
+  const resume = core.snapshot.status === 'playing' || core.awaitingPreparation;
   if (core.ports.settings().voiceId !== core.pickedFor) {
     core.voiceId = undefined;
     core.fallback = null;
-    // The new voice may be prepared here already
-    core.bridgedChapter = null;
+    // Not left preparing for the old voice while paused (M8 step 7); a play asks again
+    stopPreparation(core);
   }
-  if (core.snapshot.status === 'playing' || core.awaitingPreparation) {
+  if (resume) {
     startSpeaking(core, advance).catch(() => {});
   }
 }

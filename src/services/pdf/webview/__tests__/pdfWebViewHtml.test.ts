@@ -3,9 +3,14 @@
  */
 /// <reference types="node" />
 import fs from 'fs';
+import path from 'path';
 import vm from 'vm';
 
 import * as builder from '../../../../../scripts/build-pdf-webview';
+import {
+  PDF_WEBVIEW_ASSET_URL,
+  loadPdfWebViewSource as loadAndroid,
+} from '../loadPdfWebViewSource.android';
 
 describe('the generated WebView page', () => {
   it('is up to date with its sources (run `npm run pdf:webview` if this fails)', () => {
@@ -45,6 +50,32 @@ describe('the generated WebView page', () => {
       ]) {
         expect(script).toContain(name);
       }
+    });
+  });
+});
+
+describe('the page as an Android asset', () => {
+  it('is the same page, and up to date (run `npm run pdf:webview` if this fails)', () => {
+    expect(fs.existsSync(builder.ANDROID_ASSET)).toBe(true);
+    expect(fs.readFileSync(builder.ANDROID_ASSET, 'utf8')).toBe(
+      builder.buildHtml(),
+    );
+  });
+
+  it('is where Android loads it from', () => {
+    expect(PDF_WEBVIEW_ASSET_URL).toBe(
+      'file:///android_asset/pdf-webview.html',
+    );
+    expect(
+      builder.ANDROID_ASSET.split(path.sep)
+        .join('/')
+        .endsWith('android/app/src/main/assets/pdf-webview.html'),
+    ).toBe(true);
+  });
+
+  it('is what Android loads, by URL', async () => {
+    await expect(loadAndroid()).resolves.toEqual({
+      uri: PDF_WEBVIEW_ASSET_URL,
     });
   });
 });
