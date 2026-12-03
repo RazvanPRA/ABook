@@ -1,5 +1,5 @@
 /**
- * Builds the WebView page that extracts PDF text (M3 step 7 decision, .claude/plans/M3-import.md):
+ * Builds the WebView page that extracts PDF text (M3 step 7 decision):
  * - the page logic is TypeScript in src/services/pdf/webview/page, compiled file by file with
  *   `transpileModule` (no bundler): imports and `export` keywords are stripped, the files are
  *   concatenated in PAGE_FILES order inside one function scope;

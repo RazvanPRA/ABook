@@ -86,3 +86,7 @@ android/app/src/main/assets/pdf-webview.html
 android/app/src/main/assets/tts/
 android/app/libs/sherpa-onnx-*.aar
 /.tts-models/
+
+# Local AI assistant notes and plans (kept out of git)
+/.claude/
+/CLAUDE.md

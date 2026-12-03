@@ -2,7 +2,7 @@ import { bookIdSchema, type BookId, type ChapterIndex } from '@/shared/domain';
 
 /**
  * The only place where storage keys are written as strings (lint rejects `abk:` literals elsewhere).
- * Key table: `.claude/skills/audiobook-storage/SKILL.md`.
+ * Key table: the audiobook-storage skill.
  */
 export const NAMESPACE = 'abk:';
 

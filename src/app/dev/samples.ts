@@ -2,7 +2,7 @@ import { toBookId } from '@/shared/domain';
 
 /**
  * Sample content for the dev-only UI catalog (abook://dev/ui). Not product copy, so it does not go
- * through i18n; it mirrors the texts in .claude/design/*.png for side-by-side comparison.
+ * through i18n; it mirrors the texts of the design mockups for side-by-side comparison.
  */
 export const sample = {
   bookId: toBookId('catalog-amintiri'),

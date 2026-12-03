@@ -1,7 +1,7 @@
 /**
  * ESLint flat config (ESLint 9).
  * Enforces the `modular-architecture` skill: size limits (§2), layers and dependency direction (§3),
- * plus the project rules from .claude/PROMPT.md (no Expo, storage only in storage/ + repositories/,
+ * plus the project rules (no Expo, storage only in storage/ + repositories/,
  * no hex colors outside the theme). Sentinel tests in __tests__/lint prove the rules are active.
  */
 const rnConfig = require('@react-native/eslint-config/flat');

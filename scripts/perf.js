@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// M8 measurements on a device (release build on the phone; see .claude/plans/M8-*.md). Results are
+// M8 measurements on a device (release build on the phone). Results are
 // printed and written as JSON to android/build/perf/ (gitignored).
 //
 //   npm run perf -- launch                          cold start with the AbookPerf markers on
