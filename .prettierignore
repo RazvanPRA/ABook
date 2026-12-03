@@ -6,3 +6,5 @@ vendor/
 .bundle/
 package-lock.json
 .claude/
+src/services/pdf/webview/generated/
+src/features/settings/model/generated/

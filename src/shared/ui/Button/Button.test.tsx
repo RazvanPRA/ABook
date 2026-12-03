@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { color, size } from '@/shared/theme';
+import { color, size, type } from '@/shared/theme';
 import { Button } from './Button';
 
 const button = (name: string) => screen.getByRole('button', { name });
@@ -29,6 +29,26 @@ describe('Button', () => {
     );
     expect(flat('Mic').minHeight).toBe(size.touchTarget);
     expect(flat('Mare').minHeight).toBe(size.buttonLg);
+  });
+
+  it('grows around a label enlarged by the font scale, without changing at 1.0× (M8 step 9)', async () => {
+    await render(
+      <>
+        <Button label="Mic" onPress={jest.fn()} />
+        <Button label="Mare" onPress={jest.fn()} size="lg" />
+      </>,
+    );
+    const label = type.bodyStrong.lineHeight;
+    const small = flat('Mic');
+    const large = flat('Mare');
+    expect(small.paddingVertical).toBeGreaterThan(0);
+    expect(large.paddingVertical).toBeGreaterThan(0);
+    expect(label + 2 * Number(small.paddingVertical)).toBeLessThan(
+      size.touchTarget,
+    );
+    expect(label + 2 * Number(large.paddingVertical)).toBeLessThan(
+      size.buttonLg,
+    );
   });
 
   it('calls onPress', async () => {

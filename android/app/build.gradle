@@ -85,6 +85,10 @@ android {
         versionCode 1
         versionName "1.0"
     }
+    // The neural models are read straight from the APK (M6): stored, not compressed
+    androidResources {
+        noCompress += ["onnx", "bin"]
+    }
     signingConfigs {
         debug {
             storeFile file('debug.keystore')
@@ -107,6 +111,15 @@ android {
     }
 }
 
+// Release ships arm64 only (M6 decision 6): the libraries are ~45 MB per ABI. A buildType's
+// ndk.abiFilters is joined with the one React Native sets in defaultConfig (every ABI), so it can't
+// narrow it; the other ABIs are left out when packaging. Debug keeps them for the x86_64 emulator.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll(["lib/armeabi-v7a/**", "lib/x86/**", "lib/x86_64/**"])
+    }
+}
+
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
@@ -115,5 +128,31 @@ dependencies {
         implementation("com.facebook.react:hermes-android")
     } else {
         implementation jscFlavor
+    }
+
+    // The neural voice (M6): sherpa-onnx, pinned and checked by `npm run tts:model`, never committed.
+    // 1.13.8 is the last release with espeak-ng, which Piper needs; `-PsherpaOnnx=2.0.3` only for comparison.
+    def sherpaOnnxVersion = project.findProperty("sherpaOnnx") ?: "1.13.8"
+    def sherpaOnnx = file("libs/sherpa-onnx-static-link-onnxruntime-${sherpaOnnxVersion}.aar")
+    if (!sherpaOnnx.exists()) {
+        throw new GradleException("Missing ${sherpaOnnx.name}: run `npm run tts:model` first.")
+    }
+    implementation(files(sherpaOnnx))
+}
+
+// The PDF WebView page (M8 step 6), generated into the gitignored assets by `npm run pdf:webview`.
+if (!file("src/main/assets/pdf-webview.html").exists()) {
+    throw new GradleException("Missing src/main/assets/pdf-webview.html: run `npm run pdf:webview` first.")
+}
+
+// The neural models (M6), installed into the gitignored assets by `npm run tts:model`.
+// `-PwithoutTtsModels`: build without them on purpose (the fallback to the system voice, M6 step 10).
+if (!project.hasProperty("withoutTtsModels")) [
+    "src/main/assets/tts/piper-lessac-medium/en_US-lessac-medium.onnx",
+    "src/main/assets/tts/kokoro-v1_0-int8/model.int8.onnx",
+    "src/main/assets/tts/espeak-ng-data/phontab",
+].each { asset ->
+    if (!file(asset).exists()) {
+        throw new GradleException("Missing ${asset}: run `npm run tts:model` first.")
     }
 }

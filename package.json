@@ -13,13 +13,20 @@
     "start": "react-native start",
     "test": "jest",
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test"
+    "pdf:webview": "node scripts/build-pdf-webview.js",
+    "licenses": "node scripts/build-licenses.js",
+    "dev:pdfs": "node scripts/make-dev-pdfs.js",
+    "tts:model": "node scripts/fetch-tts-model.js",
+    "perf": "node scripts/perf.js",
+    "a11y": "node scripts/a11y-audit.js",
+    "icon": "node scripts/build-app-icon.js",
+    "postinstall": "npm run pdf:webview && npm run licenses",
+    "check": "npm run pdf:webview && npm run licenses && npm run typecheck && npm run lint && npm run format:check && npm run test -- --coverage"
   },
   "dependencies": {
     "@dr.pogodin/react-native-fs": "2.41.0",
     "@noble/hashes": "2.4.0",
     "@react-native-async-storage/async-storage": "3.1.1",
-    "@react-native-community/slider": "5.2.2",
     "@react-native-documents/picker": "12.1.0",
     "@react-navigation/bottom-tabs": "7.22.0",
     "@react-navigation/native": "7.5.2",
@@ -48,6 +55,7 @@
   },
   "devDependencies": {
     "@babel/core": "7.29.13",
+    "@babel/plugin-transform-export-namespace-from": "7.29.7",
     "@babel/preset-env": "7.29.14",
     "@babel/runtime": "7.29.14",
     "@react-native-community/cli": "20.2.0",
@@ -76,5 +84,18 @@
   },
   "engines": {
     "node": ">= 22.11.0"
+  },
+  "codegenConfig": {
+    "name": "AbookSpecs",
+    "type": "modules",
+    "jsSrcsDir": "specs",
+    "android": {
+      "javaPackageName": "com.abook.specs"
+    },
+    "ios": {
+      "modulesProvider": {
+        "AbookTts": "AbookTts"
+      }
+    }
   }
 }

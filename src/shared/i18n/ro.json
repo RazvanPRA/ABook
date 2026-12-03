@@ -5,21 +5,452 @@
     "settings": "Setări"
   },
   "library": {
-    "title": "Biblioteca mea"
+    "title": "Biblioteca mea",
+    "settings": "Setări",
+    "import": "Importă PDF",
+    "loading": "Se încarcă biblioteca",
+    "unknownAuthor": "Autor necunoscut",
+    "search": {
+      "label": "Caută titlu sau autor",
+      "clear": "Șterge căutarea"
+    },
+    "filter": {
+      "label": "Filtru",
+      "all": "Toate",
+      "reading": "În curs",
+      "finished": "Terminate"
+    },
+    "continue": {
+      "title": "Continuă ascultarea",
+      "detail": "Pagina {{page}} · {{percent}}% ascultat",
+      "play": "Continuă să asculți {{title}}"
+    },
+    "status": {
+      "preparing": "Se pregătește",
+      "importing": "Se importă, pagina {{page}} din {{total}}",
+      "failed": "Import eșuat",
+      "unstarted": "Neînceput",
+      "listened": "{{percent}}% ascultat",
+      "finished": "Terminat"
+    },
+    "empty": {
+      "title": "Încă nu ai nicio carte",
+      "detail": "Alege un PDF de pe telefon. Îl copiem în memoria aplicației, extragem textul și ți-l citim cu voce tare — totul offline, nimic nu pleacă de pe dispozitiv.",
+      "action": "Importă primul PDF",
+      "note": "Funcționează cu PDF-uri cu text. Cele scanate (doar imagini) nu pot fi citite."
+    },
+    "noResults": {
+      "search": "Nicio carte nu se potrivește cu „{{query}}”.",
+      "reading": "Nu ai nicio carte în curs.",
+      "finished": "Nu ai terminat încă nicio carte."
+    }
   },
   "player": {
-    "title": "Ascultă"
+    "title": "Ascultă",
+    "play": "Redă",
+    "pause": "Pauză",
+    "notification": "Redare",
+    "close": "Închide playerul",
+    "bookmark": {
+      "add": "Adaugă semn de carte",
+      "remove": "Șterge semnul de carte",
+      "added": "Semn de carte adăugat",
+      "removed": "Semn de carte șters",
+      "failed": "Semnul de carte nu a putut fi salvat"
+    },
+    "text": {
+      "read": "Citește de aici",
+      "bookmark": "Adaugă semn de carte",
+      "back": "Înapoi la fraza curentă",
+      "readCurrent": "Citește fraza curentă",
+      "noCurrent": "Textul nu s-a încărcat încă",
+      "loading": "Se încarcă textul"
+    },
+    "page": {
+      "label": "Pagina",
+      "current": "Pagina {{page}}",
+      "of": "{{page}} din {{total}}",
+      "remaining": "~ {{time}} rămase",
+      "previous": "Pagina anterioară",
+      "next": "Pagina următoare"
+    },
+    "sentence": {
+      "previous": "Fraza anterioară",
+      "next": "Fraza următoare"
+    },
+    "options": {
+      "close": "Închide",
+      "rate": "Viteză",
+      "rateLabel": "Viteză: {{rate}}",
+      "voice": "Voce",
+      "voiceLabel": "Alege vocea",
+      "voiceTitle": "Vocea",
+      "sleep": "Somn",
+      "sleepLabel": "Oprire automată: {{value}}",
+      "sleepTitle": "Oprire automată",
+      "sleepOff": "Oprită",
+      "sleepChapter": "Sfârșitul capitolului",
+      "sleepChapterShort": "Capitol",
+      "sleepMinutes": {
+        "one": "un minut",
+        "few": "{{count}} minute",
+        "other": "{{count}} de minute"
+      },
+      "sleepShort": "{{count}} min",
+      "font": "Aa",
+      "fontTitle": "Mărimea textului",
+      "fontLabel": "Mărimea textului: {{value}}"
+    },
+    "empty": {
+      "title": "Nicio carte aleasă",
+      "detail": "Alege o carte din bibliotecă și o citim cu voce tare.",
+      "action": "Mergi la bibliotecă"
+    },
+    "waiting": {
+      "title": "Se pregătește capitolul următor",
+      "detail": "Importul cărții continuă. Redarea pornește singură când e gata."
+    },
+    "ended": {
+      "title": "Ai terminat cartea",
+      "detail": "Poți să o asculți din nou, de la început.",
+      "action": "Ascultă din nou"
+    },
+    "incomplete": {
+      "title": "Aici se termină textul importat",
+      "detail": "Importul cărții s-a oprit înainte de sfârșit.",
+      "action": "Vezi cartea"
+    },
+    "error": {
+      "retry": "Încearcă din nou",
+      "speech": {
+        "title": "Vocea nu a pornit",
+        "detail": "Sinteza vocală a telefonului nu a răspuns."
+      },
+      "voice": {
+        "title": "Nicio voce în engleză",
+        "detail": "Instalează o voce în engleză din setările de voce ale telefonului, apoi încearcă din nou.",
+        "action": "Deschide setările de voce"
+      },
+      "text": {
+        "title": "Capitolul nu poate fi citit",
+        "detail": "Textul lui lipsește sau este deteriorat.",
+        "action": "Sari la capitolul următor"
+      }
+    },
+    "voiceReplaced": "Vocea aleasă nu mai e pe telefon. Citește altă voce.",
+    "preparing": "Se pregătește vocea… {{ready}} din {{needed}} min",
+    "bridging": "Citește Piper până e gata vocea aleasă, de la capitolul următor: {{ready}} din {{needed}} min",
+    "voiceFallback": {
+      "model": "Vocea aleasă nu a putut porni. Citește vocea telefonului.",
+      "slow": "Vocea aleasă nu ține pasul pe acest telefon. Citește vocea telefonului."
+    },
+    "mini": {
+      "open": "Deschide playerul: {{title}}",
+      "progress": "Progres ascultare"
+    }
   },
   "settings": {
-    "title": "Setări"
+    "engine": {
+      "label": "Motor",
+      "piper": "Piper · citește pe loc",
+      "kokoro": "Kokoro · pregătit dinainte",
+      "system": "Vocea telefonului",
+      "other": "{{model}}",
+      "preparedHint": "Mai naturală, dar mai lentă decât vorbirea: capitolul se pregătește înainte să pornească, iar toată cartea se poate pregăti cât telefonul se încarcă."
+    },
+    "title": "Setări",
+    "close": "Închide",
+    "voice": {
+      "title": "Voce",
+      "label": "Voce",
+      "named": "{{language}} · {{code}}",
+      "standard": "standard",
+      "languages": {
+        "US": "Engleză (SUA)",
+        "GB": "Engleză (Marea Britanie)",
+        "AU": "Engleză (Australia)",
+        "IN": "Engleză (India)",
+        "other": "Engleză ({{region}})"
+      },
+      "none": "Nicio voce engleză pe telefon. Instalează una din setările de voce ale sistemului."
+    },
+    "rate": "Viteză implicită",
+    "pitch": {
+      "label": "Ton",
+      "lower": "Mai grav",
+      "normal": "Normal",
+      "higher": "Mai înalt"
+    },
+    "sample": "Ascultă o mostră",
+    "reading": {
+      "title": "Citire",
+      "highlight": "Evidențiază fraza citită",
+      "highlightDetail": "Urmărești textul în timp ce asculți",
+      "headers": "Sari peste antete și nr. de pagină",
+      "headersDetail": "Elimină textul repetat de pe fiecare pagină. Se aplică la importurile noi.",
+      "background": "Redare în fundal",
+      "backgroundDetail": "Continuă cu ecranul blocat",
+      "fontScale": "Mărimea textului"
+    },
+    "fontScale": {
+      "small": "Mică",
+      "medium": "Medie",
+      "large": "Mare"
+    },
+    "storage": {
+      "title": "Stocare pe dispozitiv",
+      "pdf": "Fișiere PDF",
+      "text": "Text, progres, semne (AsyncStorage)",
+      "audio": "Audio generat",
+      "models": "Modele de voce",
+      "modelsDetail": "Incluse în aplicație",
+      "summary": "Stocare: fișiere PDF {{pdf}}, text {{text}}, audio generat {{audio}}, modele de voce {{models}}",
+      "loading": "Se calculează spațiul folosit",
+      "cap": "Limită audio generat",
+      "capDetail": "Când e depășită, se șterge audio-ul cărților ascultate cel mai demult.",
+      "clear": "Șterge audio generat",
+      "clearTitle": "Ștergi audio-ul generat?",
+      "clearSpace": "Se eliberează {{size}}, pentru toate cărțile.",
+      "clearAgain": "Vocea Kokoro îl pregătește din nou când asculți. Până atunci, redarea poate aștepta.",
+      "clearConfirm": "Șterge",
+      "cancel": "Renunță",
+      "pdfs": "PDF-urile cărților",
+      "removePdf": "Șterge PDF-ul cărții „{{title}}”",
+      "removePdfTitle": "Ștergi PDF-ul cărții „{{title}}”?",
+      "removePdfSpace": "Se eliberează {{size}}.",
+      "removePdfKeeps": "Textul, progresul și semnele rămân: cartea se ascultă în continuare.",
+      "removePdfFinal": "Importul ei nu mai poate fi reluat.",
+      "removePdfConfirm": "Șterge PDF-ul"
+    },
+    "backup": {
+      "title": "Backup",
+      "detail": "Biblioteca, textul cărților, progresul, semnele și setările, într-un fișier JSON. PDF-urile nu intră în backup.",
+      "export": "Exportă backup",
+      "shareTitle": "Backup ABook",
+      "exporting": "Se pregătește backup-ul…",
+      "exportFailed": "Backup-ul nu a putut fi creat. Încearcă din nou.",
+      "import": "Importă backup",
+      "reading": "Se verifică backup-ul…",
+      "books": {
+        "one": "o carte",
+        "few": "{{count}} cărți",
+        "other": "{{count}} de cărți"
+      },
+      "restoreTitle": "Restaurezi backup-ul?",
+      "restoreLibraries": "Pe telefon: {{device}} → din backup: {{backup}}, exportat la {{date}}.",
+      "restoreReplaces": "Biblioteca de pe telefon, progresul, semnele și setările se înlocuiesc cu cele din backup.",
+      "restoreNoPdf": "PDF-urile nu sunt în backup: cărțile restaurate se ascultă fără ele.",
+      "restoreConfirm": "Restaurează",
+      "cancel": "Renunță",
+      "restoring": "Se restaurează biblioteca…",
+      "failed": {
+        "file": "Fișierul nu a putut fi citit.",
+        "json": "Fișierul nu e un backup ABook.",
+        "envelope": "Fișierul nu e un backup ABook.",
+        "newer": "Backup-ul e dintr-o versiune mai nouă a aplicației. Actualizează aplicația și încearcă din nou.",
+        "entry": "Backup-ul e deteriorat, așa că nu s-a schimbat nimic."
+      }
+    },
+    "about": {
+      "title": "Despre",
+      "licenses": "Licențe",
+      "licensesDetail": "Vocile, fonturile și bibliotecile din aplicație"
+    },
+    "licenses": {
+      "title": "Licențe",
+      "intro": "Componentele open source din aplicație și licențele lor. Textele licențelor sunt în engleză, așa cum le-au scris autorii.",
+      "back": "Înapoi",
+      "voicesSection": "Voci",
+      "fontsSection": "Fonturi",
+      "librariesSection": "Biblioteci",
+      "voices": "Vocile de pe telefon",
+      "inter": "Inter",
+      "spaceGrotesk": "Space Grotesk",
+      "library": "{{name}} {{version}} · {{license}}",
+      "noText": "Pachetul nu include textul licenței."
+    }
   },
   "import": {
-    "title": "Importă PDF"
+    "title": "Importă PDF",
+    "back": "Înapoi",
+    "pick": {
+      "title": "Alege un fișier PDF",
+      "detail": "Textul se extrage pe telefon, fără internet. Cel mult 100 MB.",
+      "action": "Alege PDF"
+    },
+    "file": {
+      "badge": "PDF",
+      "change": "Schimbă"
+    },
+    "steps": {
+      "title": "Procesare locală",
+      "copy": "Copiere în aplicație",
+      "copyDone": "Fișier copiat în aplicație",
+      "copyDetail": "documentDirectory/books/",
+      "extract": "Extragere text",
+      "split": "Împărțire în capitole și fraze",
+      "save": "Salvare în AsyncStorage",
+      "page": "pagina {{page}} / {{total}}",
+      "pageLabel": "pagina {{page}} din {{total}}",
+      "progressLabel": "Progres extragere text",
+      "status": {
+        "done": "gata",
+        "active": "în curs",
+        "waiting": "în așteptare",
+        "error": "eroare"
+      }
+    },
+    "form": {
+      "title": "Detalii carte",
+      "bookTitle": "Titlu",
+      "author": "Autor",
+      "authorPlaceholder": "Necunoscut",
+      "titleRequired": "Cartea are nevoie de un titlu.",
+      "close": "Închide"
+    },
+    "submit": "Adaugă în bibliotecă",
+    "readyAnnounce": "Importul s-a terminat. Cartea e gata de ascultat.",
+    "note": "Poți începe să asculți înainte să se termine procesarea.",
+    "cancel": "Anulează importul",
+    "failed": {
+      "title": "Importul nu a reușit",
+      "nothingLeft": "Nu a rămas nimic salvat pe telefon.",
+      "chaptersKept": "Capitolele salvate până acum au rămas în bibliotecă.",
+      "retry": "Alege alt PDF",
+      "reasons": {
+        "too-large": "Fișierul are peste 100 MB. Alege un PDF mai mic.",
+        "copy": "Fișierul nu a putut fi copiat în aplicație.",
+        "scanned": "PDF-ul pare scanat: paginile lui nu conțin text. Aplicația poate citi doar PDF-uri cu text.",
+        "password": "PDF-ul este protejat cu parolă. Deschide-l, salvează-l fără parolă și încearcă din nou.",
+        "corrupt": "Fișierul este deteriorat sau nu este un PDF.",
+        "timeout": "Procesarea a durat prea mult. Încearcă din nou.",
+        "storage": "Cartea nu a putut fi salvată pe telefon. Verifică spațiul liber.",
+        "unknown": "A apărut o eroare neașteptată."
+      }
+    },
+    "scanned": {
+      "title": "PDF scanat"
+    },
+    "cancelled": {
+      "title": "Import anulat"
+    },
+    "duplicate": {
+      "title": "Cartea e deja în bibliotecă",
+      "detail": "„{{title}}” are același fișier.",
+      "keep": "Importă încă o dată",
+      "discard": "Renunță"
+    }
   },
   "book": {
-    "title": "Detalii carte"
+    "prepare": {
+      "hint": "Vocea aleasă se pregătește dinainte. Toată cartea se pregătește doar cât telefonul se încarcă.",
+      "action": "Pregătește toată cartea",
+      "working": "Se pregătește vocea pentru toată cartea · {{percent}}%",
+      "waiting": "{{percent}}% pregătit · continuă când pui telefonul la încărcat",
+      "done": "Toată cartea e pregătită pentru vocea aleasă.",
+      "full": "Nu mai e loc pentru vocea pregătită (1 GB). Cărțile ascultate demult se șterg primele.",
+      "stop": "Oprește pregătirea",
+      "notice": {
+        "working": "Se pregătește vocea",
+        "waiting": "Continuă când pui telefonul la încărcat",
+        "channel": "Pregătirea vocii"
+      }
+    },
+    "back": "Înapoi",
+    "more": "Mai multe opțiuni",
+    "close": "Închide",
+    "loading": "Se încarcă cartea",
+    "cover": "Copertă: {{title}}",
+    "offline": "Offline",
+    "noPdf": "Fără PDF",
+    "unknownAuthor": "Autor necunoscut",
+    "languages": {
+      "en-US": "Engleză"
+    },
+    "play": {
+      "start": "Începe să asculți",
+      "continue": "Continuă de la pagina {{page}}",
+      "again": "Ascultă din nou"
+    },
+    "listened": "{{percent}}% ascultat",
+    "restart": {
+      "title": "Asculți din nou?",
+      "detail": "Cartea pornește de la început, iar locul unde ai rămas se pierde. Semnele de carte rămân.",
+      "confirm": "De la început",
+      "cancel": "Renunță"
+    },
+    "chapters": {
+      "title": "Cuprins",
+      "untitled": "Capitolul {{number}}",
+      "pages": "p. {{from}}–{{to}}",
+      "page": "p. {{from}}",
+      "pagesLabel": "paginile {{from}}–{{to}}",
+      "pageLabel": "pagina {{from}}",
+      "empty": "Niciun capitol salvat încă.",
+      "status": {
+        "done": "ascultat",
+        "current": "în curs de ascultare",
+        "pending": "neascultat"
+      },
+      "saved": {
+        "one": "Un capitol salvat.",
+        "few": "{{count}} capitole salvate.",
+        "other": "{{count}} de capitole salvate."
+      }
+    },
+    "bookmarks": {
+      "title": "Semne de carte",
+      "page": "Pagina {{page}}",
+      "remove": "Șterge semnul de la pagina {{page}}",
+      "removed": "Semn de carte șters",
+      "undo": "Anulează"
+    },
+    "import": {
+      "running": "Se importă",
+      "preparing": "Se pregătește.",
+      "page": "Pagina {{page}} din {{total}}.",
+      "progress": "Progres import",
+      "stalled": "Import întrerupt",
+      "stalledDetail": "Importul s-a oprit la pagina {{page}} din {{total}}.",
+      "stalledEarly": "Importul s-a oprit înainte de prima pagină.",
+      "resume": "Reia importul"
+    },
+    "failed": {
+      "title": "Import eșuat",
+      "retry": "Reîncearcă",
+      "kept": "Capitolele salvate pot fi ascultate.",
+      "reasons": {
+        "scanned": "PDF-ul pare scanat: paginile lui nu conțin text.",
+        "password": "PDF-ul este protejat cu parolă.",
+        "corrupt": "Fișierul este deteriorat sau nu este un PDF.",
+        "missing-file": "Fișierul PDF nu mai este pe dispozitiv.",
+        "unknown": "Importul s-a oprit dintr-un motiv necunoscut."
+      }
+    },
+    "delete": {
+      "action": "Șterge de pe dispozitiv",
+      "title": "Ștergi „{{title}}”?",
+      "space": "Se eliberează {{size}}.",
+      "importing": "Importul în curs se oprește.",
+      "final": "Cartea, progresul și semnele ei se șterg definitiv.",
+      "confirm": "Șterge",
+      "cancel": "Renunță",
+      "failedTitle": "Cartea nu a putut fi ștearsă",
+      "failedDetail": "A apărut o eroare la ștergerea de pe dispozitiv.",
+      "retry": "Încearcă din nou"
+    },
+    "missing": {
+      "title": "Cartea nu mai există",
+      "detail": "Poate a fost ștearsă de pe dispozitiv sau linkul e greșit.",
+      "action": "Înapoi la bibliotecă"
+    }
   },
   "format": {
+    "pages": {
+      "one": "o pagină",
+      "few": "{{count}} pagini",
+      "other": "{{count}} de pagini"
+    },
     "bytes": {
       "B": "B",
       "KB": "KB",
